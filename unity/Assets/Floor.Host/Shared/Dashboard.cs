@@ -137,7 +137,13 @@ namespace Floor.Host
                     int ink=i==tab?Pine:Soft;
                     PanelIcon(i,cx,panelY+17,ink);
                     Center(Titles[i],cx,panelY+36,13,ink);
-                    if (i==4 && Tower.RecommendedCard!=0) Dot(cx+15,panelY+13,4,Rust);
+                    if (i==4 && Tower.Mail != Letter.None)
+                    {
+                        R(cx+8,panelY+6,17,12,Rust,2);
+                        L(cx+10,panelY+8,cx+16.5f,panelY+13,1.3f,Paper);
+                        L(cx+16.5f,panelY+13,cx+23,panelY+8,1.3f,Paper);
+                    }
+                    else if (i==4 && Tower.RecommendedCard!=0) Dot(cx+15,panelY+13,4,Rust);
                     Target("tab-"+i,Titles[i],leftX,panelY,tw,48,i==tab);
                 }
             }
@@ -167,7 +173,22 @@ namespace Floor.Host
                 var page = ActiveCard;
                 Picker(px,py,pw,page.Title,"sida i huset");
                 Wrap(page.Text,px,py+64,pw,14,4,Ink);
-                if (page.Action != "")
+                if (page.Alternative != "")
+                {
+                    float half = (pw - 8) * .5f;
+                    void Vote(string id, string label, float x0, bool primary)
+                    {
+                        float sy = py+ph-58;
+                        R(x0,sy,half,46,primary ? Pine : Cream,10);
+                        Center(label,x0+half/2,sy+23,half<165?13:14,primary ? White : Dark);
+                        Target(id,label,x0,sy,half,46);
+                    }
+                    Vote(page.Action,page.Label,px,false);
+                    Vote(page.Alternative,page.OtherLabel,px+half+8,reply!="");
+                }
+                else if (card == Tower.PostCard && slot >= 2 && Tower.Transit != TransitPlan.None)
+                    Button("build-menu","Till byggmenyn",px,py+ph-58,pw,46,Pine,White);
+                else if (page.Action != "")
                     Button("decide-"+page.Action,page.Label,px,py+ph-58,pw,46,Pine,White);
                 else Center((card+1)+" av "+Tower.CardCount,px+pw/2,py+ph-26,13,Soft,false);
             }
@@ -263,8 +284,9 @@ namespace Floor.Host
             }
             if (slot < 2)
             {
-                T("Tornet är fullt",x,y+34,22,Ink,true);
-                Wrap("Följ en person eller öppna ett rum för att se hur huset fungerar.",x,y+73,w,15,3);
+                T(Tower.Mail != Letter.None ? "Ett brev till dig" : "Tornet är fullt",x,y+27,22,Ink,true);
+                Wrap(Tower.PostStatus,x,y+58,w,15,3);
+                Button("post",Tower.Mail != Letter.None ? "Öppna Husposten" : "Visa Husposten",x,y+h-62,w,48,Pine,White);
                 return;
             }
             Picker(x,y,w,Plan(slot),"lediga rum");
@@ -329,15 +351,15 @@ namespace Floor.Host
                 T(price,x+w-12,sy+bh*.47f,14,Pine,true,1);
                 if (id!="") Target(id,label+". "+detail+". "+price,x,sy,w,bh);
             }
-            Choice(0,Tower.Upgraded?"":"upgrade","Snabbhiss","Dubbla farten och kapaciteten",Tower.Upgraded?"Klar":Num(Tower.UpgradePrice)+" kr",Tower.Upgraded);
+            Choice(0,Tower.Upgraded?"":"upgrade","Snabbhiss",Tower.Transit==TransitPlan.Stairs ? Tower.StairTrips+" resor via trappan i dag" : "Dubbla farten, tre platser till",Tower.Upgraded?"Klar":Num(Tower.UpgradePrice)+" kr",Tower.Upgraded);
             bool second=Tower.Lifts.Count>1;
             Choice(1,second?"":"lift","Hiss B","Öppna det andra schaktet",second?"Klar":Num(Tower.LiftPrice)+" kr",second);
-            Choice(2,"express","Expresszoner","A stannar 1–3, B 4–8",Tower.Express?"Stäng av":"Aktivera",Tower.Express);
+            Choice(2,"express","Expresszoner","A stannar 1–3, B 4–"+Tower.FloorLimit,Tower.Express?"Stäng av":"Aktivera",Tower.Express);
         }
 
         static string Does(Activity a) => a switch
         {
-            Activity.Away=>"Ute på stan", Activity.Walking=>"På väg", Activity.Riding=>"Åker hiss",
+            Activity.Stairs=>"Går i trappan", Activity.Away=>"Ute på stan", Activity.Walking=>"På väg", Activity.Riding=>"Åker hiss",
             Activity.Waiting=>"Väntar på hissen", Activity.Shopping=>"Handlar", Activity.Working=>"Jobbar",
             Activity.Eating=>"Fikar", Activity.Home=>"Hemma", _=>"Tar en paus"
         };

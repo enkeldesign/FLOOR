@@ -6,17 +6,17 @@ namespace Floor.Simulation
     // both the location and price when the command is actually issued.
     public sealed class HouseCard
     {
-        public readonly string Title, Text, Action, Label;
-        public HouseCard(string title, string text, string action = "", string label = "")
+        public readonly string Title, Text, Action, Label, Alternative, OtherLabel;
+        public HouseCard(string title, string text, string action = "", string label = "", string alternative = "", string otherLabel = "")
         {
-            Title = title; Text = text; Action = action; Label = label;
+            Title = title; Text = text; Action = action; Label = label; Alternative = alternative; OtherLabel = otherLabel;
         }
     }
 
     public sealed partial class Tower
     {
         public const int LiningPrice = 650, ControlsPrice = 1250, FlexCost = 45;
-        public const int CardCount = 4;
+        public const int CardCount = 5;
         public bool Flex { get; private set; }
         public bool Controls { get; private set; }
         public int EnergyToday => energyMinutes / 60;
@@ -54,6 +54,8 @@ namespace Floor.Simulation
                 power += business ? 4 : 2;
                 if (Controls && closed) saving += 2;
             }
+            if (Roof == RoofPlan.Solar && Minute >= 540 && Minute < 1020)
+                saving += Math.Min(8, power - saving);
             energyMinutes += power - saving;
             savedMinutes += saving;
         }
@@ -74,6 +76,7 @@ namespace Floor.Simulation
                 : LastPeak >= 12 ? $"Den längsta hisskön kostade en granne {LastPeak} minuter."
                 : visits > 0 ? $"Dörrklockan ringde {visits} gånger hos husets handlare."
                 : people.Count == 0 ? "Än står brevlådorna tomma." : $"På ett dygn blev det {Trips} hissresor.";
+            if (EveningDay == Day) caption = EveningReport;
             Paper = $"Dag {Day} · {caption} Netto {LastNet} kr. Energi {LastEnergy} kWh.";
             energyMinutes = savedMinutes = flexMinutes = 0;
         }
@@ -90,13 +93,14 @@ namespace Floor.Simulation
             return best;
         }
 
-        public int RecommendedCard => UnlinedHome() >= 0 ? 1 :
+        public int RecommendedCard => Mail != Letter.None ? PostCard : UnlinedHome() >= 0 ? 1 :
             !Flex && Math.Max(LastPeak, MaxWait) >= 8 && OfficeCount > 0 ? 2 : 0;
 
         public HouseCard House(int index)
         {
             switch (index)
             {
+                case PostCard: return LetterCard();
                 case 1:
                     int id = UnlinedHome();
                     if (id < 0) return new HouseCard("Ljudmiljö", LoudHome
@@ -116,7 +120,7 @@ namespace Floor.Simulation
                 case 3:
                     string meter = $"I dag {EnergyToday} kWh. ";
                     bool business = Array.Exists(rooms, r => r.Kind == RoomKind.Office || Sale(r.Kind) > 0);
-                    if (Controls) return new HouseCard("Energikoll", meter + $"Nattstyrningen sparar {SavedToday} kr i dag. I går sparade huset {LastSaving} kr. Lägre drift syns i kassan.");
+                    if (Controls) return new HouseCard("Energikoll", meter + $"Huset sparar {SavedToday} kr i dag. I går sparade huset {LastSaving} kr. Lägre drift syns i kassan.");
                     if (!business) return new HouseCard("Energikoll", meter + "Med kontor, butik eller kafé kan du styra värme och ljus på natten.");
                     return new HouseCard("Energikoll", meter + "Sänk värme och ljus kl. 21–06. Varje verksamhetslokal sparar 18 kr per hel natt.",
                         "controls", "Nattstyrning · 1 250 kr");
@@ -129,6 +133,7 @@ namespace Floor.Simulation
         public string Decide(string action)
         {
             if (string.IsNullOrEmpty(action)) return "Välj en åtgärd.";
+            if (action.StartsWith("post-", StringComparison.Ordinal)) return Reply(action);
             if (action == "controls" && House(3).Action == action)
             {
                 string error = CheckFunds(ControlsPrice);

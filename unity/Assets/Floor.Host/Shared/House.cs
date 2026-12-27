@@ -58,7 +58,7 @@ namespace Floor.Host
             Block(183,-17,74,12,0x635057,1);
             Block(180,-19,80,4,Copper,1);
             for (int i=0;i<6;i++) Block(192+i*9,-13,4,5,Frame);
-            if (Tower.Top<Tower.MaxFloor && tab==0 && room<0)
+            if (Tower.Top<Tower.FloorLimit && tab==0 && room<0)
             {
                 for (int j=0;j<2;j++)
                 {
@@ -356,7 +356,7 @@ namespace Floor.Host
         {
             int skin=Skin[p.Id%Skin.Length], shirt=Shirts[p.Id%Shirts.Length];
             int hair=p.Id%3==1?Frame:p.Id%3==0?0x91532E:0x633C31;
-            bool walk=p.State==Activity.Walking;
+            bool walk=p.State==Activity.Walking||p.State==Activity.Stairs;
             bool wait=p.State==Activity.Waiting;
             bool sit=p.State==Activity.Eating||p.State==Activity.Resting;
             float swing = walk?Sin(phase*14+p.Id)*4:0;

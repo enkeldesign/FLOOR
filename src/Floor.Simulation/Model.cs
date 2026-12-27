@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace Floor.Simulation
 {
     public enum RoomKind { Empty, Lobby, Home, Office, Shop, Cafe, Garden }
-    public enum Activity { Away, Walking, Waiting, Riding, Home, Working, Shopping, Eating, Resting }
+    public enum Activity { Away, Walking, Waiting, Riding, Home, Working, Shopping, Eating, Resting, Stairs }
 
     public sealed class Person
     {
@@ -68,7 +68,7 @@ namespace Floor.Simulation
 
     public sealed partial class Tower
     {
-        public const int MaxFloor = 8, UpgradePrice = 2400, LiftPrice = 4200, ConversionPrice = 850;
+        public const int MaxFloor = 12, UpgradePrice = 2400, LiftPrice = 4200, ConversionPrice = 850;
         public int Top { get; private set; } = -1;
         public int Cash { get; private set; } = 12000;
         public int Day { get; private set; } = 1;
@@ -81,7 +81,7 @@ namespace Floor.Simulation
         public int LastExpenses { get; private set; }
         public int MeanWait => Trips == 0 ? 0 : totalWait / Trips;
         public int Trips { get; private set; }
-        public int Capacity => Upgraded ? 6 : 3;
+        public int Capacity => (Upgraded ? 6 : 3) + (Transit == TransitPlan.WideCars ? 2 : 0);
         public bool Express { get; private set; }
         public bool Upgraded { get; private set; }
         public IReadOnlyList<Person> People => people;
