@@ -166,6 +166,15 @@ try {
   runtime.setModuleImports('floor', { paint, controls, announce })
   const exports = await runtime.getAssemblyExports(runtime.getConfig().mainAssemblyName)
   run(exports.Floor.Web.Player)
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+    // Registration is optional. No failed install should stop the simulation.
+    navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })
+      .then(registration => navigator.serviceWorker.ready.then(active => {
+        if (active.scope === registration.scope) {
+          document.querySelector('#offline').textContent = 'Spelet är sparat på enheten och kan öppnas utan internet.'
+        }
+      })).catch(() => {})
+  }
 } catch (error) {
   console.error(error)
   document.querySelector('#loading').textContent = 'Kunde inte öppna spelet. Kontrollera anslutningen och försök igen.'

@@ -58,11 +58,20 @@ def play(browser, url):
     action("speed").tap()
     expect(page.locator("#numbers")).to_contain_text("Dag 2", timeout=50_000)
     button("Pausa").tap()
+    offline = browser.browser_type.name == "chromium"
+    if offline:
+        page.wait_for_function("!!navigator.serviceWorker.controller")
+        page.context.set_offline(True)
     page.reload()
     expect(button("Visa bildläge")).to_be_visible(timeout=20_000)
     expect(page.locator("#numbers")).to_contain_text("Dag 2")
     expect(page.locator('[data-room="room-3"]')).to_contain_text("Bostad")
     expect(page.locator("#lifts")).to_contain_text("6 platser")
+
+    if offline:
+        assert page.evaluate("!navigator.onLine")
+        page.context.set_offline(False)
+        print("Reopened offline on day two.")
 
     # A destructive action offers cancel first, and never fires on the first press.
     page.locator('[data-room="room-4"]').click()
