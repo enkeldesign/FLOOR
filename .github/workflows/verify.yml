@@ -2,6 +2,7 @@ name: Tower checks
 on:
   push:
     branches: [main]
+    paths-ignore: [".github/workflows/**", "docs/**", "*.md"]
   pull_request:
     branches: [main]
   workflow_dispatch:
