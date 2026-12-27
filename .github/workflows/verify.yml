@@ -16,15 +16,15 @@ concurrency:
 
 jobs:
   worker:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 8
     env:
       WRANGLER_SEND_METRICS: 'false'
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: 24
           cache: npm
@@ -34,10 +34,10 @@ jobs:
       - run: npm run dry
 
   game:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
       - uses: actions/setup-dotnet@v5
@@ -47,7 +47,7 @@ jobs:
         run: dotnet run -c Release --project tests/Simulation
       - name: Build browser player with the shared C# controller
         run: dotnet publish web/Floor.Web.csproj -c Release -o dist/game
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v6
         with:
           python-version: '3.12'
       - run: |
@@ -56,7 +56,7 @@ jobs:
       - run: python web/offline.py dist/game/wwwroot
       - name: Play a second day with touch and keyboard
         run: python web/smoke.py dist/game/wwwroot chromium webkit
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: floor-stories-web
           path: dist/game/wwwroot/
