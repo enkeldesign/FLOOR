@@ -1,0 +1,381 @@
+using System;
+using System.Linq;
+using Floor.Simulation;
+using Floor.Network;
+using static Floor.Simulation.RoomKind;
+
+static void Require(bool ok, string description)
+{
+    if (!ok) throw new InvalidOperationException(description);
+}
+
+static void Ok(string error) => Require(error == "", error);
+
+static void Until(Tower t, int time)
+{
+    int n = (time - t.Minute + 1440) % 1440;
+    for (int i = 0; i < n; i++) t.Tick();
+}
+
+static Tower Build(params RoomKind[] kinds)
+{
+    var t = new Tower();
+    Ok(t.Build(Lobby, 0));
+    for (int i = 0; i < kinds.Length; i++)
+        if (kinds[i] != Empty) Ok(t.Build(kinds[i], 1 + i / 2, i % 2));
+    return t;
+}
+
+static void NoOp(Tower t, Func<string> rejected)
+{
+    string before = t.Save();
+    Require(rejected().Length > 0 && before == t.Save(), "A rejected command changed the tower");
+}
+
+static void Construction()
+{
+    var t = new Tower();
+    Require(t.Top == -1 && t.Minute == 390, "An empty lot in the early morning");
+    t.Tick();
+    Require(t.Minute == 390, "Time starts on construction");
+    NoOp(t, () => t.Build(Office, 1));
+    NoOp(t, () => t.Build(Lobby, 1));
+    NoOp(t, t.AddLift);
+    Ok(t.Build(Lobby, 0, 1));
+    NoOp(t, () => t.Build(Lobby, 0));
+    NoOp(t, () => t.Build(Office, 2));
+    NoOp(t, () => t.Build(Home, -1));
+    NoOp(t, () => t.Build(Home, 1, 2));
+    NoOp(t, () => t.Build(Empty, 1));
+    NoOp(t, () => t.Build((RoomKind)26, 1));
+    NoOp(t, () => t.Build(Home, 0));
+    NoOp(t, () => t.SetExpress(true));
+    Ok(t.Build(Home, 1, 1));
+    Ok(t.Build(Home, 2));
+    NoOp(t, () => t.Build(Office, 2));
+    Require(t.KindAt(0, 0) == Lobby && t.KindAt(0, 1) == Lobby &&
+        t.Cash == 12000 - Tower.Price(Home) - Tower.Price(Home) - Tower.Price(Lobby),
+        "Construction charges and full-width lobby");
+    Ok(t.AddLift());
+    Ok(t.UpgradeLift());
+    Require(t.Cash == 12000 - 1600 - 1800 - 1800 - 4200 - 2400, "Cash matches construction costs");
+    NoOp(t, () => t.Build(Home, 1, 0));
+    NoOp(t, t.AddLift);
+    NoOp(t, t.UpgradeLift);
+}
+
+static void Economy()
+{
+    var t = Build(Shop, Cafe, Home, Office);
+    int cash = t.Cash;
+    Until(t, 1380);
+    Require(t.RoomAt(1, 1).Visits > 10, "Office workers spend their lunch money at the café");
+    Require(t.RoomAt(1, 0).Visits > 10, "Commuters bring extra customers to the shop");
+    Require(t.DailyIncome > t.DailyCosts, "Mixed-use tower has a path to positive cash flow");
+    Until(t, 0);
+    Require(t.Day == 2 && t.Minute == 0 && t.Cash == cash + t.LastNet &&
+        t.LastNet == t.LastIncome - t.LastExpenses, "Daily settlement exactly once");
+    Require(t.RoomAt(1, 1).LastRevenue > 0 && t.RoomAt(1, 1).Visits == 0 &&
+        t.Trips == 0 && t.MeanWait == 0, "Carry over balances and reset metrics");
+    var quiet = Build(Home, Empty, Empty, Shop);
+    Require(quiet.RoomAt(1, 0).Noise == 0, "Diagonal room does not share a wall");
+    var loud = Build(Home, Shop);
+    int before = loud.RoomAt(1, 0).Revenue;
+    Require(loud.RoomAt(1, 0).Noise > 0, "Shared walls carry noise");
+    Ok(loud.Build(Garden, 2));
+    Require(loud.RoomAt(1, 0).Noise == 0 && loud.RoomAt(1, 0).Revenue > before,
+        "An adjacent winter garden buffers a noisy shop");
+    foreach (var kind in new[] { Home, Office, Shop, Cafe })
+    {
+        Tower single = Build(kind);
+        Until(single, 0);
+        for (int i = 0; i < 1440; i++) single.Tick();
+        Require(single.LastNet > 0, "Viable first tenant " + kind);
+    }
+    var empty = Build();
+    for (int i = 0; i < 1440 * 8; i++) empty.Tick();
+    Require(empty.Cash == 10400, "Empty-shell safeguard");
+}
+
+static void Snapshots()
+{
+    var t = Build(Office, Home, Cafe, Shop);
+    Until(t, 463);
+    string save = t.Save();
+    var clone = Tower.Load(save);
+    Require(save == clone.Save(), "Preserve exact morning state");
+    for (int i = 0; i < 4320; i++)
+    {
+        t.Tick();
+        clone.Tick();
+        if (i % 67 == 0)
+        {
+            Require(t.Save() == clone.Save(), "Replay after reload diverged at " + i);
+            clone = Tower.Load(clone.Save());
+        }
+    }
+    var bad = Convert.FromBase64String(save);
+    bad[21] ^= 0x40;
+    foreach (var invalid in new[] { "", "###", save.Substring(0, 100), Convert.ToBase64String(bad), new string('a', 200000) })
+    {
+        try { Tower.Load(invalid); }
+        catch (FormatException) { continue; }
+        throw new Exception("Invalid save accepted");
+    }
+}
+
+static void Rush()
+{
+    var starter = Build(Office, Office, Home);
+    var upgraded = Tower.Load(starter.Save());
+    Ok(upgraded.UpgradeLift());
+    var two = Tower.Load(starter.Save());
+    Ok(two.AddLift());
+    Until(starter, 630); Until(upgraded, 630); Until(two, 630);
+    Console.WriteLine($"Morning waits, mean/peak minutes. Single {starter.MeanWait}/{starter.MaxWait}, upgraded {upgraded.MeanWait}/{upgraded.MaxWait}, two {two.MeanWait}/{two.MaxWait}");
+    Require(starter.Trips >= 16 && starter.MaxWait >= 6, "A tangible morning peak");
+    Require(upgraded.MaxWait < starter.MaxWait && two.MaxWait < starter.MaxWait,
+        "Lift interventions ease congestion");
+    Require(starter.People.Any(p => p.FriendId > 0), "Some neighbours meet while waiting");
+    Require(starter.People.Where(p => p.Role == Office).All(p => p.State == Activity.Working),
+        "All office workers reached their offices");
+    Until(starter, 1300);
+    Require(starter.People.Where(p => p.Role == Home).All(p => p.State == Activity.Home),
+        "Residents got home in the evening");
+}
+
+static void Conversion()
+{
+    var t = Build(Office, Home, Shop);
+    NoOp(t, () => t.Convert(1, 1));
+    NoOp(t, () => t.Convert(9, -1));
+    for (int i = 0; i < 150 && t.Lifts[0].Load == 0; i++) t.Tick();
+    Require(t.Lifts[0].Load > 0, "Conversion while workers are in transit");
+    var old = t.People.Where(p => p.Role == Office).Select(p => p.Id).ToHashSet();
+    int cash = t.Cash;
+    Ok(t.Convert(1, 0));
+    Require(!t.People.Any(p => old.Contains(p.Id)) && t.KindAt(1, 0) == Home &&
+        t.Cash == cash - Tower.ConversionPrice, "Lease converted in place");
+    CheckTransit(t);
+    t = Tower.Load(t.Save());
+    Until(t, 0);
+    Require(t.LastIncome > 0, "Conversion did not invalidate settlement");
+}
+
+static void CheckTransit(Tower t)
+{
+    Require(t.Waiting == t.People.Count(p => p.State == Activity.Waiting), "Queue mismatch");
+    Require(t.Lifts.All(l => l.Load <= t.Capacity && l.Y >= 0 && l.Y <= t.Top), "Lift bounds");
+    Require(t.Lifts.Sum(l => l.Load) == t.People.Count(p => p.State == Activity.Riding), "Missing passenger");
+    foreach (var p in t.People)
+    {
+        Require(p.Happiness >= 0 && p.Happiness <= 100, "Happiness bounds");
+        Require(p.X >= 0 && p.X <= 1 && p.Y >= 0 && p.Y <= t.Top, "Person outside tower");
+        if (p.State == Activity.Riding) Require(t.Lifts.Any(l => l.X == p.X && l.Y == p.Y), "Floating passenger");
+    }
+}
+
+static void FullTower()
+{
+    var t = Build(Shop, Cafe, Home, Office);
+    for (int i = 0; i < 1440 * 25; i++) t.Tick();
+    for (int f = 3; f <= 8; f++)
+    {
+        Ok(t.Build(f == 3 ? Garden : Home, f));
+        Ok(t.Build(f % 3 == 0 ? Shop : Office, f, 1));
+    }
+    NoOp(t, () => t.Build(Office, 9));
+    Ok(t.AddLift());
+    for (int i = 0; i < 1440 * 3; i++)
+    {
+        if (i == 83) Ok(t.UpgradeLift());
+        if (i % 59 == 0) Ok(t.SetExpress(!t.Express));
+        if (i % 101 == 0) t = Tower.Load(t.Save());
+        t.Tick();
+        CheckTransit(t);
+    }
+    Ok(t.SetExpress(true));
+    Until(t, 1410);
+    Console.WriteLine($"Express. Trips {t.Trips}, mean {t.MeanWait}, peak {t.MaxWait}, net {t.LastNet}, stars {t.Stars}, save {t.Save().Length:N0} chars");
+    Require(t.Waiting == 0 && t.Lifts.All(l => l.Load == 0), "Express clears evening traffic");
+    Require(t.People.All(p => p.State == (p.Role == Home ? Activity.Home : Activity.Away)),
+        "Even cross-zone journeys are complete before midnight");
+    Ok(t.SetExpress(false));
+    Until(t, 0);
+    for (int i = 0; i < 1410; i++) t.Tick();
+    Console.WriteLine($"All stop. Trips {t.Trips}, mean {t.MeanWait}, peak {t.MaxWait}, net {t.LastNet}, stars {t.Stars}");
+    Require(t.LastNet >= 1600, "Can sustain 16 rooms");
+}
+
+static void Grow()
+{
+    var t = Build(Shop, Cafe, Home, Office);
+    for (int i = 0; i < 1440 * 20; i++) t.Tick();
+    Ok(t.AddLift()); Ok(t.UpgradeLift());
+    Ok(t.Build(Garden, 3));
+    for (int f = 4; f <= 8; f++) Ok(t.Build(Office, f, 1));
+    var allStop = Tower.Load(t.Save());
+    Ok(t.SetExpress(true));
+    Until(allStop, 1410);
+    Until(t, 1410);
+    Console.WriteLine($"Upper offices. All stop {allStop.MeanWait} min, express {t.MeanWait} min");
+    Require(t.MeanWait < allStop.MeanWait, "Express reduces mean wait in an upper-office tower");
+    int high = t.MeanWait;
+    Until(t, 0);
+    for (int f = 4; f <= 8; f++) Ok(t.Convert(f, 1));
+    Until(t, 1410);
+    Console.WriteLine($"After residential conversion. Mean {t.MeanWait}, peak {t.MaxWait}, net {t.DailyIncome-t.DailyCosts}");
+    Require(t.MeanWait < high, "Residential conversion reduces mean wait");
+    Until(t, 0);
+    Require(t.Stars == 5 && t.LastNet >= 1600, "Five stars achievable");
+}
+
+static void Rebuild()
+{
+    var t = Build(Office, Cafe, Shop, Home);
+    Until(t, 739);
+    NoOp(t, () => t.Remove(0, 0));
+    NoOp(t, () => t.Remove(9, 1));
+    int cash = t.Cash;
+    Ok(t.Remove(1, 1));
+    Require(t.Cash == cash + Tower.Price(Cafe) / 2 && t.KindAt(1, 1) == Empty,
+        "Return half the fit-out on removal");
+    NoOp(t, () => t.Remove(1, 1));
+    Require(t.People.All(p => p.Role != Cafe), "Café customers leave");
+    t = Tower.Load(t.Save());
+    Until(t, 1400);
+    CheckTransit(t);
+    Require(t.People.All(p => p.State == (p.Role == Home ? Activity.Home : Activity.Away)),
+        "Visitors reroute after a midday café closure");
+    Ok(t.Remove(1, 0));
+    t = Tower.Load(t.Save());
+    Require(t.Top == 2, "Unoccupied slab remains");
+    Ok(t.Build(Home, 1));
+    CheckTransit(t);
+}
+
+static void HouseLife()
+{
+    var t = Tower.Load(System.IO.File.ReadAllText(System.IO.Path.Combine(AppContext.BaseDirectory, "tower-v1.txt")).Trim());
+    Require(t.Day == 1 && t.People.Count == 9 && t.Cash == 7200 && t.RecommendedCard == 1,
+        "An original web save with a café next to a home migrates");
+    int rent = t.RoomAt(1, 0).Revenue;
+    string action = t.House(1).Action;
+    Require(action == "line-2" && t.House(1).Text.Contains(t.People[0].Name), "Proposal is tied to a real neighbour");
+    NoOp(t, () => t.Decide("line-3"));
+    Ok(t.Decide(action));
+    NoOp(t, () => t.Decide(action));
+    Require(t.RoomAt(1, 0).Noise == 0 && t.RoomAt(1, 0).Revenue > rent &&
+        t.Cash == 7200 - Tower.LiningPrice && t.People[0].Memories.Count == 1, "Noise, rent and resident history");
+    Ok(t.Decide("controls"));
+    NoOp(t, () => t.Decide("controls"));
+    Until(t, 1380);
+    t = Tower.Load(t.Save());
+    Require(t.SavedToday == 4 && t.Controls && t.RoomAt(1, 0).Lined, "Only two hours of actual savings");
+    Until(t, 0);
+    Require(t.LastSaving == 6 && t.SavedToday == 0 && t.Paper.Contains("Dag 1") &&
+        t.Paper.Contains(t.LastNet + " kr"), "Report describes the closed books");
+    for (int i = 0; i < 1440; i++) t.Tick();
+    Require(t.LastSaving == 18 && t.LastEnergy > 0, "One full night of controls");
+    Ok(t.Remove(1, 0));
+    Ok(t.Build(Home, 1));
+    Require(!t.RoomAt(1, 0).Lined, "New fit-out does not inherit insulation");
+    var second = Build(Office, Office, Home);
+    Until(second, 630);
+    var baseline = Tower.Load(second.Save());
+    Ok(second.Decide("flex-on"));
+    NoOp(second, () => second.Decide("flex-on"));
+    Until(second, 0); Until(baseline, 0);
+    for (int i = 0; i < 1440; i++) { second.Tick(); baseline.Tick(); }
+    Require(second.LastExpenses == baseline.LastExpenses + Tower.FlexCost, "Flex costs exactly once");
+    Require(second.LastPeak < baseline.LastPeak, "Staggered starts reduce the peak");
+    Require(second.People.Any(p => p.Memories.Any(m => m.Contains("kö"))), "New friends outlast a change in activity");
+    Ok(second.Decide("flex-off"));
+    var stale = Build(Home, Cafe);
+    string request = stale.House(1).Action;
+    Ok(stale.Remove(1, 1));
+    NoOp(stale, () => stale.Decide(request));
+    var poor = Build(Home, Cafe, Office, Office, Office);
+    NoOp(poor, () => poor.Decide("controls"));
+    NoOp(poor, () => poor.Decide("line-2"));
+}
+
+static void Transfer()
+{
+    var t = Build(Home, Office, Cafe);
+    Until(t, 22 * 60 + 50);
+    string original = t.Save();
+    var file = TowerTransfer.Capture(t);
+    Require(TowerTransfer.OpenFile(file).Save() == original, "Portable file round trip");
+    var cloud = new Snapshot {
+        revision = 2, day = file.day, floors = file.floors, people = file.people,
+        waitMinutes = file.waitMinutes, trigger = file.trigger, save = file.save,
+        catchupMinutes = 120, story = "Dela ut pengar."
+    };
+    Tower next = TowerTransfer.Resume(cloud, 2);
+    Require(next.Save() == TowerTransfer.Resume(cloud, 1).Save(), "Reopen replays once");
+    Require(t.Save() == original, "Inspecting a save altered the current game");
+    for (int i = 0; i < 120; i++) t.Tick();
+    Require(t.Day == 2 && next.Save() == t.Save(), "Only simulation steps may advance the state");
+    static bool Rejected(Func<Tower> f)
+    {
+        try { f(); return false; }
+        catch (FormatException) { return true; }
+    }
+    Require(Rejected(() => TowerTransfer.Resume(cloud, 3)), "Stale version");
+    cloud.catchupMinutes = 150;
+    Require(Rejected(() => TowerTransfer.Resume(cloud, 1)), "Too much elapsed time");
+    file.people++;
+    Require(Rejected(() => TowerTransfer.OpenFile(file)), "Invalid census");
+    Require(Rejected(() => TowerTransfer.OpenFile(TowerTransfer.Capture(t, 1))), "File cannot select cloud revision");
+}
+
+static void Stress()
+{
+    var t = Build(Office, Cafe, Home, Shop);
+    for (int i = 0; i < 1440 * 45; i++) t.Tick();
+    for (int f = 3; f <= 8; f++)
+    {
+        Ok(t.Build(Office, f, 0));
+        Ok(t.Build(Office, f, 1));
+    }
+    Ok(t.AddLift()); Ok(t.UpgradeLift());
+    var rng = new Random(123456);
+    for (int i = 0; i < 1440 * 8; i++)
+    {
+        if (i % 7 == 0) t.SetExpress(!t.Express);
+        if (i % 103 == 0)
+        {
+            int floor = rng.Next(1, 9);
+            int wing = rng.Next(2);
+            if (t.KindAt(floor, wing) == Office && rng.Next(2) == 1) t.Convert(floor, wing);
+            else
+            {
+                t.Remove(floor, wing);
+                t.Build((RoomKind)rng.Next(2, 7), floor, wing);
+            }
+        }
+        t.Tick();
+        if (i % 29 == 0)
+        {
+            string snapshot = t.Save();
+            t = Tower.Load(snapshot);
+            Require(t.Save() == snapshot, "Snapshot not canonical during renovations");
+        }
+        CheckTransit(t);
+    }
+}
+
+var tests = new (string Name, Action Run)[]
+{
+    (nameof(Transfer), Transfer), (nameof(Construction), Construction), (nameof(Economy), Economy),
+    (nameof(Snapshots), Snapshots), (nameof(Rush), Rush),
+    (nameof(Conversion), Conversion), (nameof(FullTower), FullTower),
+    (nameof(Grow), Grow), (nameof(Rebuild), Rebuild), (nameof(HouseLife), HouseLife), (nameof(Stress), Stress)
+};
+foreach (var test in tests)
+{
+    test.Run();
+    Console.WriteLine("Passed " + test.Name);
+}
+Console.WriteLine($"{tests.Length} simulation scenarios passed");

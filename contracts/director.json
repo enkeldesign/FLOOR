@@ -1,0 +1,40 @@
+{
+  "type": "object",
+  "properties": {
+    "headline": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "pattern": "^[^<>\\u0000-\\u001f]+$"
+    },
+    "observation": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 180,
+      "pattern": "^[^<>\\u0000-\\u001f]+$"
+    },
+    "voice": {
+      "type": "string",
+      "enum": [
+        "tenant",
+        "shopkeeper",
+        "caretaker"
+      ]
+    },
+    "suggestion": {
+      "type": "string",
+      "enum": [
+        "watch_lift",
+        "review_noise",
+        "observe"
+      ]
+    }
+  },
+  "required": [
+    "headline",
+    "observation",
+    "voice",
+    "suggestion"
+  ],
+  "additionalProperties": false
+}

@@ -1,0 +1,208 @@
+using System;
+using System.IO;
+using System.Text;
+
+namespace Floor.Simulation
+{
+    public sealed partial class Tower
+    {
+        // Canonical little-endian save. V2 appends house life to the v1 layout. Bounded by building capacity, never by play time.
+        // Store passenger order, pending journeys, per-room balances and daily counters.
+        private const int Version = 2;
+        private const int MaxBytes = 65536;
+
+        public string Save()
+        {
+            using var stream = new MemoryStream();
+            using var w = new BinaryWriter(stream, Encoding.UTF8, true);
+            w.Write(Version);
+            w.Write(Top); w.Write(Cash); w.Write(Day); w.Write(Minute); w.Write(Stars);
+            w.Write(LastNet); w.Write(LastIncome); w.Write(LastExpenses);
+            w.Write(Trips); w.Write(totalWait); w.Write(MaxWait);
+            w.Write(Upgraded); w.Write(Express); w.Write(nextId);
+            foreach (Room r in rooms)
+            {
+                w.Write((int)r.Kind); w.Write(r.Revenue); w.Write(r.LastRevenue);
+                w.Write(r.Visits); w.Write(r.Noise); w.Write(r.Sales); w.Write(r.Start); w.Write(r.Balance);
+            }
+            w.Write(people.Count);
+            foreach (Person p in people)
+            {
+                w.Write(p.Id); w.Write(p.Floor); w.Write(p.Wing); w.Write((int)p.Role); w.Write(p.Visitor);
+                w.Write(p.Position); w.Write(p.Height); w.Write((int)p.State); w.Write((int)p.Purpose);
+                w.Write(p.Target); w.Write(p.QueueTime); w.Write(p.Step); w.Write(p.Until);
+                w.Write(p.Leg); w.Write(p.ScheduleDay); w.Write(p.Wait); w.Write(p.Happiness);
+                w.Write(p.Savings); w.Write(p.FriendId); w.Write(p.Story);
+            }
+            w.Write(lifts.Count);
+            foreach (Lift car in lifts)
+            {
+                w.Write(car.Height); w.Write(car.Direction); w.Write(car.Destination);
+                w.Write(car.Pickup); w.Write(car.Idle); w.Write(car.Open); w.Write(car.Load);
+                foreach (Person rider in car.Riders) w.Write(rider.Id);
+            }
+            w.Write(journal.Count);
+            foreach (string entry in journal) w.Write(entry);
+            w.Write(Flex); w.Write(Controls);
+            w.Write(energyMinutes); w.Write(savedMinutes); w.Write(flexMinutes);
+            w.Write(LastEnergy); w.Write(LastSaving); w.Write(LastPeak); w.Write(Paper);
+            foreach (Room room in rooms) w.Write(room.Lined);
+            foreach (Person p in people)
+            {
+                w.Write(p.MetDay); w.Write(p.FlexToday);
+                w.Write(p.memories.Count);
+                foreach (string entry in p.memories) w.Write(entry);
+            }
+            w.Flush();
+            if (stream.Length + 4 > MaxBytes) throw new FormatException("Tornet är för stort.");
+            w.Write(Checksum(stream.GetBuffer(), (int)stream.Length));
+            return System.Convert.ToBase64String(stream.ToArray());
+        }
+
+        // Detect accidental truncation or damage. Local saves are never proof of authority.
+        private static uint Checksum(byte[] bytes, int length)
+        {
+            uint result = 2166136261;
+            for (int i = 0; i < length; i++) result = unchecked((result ^ bytes[i]) * 16777619);
+            return result;
+        }
+
+        private static void Check(bool ok)
+        {
+            if (!ok) throw new FormatException("Sparfilen går inte att läsa.");
+        }
+
+        public static Tower Load(string save)
+        {
+            if (string.IsNullOrEmpty(save) || save.Length > MaxBytes * 2)
+                throw new FormatException("Sparfilen är tom eller för stor.");
+            try
+            {
+                byte[] bytes = System.Convert.FromBase64String(save);
+                Check(bytes.Length >= 8 && bytes.Length <= MaxBytes);
+                using var stream = new MemoryStream(bytes, false);
+                using var r = new BinaryReader(stream, new UTF8Encoding(false, true));
+                stream.Position = bytes.Length - 4;
+                Check(r.ReadUInt32() == Checksum(bytes, bytes.Length - 4));
+                stream.Position = 0;
+                int version = r.ReadInt32();
+                Check(version == 1 || version == Version);
+                var result = new Tower();
+                result.Read(r, version);
+                Check(stream.Position == bytes.Length - 4);
+                return result;
+            }
+            catch (Exception ex) when (ex is IOException || ex is ArgumentException || ex is OverflowException)
+            {
+                throw new FormatException("Ogiltig sparfil.", ex);
+            }
+        }
+
+        private void Read(BinaryReader reader, int version)
+        {
+            int Number(int min = 0, int max = int.MaxValue)
+            {
+                int n = reader.ReadInt32();
+                Check(n >= min && n <= max);
+                return n;
+            }
+
+            Top = Number(-1, MaxFloor); Cash = Number(int.MinValue);
+            Day = Number(1, 1400000); Minute = Number(0, 1439); Stars = Number(1, 5);
+            LastNet = Number(int.MinValue); LastIncome = Number(); LastExpenses = Number();
+            Trips = Number(); totalWait = Number(); MaxWait = Number();
+            Upgraded = reader.ReadBoolean(); Express = reader.ReadBoolean(); nextId = Number(1, 10000000);
+            foreach (Room room in rooms)
+            {
+                room.Kind = (RoomKind)Number(0, (int)RoomKind.Garden);
+                room.Revenue = Number(); room.LastRevenue = Number();
+                room.Visits = Number(); room.Noise = Number(); room.Sales = Number();
+                room.Start = Number(0, Minute); room.Balance = Number();
+            }
+            Check(rooms[0].Kind == (Top < 0 ? RoomKind.Empty : RoomKind.Lobby));
+            for (int f = Math.Max(1, Top + 1); f <= MaxFloor; f++)
+                Check(KindAt(f, 0) == RoomKind.Empty && KindAt(f, 1) == RoomKind.Empty);
+            int count = Number(0, 14 * MaxFloor);
+            for (int i = 0; i < count; i++)
+            {
+                int id = Number(people.Count == 0 ? 1 : people[i - 1].Id + 1, nextId - 1);
+                var p = new Person
+                {
+                    Id = id, Name = NameFor(id), Floor = Number(1, Top), Wing = Number(0, 1),
+                    Role = (RoomKind)Number((int)RoomKind.Home, (int)RoomKind.Cafe),
+                    Visitor = reader.ReadBoolean(), Position = Number(0, 1000), Height = Number(0, Top * 4),
+                    State = (Activity)Number(0, (int)Activity.Resting),
+                    Purpose = (Activity)Number(0, (int)Activity.Resting),
+                    Target = Number(0, Top * 2 + 1), QueueTime = Number(0, Now), Step = Number(0, 2),
+                    Until = Number(), Leg = Number(0, Top), ScheduleDay = Number(0, Day),
+                    Wait = Number(), Happiness = Number(0, 100), Savings = Number(0, 9999),
+                    FriendId = Number(0, nextId - 1), Story = reader.ReadString()
+                };
+                Check(p.Story.Length <= 128 && p.Role == rooms[p.Origin].Kind);
+                Check(p.State == Activity.Riding || p.Height % 4 == 0);
+                if (p.State == Activity.Waiting) Check(p.Height != p.Destination * 4);
+                people.Add(p);
+            }
+            int cars = Number(0, 2);
+            Check((cars == 0) == (Top == -1) && (!Express || (cars == 2 && Top >= 4)));
+            for (int i = 0; i < cars; i++)
+            {
+                var car = new Lift(450 + 100 * i)
+                {
+                    Height = Number(0, 4 * Top), Direction = Number(-1, 1),
+                    Destination = Number(0, Top), Pickup = Number(0, nextId - 1),
+                    Idle = Number(), Open = reader.ReadBoolean()
+                };
+                int seats = Number(0, Capacity);
+                for (int j = 0; j < seats; j++)
+                {
+                    int id = Number(1, nextId - 1);
+                    Person rider = people.Find(p => p.Id == id) ?? throw new FormatException();
+                    Check(rider.State == Activity.Riding && rider.Height == car.Height &&
+                        rider.Position == car.Position && !car.Riders.Contains(rider) && car.Direction != 0);
+                    car.Riders.Add(rider);
+                }
+                lifts.Add(car);
+            }
+            foreach (Person p in people)
+                if (p.State == Activity.Riding) Check(lifts.Exists(car => car.Riders.Contains(p)));
+            int notes = Number(0, 6);
+            for (int i = 0; i < notes; i++)
+            {
+                string note = reader.ReadString();
+                Check(note.Length <= 192);
+                journal.Add(note);
+            }
+            if (version >= 2)
+            {
+                Flex = reader.ReadBoolean(); Controls = reader.ReadBoolean();
+                energyMinutes = Number(0, 68 * Minute);
+                savedMinutes = Number(0, 32 * Minute);
+                flexMinutes = Number(0, Minute);
+                LastEnergy = Number(0, 68 * 24);
+                LastSaving = Number(0, 32 * 24);
+                LastPeak = Number();
+                Paper = reader.ReadString();
+                Check(Paper.Length <= 192);
+                foreach (Room room in rooms)
+                {
+                    room.Lined = reader.ReadBoolean();
+                    Check(!room.Lined || room.Kind == RoomKind.Home);
+                }
+                foreach (Person p in people)
+                {
+                    p.MetDay = Number(0, Day);
+                    p.FlexToday = reader.ReadBoolean();
+                    int memories = Number(0, 3);
+                    for (int i = 0; i < memories; i++)
+                    {
+                        string entry = reader.ReadString();
+                        Check(entry.Length <= 128);
+                        p.memories.Add(entry);
+                    }
+                }
+            }
+            CountQueue();
+        }
+    }
+}

@@ -1,0 +1,149 @@
+using System;
+using System.Collections.Generic;
+using System.Runtime.InteropServices.JavaScript;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+using Floor.Host;
+using Floor.Network;
+using Floor.Simulation;
+
+[assembly: System.Runtime.Versioning.SupportedOSPlatform("browser")]
+
+namespace Floor.Web;
+
+// The browser and Unity share both the simulation and the game controller.
+// Keep DOM focus, browser storage and frame scheduling on the JS side.
+internal static partial class Player
+{
+    static GameView view;
+    static readonly Drawing surface = new();
+    static readonly List<Hit> previous = new();
+    static string announced;
+
+    public static void Main() {}
+
+    [JSExport]
+    public static void Start(string save, bool reducedMotion)
+    {
+        view = new GameView(save, reducedMotion) { ShowAccess = true };
+    }
+
+    [JSExport] public static void Invoke(string id) => view.Invoke(id);
+    [JSExport] public static void Key(string key) => view.Key(key);
+    [JSExport] public static void Tap(double x, double y) => view.Tap((float)x, (float)y);
+    [JSExport] public static void Scroll(double delta) => view.Scroll((float)delta);
+    [JSExport] public static string Save() => view.Save();
+
+    [JSExport]
+    public static string ExportFile() =>
+        JsonSerializer.Serialize(TowerTransfer.Capture(view.Tower), WebJson.Default.Checkpoint);
+
+    [JSExport]
+    public static string InspectFile(string file)
+    {
+        if (string.IsNullOrEmpty(file) || file.Length > TowerTransfer.Limit) return "";
+        try
+        {
+            var tower = TowerTransfer.OpenFile(JsonSerializer.Deserialize(file, WebJson.Default.Checkpoint));
+            return JsonSerializer.Serialize(TowerTransfer.Capture(tower), WebJson.Default.Checkpoint);
+        }
+        catch (Exception ex) when (ex is FormatException || ex is JsonException)
+        {
+            return "";
+        }
+    }
+
+    [JSExport]
+    public static string InspectBackup(string backup)
+    {
+        try
+        {
+            return JsonSerializer.Serialize(TowerTransfer.Capture(Tower.Load(backup)), WebJson.Default.Checkpoint);
+        }
+        catch (FormatException) { return ""; }
+    }
+
+    [JSImport("controls", "floor")] static partial void Controls(string json);
+    [JSImport("announce", "floor")] static partial void Announce(string status);
+
+    static bool TargetsChanged()
+    {
+        if (previous.Count != view.Targets.Count) return true;
+        for (int i = 0; i < previous.Count; i++)
+        {
+            Hit a = previous[i], b = view.Targets[i];
+            if (a.Id != b.Id || a.Label != b.Label || a.Selected != b.Selected ||
+                a.X != b.X || a.Y != b.Y || a.W != b.W || a.H != b.H) return true;
+        }
+        return false;
+    }
+
+    [JSExport]
+    public static bool Render(double seconds, double width, double height, bool showPicture)
+    {
+        view.Update((float)seconds);
+        surface.Begin(showPicture);
+        view.Draw(surface, (float)width, (float)height);
+        if (showPicture) surface.Flush();
+        if (TargetsChanged())
+        {
+            previous.Clear();
+            previous.AddRange(view.Targets);
+            Controls(JsonSerializer.Serialize(previous, WebJson.Default.ListHit));
+        }
+        if (announced != view.Status) Announce(announced = view.Status);
+        return view.NeedsSave;
+    }
+
+    static string ActivityText(Person person) => person.State switch
+    {
+        Activity.Away => "Utanför huset",
+        Activity.Walking => "Går till " + (person.Destination == 0 ? "lobbyn" : $"plan {person.Destination}"),
+        Activity.Waiting => $"Väntar på hissen sedan {person.Wait} min",
+        Activity.Riding => $"Åker till plan {person.Destination}",
+        Activity.Home => "Hemma",
+        Activity.Working => "Arbetar",
+        Activity.Shopping => "Handlar",
+        Activity.Eating => "Äter",
+        Activity.Resting => "Vilar",
+        _ => ""
+    };
+
+    // An on-demand snapshot. No recurring speech for the clock or moving people.
+    [JSExport]
+    public static string Describe()
+    {
+        Tower t = view.Tower;
+        var rooms = new List<RoomText>();
+        for (int f = t.Top; f >= 1; f--)
+            for (int w = 0; w <= 1; w++)
+            {
+                Room r = t.RoomAt(f, w);
+                string label = $"Plan {f}, {(w == 0 ? "vänster" : "höger")} · {Tower.Label(r.Kind)}";
+                rooms.Add(new RoomText("room-" + (f * 2 + w), label, r.Kind == RoomKind.Empty ? "" :
+                    $"Idag {r.Revenue} kr i intäkter och {r.Visits} besök. Drift {r.Cost} kr per dag."));
+            }
+        var people = new List<PersonText>();
+        foreach (var p in t.People)
+            people.Add(new PersonText(p.Id, p.Name, ActivityText(p), p.Happiness, p.Story, p.Visitor ? "Besökare" : Tower.Label(p.Role), p.Floor, p.Savings));
+        var data = new Overview(t.Day, $"{t.Minute/60:00}:{t.Minute%60:00}", t.Cash, t.Stars, t.Hint,
+            t.DailyIncome, t.DailyCosts, t.LastNet, t.Lifts.Count, t.Capacity, t.Waiting, t.MeanWait,
+            t.MaxWait, t.Trips, t.Express, rooms, people, new List<string>(t.Journal),
+            view.ActiveTab, view.ActiveSlot, view.ActivePerson, view.ActiveRoom, view.Paused,
+            view.ActiveCard.Title + ". " + view.ActiveCard.Text, view.MemoryText, t.Paper);
+        return JsonSerializer.Serialize(data, WebJson.Default.Overview);
+    }
+}
+
+internal record PersonText(int Id, string Name, string Activity, int Happiness, string Story, string Role, int Floor, int Savings);
+internal record RoomText(string Id, string Name, string Details);
+internal record Overview(int Day, string Time, int Cash, int Stars, string Hint, int Income, int Expenses,
+    int Net, int Lifts, int Capacity, int Waiting, int MeanWait, int MaxWait, int Trips, bool Express,
+    List<RoomText> Rooms, List<PersonText> People, List<string> Journal, int Tab, int Slot, int Person,
+    int Room, bool Paused, string Card, string Memory, string Paper);
+
+[JsonSerializable(typeof(List<Hit>))]
+[JsonSerializable(typeof(Overview))]
+[JsonSerializable(typeof(Checkpoint))]
+[JsonSourceGenerationOptions(IncludeFields = true, UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow, PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
+internal partial class WebJson : JsonSerializerContext {}

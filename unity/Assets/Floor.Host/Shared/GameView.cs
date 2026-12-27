@@ -1,0 +1,317 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using Floor.Simulation;
+
+namespace Floor.Host
+{
+    // One controller for touch, keyboard and the text interface. The view owns
+    // the camera and pause state. Only Tower owns changes to the simulation.
+    public sealed partial class GameView
+    {
+        public Tower Tower { get; private set; }
+        public int ActivePerson => tab == 2 && person < Tower.People.Count ? Tower.People[person].Id : -1;
+        public int ActiveRoom => room;
+        public HouseCard ActiveCard => Tower.House(card);
+        public string MemoryText
+        {
+            get
+            {
+                if (ActivePerson < 0 || memory < 0) return "";
+                var entries = Tower.People[person].Memories;
+                return memory < entries.Count ? entries[memory] : "";
+            }
+        }
+        public int ActiveSlot => slot;
+        public int ActiveTab => tab;
+        public bool Paused => paused || restart;
+        public string Status { get; private set; } = "";
+        public bool NeedsSave { get; private set; }
+        public bool ShowAccess { get; set; }
+        public IReadOnlyList<Hit> Targets => targets;
+        readonly List<Hit> targets = new List<Hit>(48);
+        readonly bool quiet;
+        static readonly string[] Titles = { "Bygg", "Hissar", "Folk", "Kassa", "Huset" };
+        static readonly int[] Rates = { 1, 4, 12 };
+        int card, memory = -1;
+        int speed, tab, slot = 2, person, room = -1;
+        bool paused, restart, retiring, follow = true;
+        float remainder, time, scroll, maxScroll, toastTime;
+        string toast = "";
+        float W, H, scale, stageW, stageTop, stageH, panelX, panelY, panelW, head, body;
+        bool split;
+        float unit, left, ground, level;
+        ISurface surface;
+        readonly List<(float X, float Y, int Person)> peopleAt = new List<(float, float, int)>();
+
+        public GameView(string save, bool reducedMotion)
+        {
+            quiet = reducedMotion;
+            if (!string.IsNullOrEmpty(save))
+            {
+                try { Tower = Tower.Load(save); }
+                catch (FormatException) { Say("Kunde inte läsa sparfilen. Nytt spel har startats."); }
+            }
+            Tower ??= new Tower();
+            slot = Next(1, 1);
+            if (Status == "") Status = Tower.Hint;
+        }
+
+        public string Save()
+        {
+            string result = Tower.Save();
+            NeedsSave = false;
+            return result;
+        }
+
+        public void Update(float seconds)
+        {
+            float dt = Math.Max(0, Math.Min(seconds, .25f));
+            time = (time + dt) % 3600;
+            toastTime = Math.Max(0, toastTime - dt);
+            if (paused || restart || Tower.Top < 0) return;
+            remainder += dt * Rates[speed] * 4;
+            while (remainder >= 1)
+            {
+                remainder -= 1;
+                Tower.Tick();
+                if (Tower.Minute % 60 == 0) NeedsSave = true;
+                if (Tower.Minute == 0)
+                    Say("Dag " + Tower.Day + "   ·   Gårdagens netto " + Signed(Tower.LastNet) + " kr");
+            }
+        }
+
+        void Say(string message)
+        {
+            Status = toast = message;
+            toastTime = 3.8f;
+        }
+
+        static string Num(int amount) => amount.ToString("#,0", CultureInfo.InvariantCulture).Replace(',', ' ');
+        static string Signed(int value) => (value > 0 ? "+" : "") + Num(value);
+        static string Side(int id) => id % 2 == 0 ? "vänster" : "höger";
+        static string Plan(int id) => "Plan " + (id / 2) + " · " + Side(id);
+        static string Clock(int m) => (m / 60).ToString("00") + ":" + (m % 60).ToString("00");
+        static float Clamp(float v, float min, float max) => Math.Max(min, Math.Min(v, max));
+
+        int Next(int current, int dir)
+        {
+            int n = 2 * Math.Min(Tower.MaxFloor, Math.Max(1, Tower.Top + 1));
+            for (int i = 1; i <= n; i++)
+            {
+                int k = 2 + ((current - 2 + dir * i + n * 2) % n);
+                if (Tower.KindAt(k / 2, k % 2) == RoomKind.Empty) return k;
+            }
+            return -1;
+        }
+
+        public void Scroll(float deltaY)
+        {
+            follow = false;
+            scroll = Clamp(scroll + deltaY / scale, 0, maxScroll);
+        }
+
+        public void Key(string key)
+        {
+            switch (key)
+            {
+                case " ": case "p": case "P": Invoke("pause"); break;
+                case "+": case "=": Invoke("speed"); break;
+                case "-": speed = (speed + Rates.Length - 1) % Rates.Length; paused = false; break;
+                case "1": case "2": case "3": case "4": case "5": Invoke("tab-" + (key[0] - '1')); break;
+                case "ArrowLeft": Invoke("prev"); break;
+                case "ArrowRight": Invoke("next"); break;
+                case "ArrowUp": Scroll(level * scale); break;
+                case "ArrowDown": Scroll(-level * scale); break;
+                case "Home": Scroll(-100000); break;
+                case "End": Scroll(100000); break;
+                case "Escape": memory = -1; restart = retiring = false; room = -1; toastTime = 0; Status = Tower.Hint; break;
+            }
+        }
+
+        public void Tap(float x, float y)
+        {
+            for (int i = targets.Count - 1; i >= 0; i--)
+            {
+                Hit b = targets[i];
+                if (x >= b.X && x < b.X + b.W && y >= b.Y && y < b.Y + b.H)
+                {
+                    Invoke(b.Id);
+                    return;
+                }
+            }
+            x /= scale; y /= scale;
+            if (x > stageW || y < stageTop || y > stageTop + stageH || restart) return;
+            int closest = -1;
+            float best = 19 * 19;
+            foreach (var p in peopleAt)
+            {
+                float dx = x - p.X, dy = y - p.Y;
+                if (dx * dx + dy * dy >= best) continue;
+                best = dx * dx + dy * dy;
+                closest = p.Person;
+            }
+            if (closest != -1) { person = closest; Invoke("tab-2"); return; }
+            int floor = (int)Math.Floor((ground - y) / level);
+            if (floor < 0 || floor > Tower.Top || x < left || x > left + unit * 440) return;
+            if (floor == 0 || Math.Abs(x - stageW * .5f) < unit * 44) { Invoke("tab-1"); return; }
+            Invoke("room-" + (floor * 2 + (x > stageW * .5f ? 1 : 0)));
+        }
+
+        public void Invoke(string id)
+        {
+            if (string.IsNullOrEmpty(id)) return;
+            if (retiring && id == "back") { retiring = false; Status = "Rivning avbruten"; return; }
+            if (id != "confirm-remove") retiring = false;
+            if (restart && id != "confirm" && id != "cancel") restart = false;
+            toastTime = 0;
+            if (id.StartsWith("tab-", StringComparison.Ordinal) && int.TryParse(id.Substring(4), out int t) && t >= 0 && t < Titles.Length)
+            {
+                tab = t; room = memory = -1; follow = true;
+                if (tab == 4) card = Tower.RecommendedCard;
+                Status = Titles[tab] + ". " + (tab == 4 ? ActiveCard.Title + ". " + ActiveCard.Text : Tower.Hint);
+                return;
+            }
+            if (id.StartsWith("room-", StringComparison.Ordinal) && int.TryParse(id.Substring(5), out int k)
+                && k >= 2 && k / 2 <= Math.Min(Tower.MaxFloor, Tower.Top + 1))
+            {
+                tab = 0; follow = true;
+                var kind = Tower.KindAt(k / 2, k % 2);
+                room = kind == RoomKind.Empty ? -1 : k;
+                if (room < 0) slot = k;
+                Status = Plan(k) + ". " + Tower.Label(kind);
+                return;
+            }
+            if (id == "next" || id == "prev")
+            {
+                int d = id == "next" ? 1 : -1;
+                follow = true;
+                if (tab == 2 && Tower.People.Count > 0)
+                {
+                    memory = -1;
+                    person = (person + d + Tower.People.Count) % Tower.People.Count;
+                    Status = Tower.People[person].Name + ". " + Tower.People[person].Story;
+                }
+                else if (tab == 4)
+                {
+                    card = (card + d + Tower.CardCount) % Tower.CardCount;
+                    var page = ActiveCard;
+                    Status = page.Title + ". " + page.Text;
+                }
+                else if (tab == 0 && slot >= 2)
+                {
+                    room = -1; slot = Next(slot, d); Status = Plan(slot);
+                }
+                return;
+            }
+            string error, result;
+            if (id.StartsWith("decide-", StringComparison.Ordinal))
+            {
+                if (tab != 4 || id != "decide-" + ActiveCard.Action) return;
+                error = Tower.Decide(id.Substring(7));
+                if (error == "") NeedsSave = true;
+                Say(error == "" ? Tower.Journal[0] : error);
+                return;
+            }
+            switch (id)
+            {
+                case "memory":
+                    if (ActivePerson < 0) return;
+                    var neighbour = Tower.People[person];
+                    memory = memory + 1 < neighbour.Memories.Count ? memory + 1 : -1;
+                    Status = neighbour.Name + ". " + (memory < 0 ? neighbour.Story : MemoryText);
+                    return;
+                case "tab-cash": Invoke("tab-3"); return;
+                case "tab-lifts": Invoke("tab-1"); return;
+                case "pause": paused = !paused; Status = paused ? "Paus" : "Spelet fortsätter"; return;
+                case "speed": speed = (speed + 1) % Rates.Length; paused = false; Status = "Hastighet " + Rates[speed]; return;
+                case "up": Scroll(level * scale * 1.5f); return;
+                case "down": Scroll(-level * scale * 1.5f); return;
+                case "back": room = -1; follow = true; Status = Tower.Hint; return;
+                case "reset": restart = true; Status = "Vill du ersätta det sparade tornet?"; return;
+                case "cancel": restart = false; Status = "Du behåller tornet."; return;
+                case "confirm":
+                    if (!restart) return;
+                    Tower = new Tower(); restart = paused = false; speed = tab = person = 0;
+                    room = memory = -1; slot = 2; remainder = scroll = 0; follow = true;
+                    NeedsSave = true; Status = Tower.Hint; return;
+                case "upgrade": error = Tower.UpgradeLift(); result = "Hissarna går snabbare och rymmer sex."; break;
+                case "lift": error = Tower.AddLift(); result = "En andra hiss är i drift."; break;
+                case "express": error = Tower.SetExpress(!Tower.Express); result = Tower.Express ? "Hiss B går direkt till övre plan." : "Båda hissarna stannar på alla plan."; break;
+                case "remove":
+                    if (room < 2) return;
+                    retiring = true;
+                    Status = "Riv " + Tower.Label(Tower.KindAt(room / 2,room % 2)) +
+                        " på " + Plan(room) + "? Dagens intäkt försvinner. Halva byggpriset återbetalas.";
+                    return;
+                case "confirm-remove":
+                    if (!retiring || room < 2) return;
+                    retiring = false;
+                    error = Tower.Remove(room / 2, room % 2);
+                    result = "Rummet är ledigt. Halva byggpriset återbetalt.";
+                    if (error == "") { slot = room; room = -1; }
+                    break;
+                case "convert":
+                    if (room < 2) return;
+                    error = Tower.Convert(room / 2, room % 2); result = "Kontoret är nu en bostad.";
+                    break;
+                case "lobby":
+                    error = Tower.Build(RoomKind.Lobby, 0); result = "Lobbyn är klar. Välj första rummet.";
+                    break;
+                default:
+                    if (slot < 2 || !id.StartsWith("build-", StringComparison.Ordinal) ||
+                        !int.TryParse(id.Substring(6), out int i) || i < 2 || i > 6) return;
+                    var kind = (RoomKind)i;
+                    error = Tower.Build(kind, slot / 2, slot % 2);
+                    result = Tower.Label(kind) + "   ·   " + Plan(slot);
+                    if (error == "") slot = Next(slot, 1);
+                    break;
+            }
+            if (error != "") { Say(error); return; }
+            if (person >= Tower.People.Count) person = 0;
+            follow = NeedsSave = true;
+            Say(result);
+        }
+
+        void Target(string id, string label, float x, float y, float w, float h, bool selected = false)
+            => targets.Add(new Hit { X = x * scale, Y = y * scale, W = w * scale, H = h * scale,
+                Id = id, Label = label, Selected = selected });
+
+        public void Draw(ISurface target, float width, float height)
+        {
+            targets.Clear(); peopleAt.Clear();
+            if (width <= 0 || height <= 0) return;
+            surface = target;
+            split = width > height * 1.25f || width >= 820;
+            scale = Math.Min(1, Math.Min(width / (split ? 630 : 344), height / (split ? 340 : 536)));
+            W = width / scale; H = height / scale;
+            panelW = split ? Clamp(W * .33f, 340, 396) : W;
+            panelX = W - panelW;
+            head = H < 425 ? 98 : 108;
+            body = split ? Clamp(H - head, 242, 310) : Clamp(H * .32f, 246, 289);
+            panelY = split ? head : H - body;
+            stageW = split ? panelX : W;
+            stageTop = split ? 0 : head;
+            stageH = split ? H : panelY - head;
+            unit = Math.Min(Math.Min((stageW - 44) / 440, stageH / 202), 1.45f);
+            left = (stageW - unit * 440) * .5f;
+            level = 77 * unit;
+            float plaza = Math.Min(70, stageH * .15f);
+            int highest = slot >= 2 ? Math.Max(Tower.Top, slot / 2) : Tower.Top;
+            maxScroll = Math.Max(0, (highest + 1.28f) * level + plaza + 29 - stageH);
+            if (follow)
+            {
+                if (tab == 0)
+                    scroll = room >= 2 ? (room / 2 + 1.42f) * level + plaza + 24 - stageH : (slot / 2 + 1.42f) * level + plaza + 24 - stageH;
+                else if (tab == 2 && person < Tower.People.Count && Tower.People[person].Visible)
+                    scroll = (Tower.People[person].Y + .5f) * level + plaza - stageH / 2;
+            }
+            scroll = Clamp(scroll, 0, maxScroll);
+            ground = stageTop + stageH - plaza + scroll;
+            DrawScene();
+            Navigation();
+            if (toastTime > 0) Toast();
+            Dashboard();
+        }
+    }
+}

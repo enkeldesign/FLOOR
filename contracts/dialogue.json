@@ -1,0 +1,33 @@
+{
+  "type": "object",
+  "properties": {
+    "line": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 160,
+      "pattern": "^[^<>\\u0000-\\u001f]+$"
+    },
+    "tone": {
+      "type": "string",
+      "enum": [
+        "calm",
+        "worried",
+        "delighted"
+      ]
+    },
+    "topic": {
+      "type": "string",
+      "enum": [
+        "queue",
+        "home",
+        "lobby"
+      ]
+    }
+  },
+  "required": [
+    "line",
+    "tone",
+    "topic"
+  ],
+  "additionalProperties": false
+}

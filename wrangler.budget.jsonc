@@ -1,0 +1,13 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "floor-stories-account-budget",
+  "main": "worker/src/account.ts",
+  "compatibility_date": "2026-09-01",
+  "workers_dev": false,
+  "preview_urls": false,
+  "vars": { "OTHER_PROJECT_NEURONS": "4000" },
+  "durable_objects": {
+    "bindings": [{ "name": "ACCOUNT_BUDGET", "class_name": "AccountBudget" }]
+  },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["AccountBudget"] }]
+}

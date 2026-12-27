@@ -1,0 +1,7 @@
+{
+  "name": "com.enkeldesign.floor.simulation",
+  "displayName": "FLOOR STORIES Simulation",
+  "version": "0.1.0",
+  "unity": "6000.0",
+  "description": "Portable simulation of a mixed-use tower."
+}

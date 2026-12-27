@@ -1,0 +1,150 @@
+const byId = id => document.getElementById(id)
+const stage = byId('stage')
+const buttons = new Map()
+const swedish = new Intl.NumberFormat('sv-SE')
+const kr = amount => swedish.format(amount) + ' kr'
+const isPanel = id => /^tab-[0-4]$/.test(id)
+
+function write(node, value) {
+  if (node.textContent !== value) node.textContent = value
+}
+
+function group(id) {
+  if (isPanel(id)) return 'panels'
+  if (id === 'access') return 'mode'
+  if (id === 'pause' || id === 'speed') return 'clock'
+  if (['up', 'down', 'tab-cash', 'tab-lifts'].includes(id)) return 'navigation'
+  return 'actions'
+}
+
+let targets = []
+export function controls(json) {
+  targets = JSON.parse(json)
+  const ids = new Set(targets.map(t => t.id))
+  const lostFocus = document.activeElement?.dataset.action
+  for (const [id, button] of buttons) {
+    if (!ids.has(id)) {
+      button.remove()
+      buttons.delete(id)
+    }
+  }
+
+  for (const target of targets) {
+    const { id, label, selected } = target
+    let button = buttons.get(id)
+    if (!button) {
+      button = document.createElement('button')
+      button.type = 'button'
+      button.dataset.action = id
+      buttons.set(id, button)
+      byId(group(id)).append(button)
+    }
+    const inText = stage.classList.contains('text')
+    let name = label
+    if (inText && id === 'access') name = 'Visa bildläge'
+    if (inText && id.startsWith('build-')) name = label.split('. Plan ')[0]
+    write(button, name)
+    if (isPanel(id) && button.getAttribute('aria-pressed') !== String(selected)) {
+      button.setAttribute('aria-pressed', String(selected))
+    }
+    for (const key of ['x', 'y', 'w', 'h']) {
+      const px = target[key] + 'px'
+      if (button.style.getPropertyValue('--' + key) !== px) button.style.setProperty('--' + key, px)
+    }
+  }
+
+  // Never strand a keyboard user on the document body when a construction card disappears.
+  if (lostFocus && !ids.has(lostFocus)) {
+    const replacement = buttons.get('cancel') || buttons.get('back') || buttons.get('lobby') ||
+      buttons.get('build-2') ||
+      byId('actions').querySelector('button') || byId('panels').querySelector('[aria-pressed=true]')
+    replacement?.focus()
+  }
+}
+
+export function changeMode(useText) {
+  stage.classList.toggle('text', useText)
+  controls(JSON.stringify(targets))
+  buttons.get('access')?.focus()
+}
+
+export function announce(message) {
+  write(byId('feedback'), message)
+}
+
+// Retain each native button while the clock advances. Replacing a whole room
+// list on every refresh loses focus on both keyboards and screen readers.
+function renderList(id, entries, empty, render) {
+  const list = byId(id)
+  if (entries.length === 0) {
+    const li = list.firstElementChild || document.createElement('li')
+    if (li.textContent !== empty) {
+      li.textContent = empty
+      list.replaceChildren(li)
+    }
+    return
+  }
+  entries.forEach((entry, index) => {
+    const li = list.children[index] || document.createElement('li')
+    render(li, entry)
+    if (!li.parentNode) list.append(li)
+  })
+  while (list.childElementCount > entries.length) list.lastElementChild.remove()
+}
+
+function roomRow(li, room) {
+  if (!li.firstElementChild) li.replaceChildren(document.createElement('button'), document.createElement('p'))
+  const button = li.firstElementChild
+  button.dataset.room = room.id
+  write(button, room.name)
+  write(li.lastElementChild, room.details)
+}
+
+function biography(person) {
+  return person.name + '. ' + person.role + ' på plan ' + person.floor + '. ' +
+    person.activity + '. Trivsel ' + person.happiness + ' %. Sparat ' + kr(person.savings) + '. ' + person.story
+}
+
+export function describe(json) {
+  const t = JSON.parse(json)
+  write(byId('numbers'), 'Dag ' + t.day + ' · ' + t.time + (t.paused ? ' · paus' : '') +
+    ' · ' + kr(t.cash) + ' · ' + t.stars + ' av 5 stjärnor')
+  write(byId('hint'), t.hint)
+  const lifts = t.lifts ? t.lifts + (t.lifts > 1 ? ' hissar' : ' hiss') +
+    ' med ' + t.capacity + ' platser' + (t.express ? ', delad trafik' : '') + '. ' +
+    t.waiting + ' i kö. Väntetid i snitt ' + t.meanWait + ' min, som längst ' + t.maxWait +
+    ' min. ' + t.trips + ' resor.' : 'Den första hissen ingår när du bygger lobbyn.'
+  const money = 'Intäkter idag ' + kr(t.income) + '. Drift ' + kr(t.expenses) + '. Netto ' +
+    kr(t.income - t.expenses) + '.' + (t.day > 1 ? ' Netto igår ' + kr(t.net) + '.' : '')
+  const room = t.rooms.find(r => r.id === 'room-' + t.room)
+  const person = t.people.find(p => p.id === t.person)
+  let selection = ''
+  if (buttons.has('cancel')) selection = 'Om du börjar om ersätts ditt sparade torn med en tom tomt.'
+  else if (t.tab === 1) selection = lifts
+  else if (t.tab === 2) selection = person ? (t.memory ? person.name + '. ' + t.memory : biography(person)) : 'Ingen har flyttat in ännu.'
+  else if (t.tab === 3) selection = money
+  else if (t.tab === 4) selection = t.card
+  else if (room) selection = room.name + '. ' + room.details
+  else if (t.lifts) selection = t.slot < 2 ? 'Tornet är fullt.' :
+    'Bygg på plan ' + Math.floor(t.slot / 2) + ', ' + (t.slot % 2 ? 'höger' : 'vänster') + '.'
+
+  // Panel changes, people and hints already have separate text in this view.
+  // Keep the action announcement available to assistive technology in both layouts.
+  const feedback = byId('feedback')
+  const last = feedback.textContent
+  const heading = buttons.get('tab-' + t.tab)?.textContent
+  const redundant = last === t.card || last === t.hint || (heading && last.startsWith(heading + '. ')) ||
+    (person && last.startsWith(person.name + '. ')) || (!buttons.has('confirm-remove') && last.startsWith('Plan '))
+  feedback.classList.toggle('quiet', Boolean(redundant))
+  write(byId('selection'), selection)
+  write(byId('lifts'), lifts)
+  write(byId('money'), money)
+  write(byId('paper'), t.paper || 'Första numret kommer vid midnatt.')
+  renderList('rooms', t.rooms, 'Inga våningar byggda.', roomRow)
+  renderList('people', t.people, 'Ingen har flyttat in.', (node, p) => write(node, biography(p)))
+  renderList('journal', t.journal, 'Inga händelser ännu.', write)
+}
+
+export function focusActions() {
+  byId('actions').querySelector('button')?.focus()
+}

@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="sv">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#1b2f3a">
+  <title>Floor Stories</title>
+  <link rel="manifest" href="./floor.webmanifest">
+  <link rel="icon" href="./tower.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./floor.css">
+</head>
+<body>
+  <div id="cover">
+    <img height="65" width="65" src="./tower.svg" alt="">
+    <strong>Floor Stories</strong>
+    <p id="loading" role="status">Öppnar kvarteret…</p>
+    <button id="retry" hidden>Försök igen</button>
+    <noscript>Spelet behöver JavaScript och WebAssembly.</noscript>
+  </div>
+  <main id="stage" hidden>
+    <canvas id="city" aria-hidden="true"></canvas>
+    <header>
+      <h1>Floor Stories</h1>
+      <div id="mode"></div>
+      <p id="numbers" class="inText"></p>
+    </header>
+    <div id="clock" role="group" aria-label="Speltid"></div>
+    <div id="navigation" role="group" aria-label="Tornvy"></div>
+    <div id="panels" role="group" aria-label="Välj panel"></div>
+    <p id="feedback" role="status" aria-atomic="true"></p>
+    <p class="inText" id="selection"></p>
+    <div id="actions" role="group" aria-label="Åtgärder"></div>
+    <div class="inText">
+      <p id="hint"></p>
+      <details>
+        <summary>Tangentbord och spelhjälp</summary>
+        <label><input id="shortcuts" type="checkbox" checked> Använd kortkommandon</label>
+        <ul>
+          <li><kbd>P</kbd> pausar eller fortsätter. <kbd>+</kbd> och <kbd>−</kbd> växlar hastighet.</li>
+          <li><kbd>1</kbd> till <kbd>5</kbd> väljer byggmeny, hissar, folk, kassa eller huset.</li>
+          <li>Vänster och höger byter ledigt rum, person eller sida i huset. <kbd>Esc</kbd> går tillbaka.</li>
+          <li>I bildläget flyttar upp och ned kameran. <kbd>Home</kbd> och <kbd>End</kbd> visar lobbyn och taket.</li>
+        </ul>
+        <p>Bygg en lobby och välj sedan rum. Lokaler och bostäder ger hyra, butiker och kaféer får även intäkter från besök. Långa hissköer minskar nöjdheten. Dagens resultat bokförs vid midnatt.</p>
+        <p id="offline">Spelet kan användas så länge sidan är öppen.</p>
+        <p>Ditt torn sparas i den här webbläsaren. När du lämnar sidan stannar tiden.</p>
+      </details>
+      <details id="transfer">
+        <summary>Flytta eller säkerhetskopiera tornet</summary>
+        <p>Spara en fil och öppna den på en annan enhet. Filen innehåller hela tornet. Inget skickas till en server.</p>
+        <button id="export" type="button">Spara som fil</button>
+        <label for="import">Öppna en tornfil</label>
+        <input id="import" type="file" accept=".json,application/json">
+        <p id="file-result" aria-live="polite"></p>
+        <div id="adopt" hidden>
+          <button type="button" id="keep">Behåll nuvarande torn</button>
+          <button type="button" id="replace">Ersätt med tornet i filen</button>
+        </div>
+        <button id="recover" type="button" hidden>Visa föregående sparning</button>
+      </details>
+      <section><h2>Hissar</h2><p id="lifts"></p></section>
+      <section><h2>Ekonomi</h2><p id="money"></p></section>
+      <section><h2>Våningar</h2><ul id="rooms"></ul></section>
+      <section><h2>Kajbladet</h2><p id="paper"></p></section>
+      <section><h2>I kvarteret</h2><ol id="journal"></ol></section>
+      <section><h2>Folk</h2><ul id="people"></ul></section>
+    </div>
+  </main>
+  <p id="warning" role="alert" hidden></p>
+  <script type="module" src="./player.js"></script>
+</body>
+</html>

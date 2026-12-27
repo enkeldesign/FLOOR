@@ -1,0 +1,30 @@
+{
+  "type": "object",
+  "properties": {
+    "memory": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 180,
+      "pattern": "^[^<>\\u0000-\\u001f]+$"
+    },
+    "theme": {
+      "type": "string",
+      "enum": [
+        "arrival",
+        "rhythm",
+        "waiting"
+      ]
+    },
+    "importance": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 5
+    }
+  },
+  "required": [
+    "memory",
+    "theme",
+    "importance"
+  ],
+  "additionalProperties": false
+}
