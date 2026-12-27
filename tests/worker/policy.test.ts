@@ -13,6 +13,11 @@ test("UTC rollover and hard limits span all stages",()=>{
   assert.equal(cal("2026-12-28T00:00:00Z")-cal("2026-12-27T23:59:59Z"),1);
   assert.ok(Object.values(limits).reduce((s,c)=>s+c.neurons,0)<10000);
   assert.ok(Object.values(limits).reduce((s,c)=>s+c.jobs*3,0)<10000);
+  // Reserve for all calls being writes, plus four alarms from each of
+  // today's and yesterday's saves, and both days of queue deliveries.
+  const projected = Object.values(limits).reduce((sum, stage) =>
+    sum + stage.requests * (10 + 4*2*2) + stage.jobs * 15 * 2, 0);
+  assert.ok(projected <= 85_000, "Revisit SQLite capacity before changing stage limits");
   for(const key of ["dev","staging","production"] as const){
     const ceiling=limits[key];
     assert.equal(nextCounts(key,{...base,requests:ceiling.requests},"request"),null);

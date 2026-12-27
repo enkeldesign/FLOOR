@@ -3,9 +3,9 @@ import type { Env } from "./env.ts";
 import type { Trigger, Job } from "../../contracts/game.ts";
 
 export const limits = {
-  dev:        { requests: 500, jobs: 50, neurons: 500, tower: 40 },
-  staging:    { requests: 1500, jobs: 150, neurons: 1000, tower: 48 },
-  production: { requests: 9500, jobs: 1300, neurons: 6000, tower: 64 }
+  dev:        { requests: 200, jobs: 25, neurons: 500, tower: 40 },
+  staging:    { requests: 400, jobs: 50, neurons: 1000, tower: 48 },
+  production: { requests: 2100, jobs: 325, neurons: 6000, tower: 64 }
 };
 export const dayMs = 86_400_000;
 export const restMs = dayMs / 12;

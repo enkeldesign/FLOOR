@@ -18,3 +18,5 @@ unity/*.sln
 *.meta
 .vs/
 .DS_Store
+
+.floor-private/

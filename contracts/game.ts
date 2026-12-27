@@ -12,7 +12,7 @@ const summary = {
 };
 const revision = z.int().min(0).max(2147483646);
 export const checkpoint = z.strictObject({
-  expectedRevision: revision, ...summary
+  expectedRevision: revision.max(2147483645), ...summary
 });
 export const snapshot = z.strictObject({
   revision, ...summary, catchupMinutes: z.int().min(0).max(120),

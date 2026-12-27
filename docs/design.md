@@ -1,0 +1,74 @@
+# A day at Solkajen
+
+**Design goal.** A player who spends two minutes watching should be able to point to a particular person, explain why they are waiting and choose something that will make tomorrow different. A player with sound off, motion reduced or the picture hidden should be able to answer the same questions.
+
+## What we reused
+
+The initial FLOOR repository held a one-paragraph README. The reference [ELEVEN](https://github.com/enkeldesign/eleven) describes an offline game. Its [engine decision](https://github.com/enkeldesign/eleven/blob/main/docs/adr/0001-engine-and-platform.md), [host](https://github.com/enkeldesign/eleven/blob/main/unity/README.md) and [package manifest](https://github.com/enkeldesign/eleven/blob/main/unity/Packages/manifest.json) give us a repeatable pattern.
+
+| Area | FLOOR decision |
+| --- | --- |
+| Game | Keep one engine-free C# 9 library targeting .NET Standard 2.1, with integer time, portable arithmetic, deterministic tests and a local Unity package. |
+| Unity | Reuse the thin code-created host pattern, Unity 6, Input System 1.20.0 and IMGUI. Add JSON serialization, UnityWebRequest, image conversion and an input fallback. No football packages. |
+| Browser | Use a subpath-safe offline player and mobile browser smoke tests like ELEVEN. Share the game and drawing commands with Unity. Compile directly to .NET WebAssembly for an independent preview. |
+| Delivery | Use GitHub Actions and a separate Pages project. Deploy only the already tested static build. Keep infrastructure delivery separate. |
+| Network | The reviewed ELEVEN files and code searches did not establish a reusable signed API, Worker, Wrangler config, WebSocket client or DNS setup. FLOOR owns its credentials, routes, databases and bindings. No access to other games is needed. |
+
+## The playable loop
+
+The lobby opens at 06.30 with 12,000 kr before construction. A house has two bays per upper floor. Filling both is optional. No construction timer, adverts, random stock or check-in reward. Cash is paid immediately for work. Income and running costs settle at midnight. The first affordable tenant can be financed if rebuilding has left the player short of cash.
+
+| Room | Build | Base rent per day | Upkeep | Reason to place it |
+| --- | ---: | ---: | ---: | --- |
+| Lobby | 1,600 | 0 | 110 | Starts the first lift and connects to the street |
+| Home | 1,800 | 420 | 60 | Three residents value quiet and nearby greenery |
+| Office | 2,200 | 670 | 130 | Seven commuters create two rush periods |
+| Shop | 1,500 | 110 | 70 | An attendant and customers, 26 kr per staffed sale |
+| Café | 1,400 | 100 | 60 | 21 kr per staffed sale, seats and lunchtime traffic |
+| Winter garden | 1,100 | 0 | 40 | Breaks, sound buffer and the final rating |
+
+Construction timing, noise, location, staffing, customer savings and actual visits affect returns. See [building economics](../src/Floor.Simulation/Building.cs) and [daily routines](../src/Floor.Simulation/Neighbours.cs). One tick advances one game minute. A lift holds three or six people. A second shaft can skip the bottom three upper floors once there are four. Keep a local service. Test the morning and evening separately. A poor express split can make a short journey take longer.
+
+Stars record the best result at a daily close. Two leased rooms and a surplus earn two. Three tenant types with mean wait at most 12 minutes earn three. All four types, five floors, at least 1,200 kr net and at most eight minutes mean wait earn four. For five, reach eight floors with all types, a winter garden, at least 1,600 kr net and no more than six minutes mean wait.
+
+## Five ways the house remembers
+
+1. **The queue.** Two people from different rooms can meet after a seven-minute wait. They retain each other's identity. At midnight the paper can carry their story. The benefit of a meeting never eliminates the transport cost.
+2. **Personal timelines.** Each person has an ID, savings, happiness, origin, destination, job or home role, daily routine, current activity and up to three recent memories. A move, a friendship or an insulation decision can outlast the day. A person leaving currently ends their active record.
+3. **House meeting.** The loudest eligible uninsulated home makes a specific request. Lining costs 650 kr. Recheck the room and funds at acceptance. Recalculate rent and record the actual residents' response.
+4. **Flex and night controls.** Stagger office starts and finishes for 45 kr per full day. Shift changes apply on the next schedule. Spend 1,250 kr on controls to save up to 18 kr per business per full night. Compare actual daily energy and peak wait. Numbers are game abstractions.
+5. **Kajbladet.** The midnight issue selects a real friendship, lift incident, sale count or journey total and prints the actual result and energy. The issue survives a restart. Optional future prose follows the [story contract](stories.md).
+
+## Technical ownership
+
+| Component | Owner and invariant |
+| --- | --- |
+| World | [Floor.Simulation](../src/Floor.Simulation) owns position in thousandths of width and quarter floors, movement, money and decisions. No scene objects, network clock or model calls. |
+| View | [Shared](../unity/Assets/Floor.Host/Shared) maps the same IDs to taps, native button targets and keyboard commands. Time, camera and focus are local presentation state. |
+| Platforms | [Unity](../unity/Assets/Floor.Host/FloorPlayer.cs) draws through IMGUI. [Web](../web/Player.cs) sends one batched command buffer per frame, updates native controls and exposes an on-demand text overview. |
+| Save | [Snapshot](../src/Floor.Simulation/Snapshot.cs) persists lift occupancy and passenger order, journeys, daily ledgers and history. V2 loads v1. A checksum catches damage. A save is never proof of authority. |
+| Transfer | [TowerTransfer](../unity/Assets/Floor.Network/TowerTransfer.cs) reopens a candidate, checks the summary against actual state and replays at most 120 minutes on a remote resume. File transfers have no authority over a remote revision. |
+| Network | [TowerClient](../unity/Assets/Floor.Network/TowerClient.cs) supplies typed HTTPS fetch/save coroutines for Unity. [Worker](../worker/src/index.ts) controls access, versions, alarms and hibernating watch sockets. The public browser game uses local saves only. |
+
+A private tower is currently a checkpoint and event stream. Sparse alarms accrue replay minutes. They never run a permanent server loop. The [SQLite schema](../worker/src/tower.sql) reserves spaces, people, households, relationships, employment, memories, archetypes and energy. The pilot writes the latest snapshot and selected events. Add changed entity projections in bounded batches before querying social state server-side. For public or competitive features, validate a command stream against authoritative state before trusting outcomes. A client-supplied summary alone cannot establish that an achievement is legitimate.
+
+## Art direction and accessibility
+
+Keep the river and quay visible until the camera follows the roof. The shafts are the spine of the composition. At dawn use cool shadows, apricot reflected light and a path of lamps. At noon let the sky brighten behind silhouettes. At dusk keep the windows warm while the water and sky cool. A café needs chairs, crockery and a lit counter. An office needs a recognisable rhythm of desks. A home needs books, plants and a lamp independent of its neighbours. People must stay on the floor, in the car or on a visible path.
+
+The pilot draws the changing sky, trees, water, street, interiors, people and moving cars. Its target is 30 frames per second, with a four-megapixel browser canvas ceiling. Use a split view in landscape and a lower control shelf in portrait. Preserve safe areas and text reflow at 320 CSS pixels. Expose facts through native controls and text. Announce actions and changes of day. Avoid speaking every tick. Keep visible focus, cancel-first destructive actions, forced-colour text mode and reduced decorative movement.
+
+Next, derive weather, tree colour and window decorations from the day and season. Show coats in wet weather, warm pools of light after sunset and an occupied counter with visible stock. Add opt-in non-musical ambience, soft lift stops, chatter local to the visible floor and a quiet night bed. Provide independent sound and motion controls. Every cue must have a visual and text equivalent. Pool visible sprites, cull occluded rooms, share materials and profile on a phone and tablet before increasing building height.
+
+## Path to version 1
+
+| Milestone | Playable change | Acceptance check |
+| --- | --- | --- |
+| Solkajen pilot | Eight upper floors, transport, neighbours, finances, upgrades, newspaper, file transfer and offline play | Reach five stars, convert an office, resume with passengers aboard and undo an import |
+| Private cloud | Device enrolment and revocation, conflict chooser, HTTPS save, watch notices, bounded replay and a disconnect indicator | Two devices save the same revision. One wins, the other keeps its local tower. Reopening twice grants no extra time. |
+| Neighbourhood | Separate household and employer IDs, commuting, hiring, unemployment, aspirations, family budgets, births, ageing, friendships, partners and disputes | Follow a family through job loss, moving within the building and a new generation without losing its history. |
+| Taller buildings | Hotels, express transfers and sky lobbies. Route by walking time plus predicted waits. Tie sales to staffing and inventory. | A missed transfer is visible. Closing any route preserves a way home. Test rush hour on a low-end phone. |
+| Renovation campaign | Optional debt start, contractor schedules, tenant votes, investor terms, union requests, inspection visits and loan consequences | A retrofit changes comfort, debt service and future inspections with a visible payback period. Every demand has a refusal path. |
+| Version 1 | Seasonal weather, original ambience, optional generated stories, archives and accessible native builds | Compare with AI off, no network and exhausted quotas. Verify VoiceOver, TalkBack, hardware keyboard, zoom, forced colours and real-device battery use. |
+
+For the campaign, use fictional year-specific building rules. Model energy intensity, indoor comfort, controls, a renovation passport, operational and embodied carbon, and the trade-off between conversion and replacement. Treat EPBD, BACS thresholds, Swedish energy classes and climate declarations as research topics. Verify dates and scope against primary law and Boverket before labelling any real standard in the game.

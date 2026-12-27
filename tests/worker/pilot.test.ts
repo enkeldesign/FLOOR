@@ -42,6 +42,7 @@ test("health, authentication and private scope",async()=>{
 });
 test("rejects extra fields and oversized requests",async()=>{
   assert.equal((await save({...first,amount:55})).status,400);
+  assert.equal((await save({...first,expectedRevision:2147483646})).status,400);
   assert.equal((await save({...first,save:"x".repeat(91000)})).status,400);
   assert.equal((await load()).status,204);
 });
