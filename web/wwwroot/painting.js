@@ -57,7 +57,7 @@ export function paint(source, labels) {
         break
       case 3:
         ctx.fillStyle = color
-        ctx.font = (extra ? '700 ' : '400 ') + w + 'px Arial, sans-serif'
+        ctx.font = (extra ? '700 ' : '400 ') + w + 'px Arial, "Liberation Sans", "DejaVu Sans", sans-serif'
         ctx.textAlign = align[h + 1]
         ctx.fillText(labels[label++], x, y)
         break

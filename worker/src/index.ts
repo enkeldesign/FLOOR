@@ -11,7 +11,7 @@ export class DailyBudget extends DurableObject<Env> {
     super(ctx,env);
     ctx.storage.sql.exec(`CREATE TABLE IF NOT EXISTS meter (
       id INTEGER PRIMARY KEY, day INTEGER NOT NULL, requests INTEGER NOT NULL,
-      jobs INTEGER NOT NULL, neurons INTEGER NOT NULL);
+      jobs INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS visitors (tower TEXT PRIMARY KEY, day INTEGER NOT NULL, hits INTEGER NOT NULL);`);
   }
 
@@ -21,9 +21,9 @@ export class DailyBudget extends DurableObject<Env> {
     // use this same actor. A restart or hibernation cannot reset the counters.
     return this.ctx.storage.transactionSync(() => {
       const sql = this.ctx.storage.sql;
-      const row = sql.exec<{requests:number; jobs:number; neurons:number}>(
-        "SELECT requests,jobs,neurons FROM meter WHERE id=1 AND day=?",day).toArray()[0];
-      const next = nextCounts(this.env.STAGE,row ?? {requests:0,jobs:0,neurons:0},resource);
+      const row = sql.exec<{requests:number; jobs:number}>(
+        "SELECT requests,jobs FROM meter WHERE id=1 AND day=?",day).toArray()[0];
+      const next = nextCounts(this.env.STAGE,row ?? {requests:0,jobs:0},resource);
       if (!next) return false;
       if (resource === "request") {
         const hits = sql.exec<{hits:number}>("SELECT hits FROM visitors WHERE tower=? AND day=?",tower,day).toArray()[0]?.hits ?? 0;
@@ -31,9 +31,9 @@ export class DailyBudget extends DurableObject<Env> {
         sql.exec(`INSERT INTO visitors VALUES(?,?,?) ON CONFLICT(tower) DO UPDATE SET
           day=excluded.day, hits=excluded.hits`,tower,day,hits+1);
       }
-      sql.exec(`INSERT INTO meter VALUES (1,?,?,?,?) ON CONFLICT(id) DO UPDATE SET
-        day=excluded.day,requests=excluded.requests,jobs=excluded.jobs,neurons=excluded.neurons`,
-        day,next.requests,next.jobs,next.neurons);
+      sql.exec(`INSERT INTO meter VALUES (1,?,?,?) ON CONFLICT(id) DO UPDATE SET
+        day=excluded.day,requests=excluded.requests,jobs=excluded.jobs`,
+        day,next.requests,next.jobs);
       return true;
     });
   }
@@ -104,6 +104,20 @@ export class Tower extends DurableObject<Env> {
     }
     if (wakes < 4) await this.ctx.storage.setAlarm(row.saved_at + (wakes+1)*restMs);
   }
+  contextFor(j:Job) {
+    const row = this.latest();
+    if (!row || row.revision !== j.revision || row.story_source !== "local") return null;
+    const state = JSON.parse(row.payload);
+    if (state.day !== j.day || state.people !== j.people || state.waitMinutes !== j.waitMinutes ||
+        triggerKind(state.trigger,state.waitMinutes,state.people) !== j.kind) return null;
+    const sql = this.ctx.storage.sql;
+    if (!sql.exec("SELECT 1 FROM events WHERE revision=? AND kind=?",j.revision,j.kind).toArray().length) return null;
+    // Rank at most the last 128 revisions. Only event types and dates cross
+    // the gateway. A model's prose is never recycled into future prompts.
+    return sql.exec<{day:number;kind:string}>(`SELECT day,kind FROM events
+      WHERE revision<? AND day<=? ORDER BY (kind=?) DESC, (kind='director') DESC,
+      revision DESC LIMIT 2`,j.revision,j.day,j.kind).toArray();
+  }
   acceptStory(revision:number, text:string) {
     const sql = this.ctx.storage.sql;
     this.ctx.storage.transactionSync(()=>{
@@ -158,13 +172,15 @@ async function route(req:Request,env:Env) {
 
 async function processJob(j: Job, env:Env) {
   const tower = env.TOWERS.getByName(j.tower);
-  const state = await tower.read();
-  if (!state || state.revision !== j.revision) return;
   if (j.kind === "archive") {
-    if (archiveReady(env))
+    if (!archiveReady(env)) return;
+    const state = await tower.read();
+    if (state && state.revision === j.revision)
       await env.ARCHIVE!.put(j.tower + "/" + (dayOf(Date.now()) % 7) + ".json", JSON.stringify(state));
-  } else if (state.storySource === "local") {
-    const text = await infer(env,j);
+  } else if (aiReady(env)) {
+    const context = await tower.contextFor(j);
+    if (!context) return;
+    const text = await infer(env,j,fetch,context);
     if (text) await tower.acceptStory(j.revision,text);
   }
 }

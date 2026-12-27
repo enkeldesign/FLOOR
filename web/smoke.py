@@ -30,6 +30,22 @@ def play(browser, url):
     status = page.get_by_role("status")
     expect(page.get_by_role("heading", name="Floor Stories")).to_be_attached(timeout=20_000)
     expect(button("Textversion och tangentbord")).to_be_visible()
+    # Accessible controls can work even if the canvas font failed to load.
+    # Check for real light glyphs in the centre of the first green button.
+    if not action("lobby").evaluate("""button => {
+        const c = document.querySelector('#city'), r = c.getBoundingClientRect()
+        const b = button.getBoundingClientRect(), sx = c.width / r.width, sy = c.height / r.height
+        const data = c.getContext('2d').getImageData(
+          (b.left + b.width * .2 - r.left) * sx, (b.top + b.height * .2 - r.top) * sy,
+          b.width * .6 * sx, b.height * .6 * sy).data
+        let white = 0, dark = 0
+        for (let i = 0; i < data.length; i += 4) {
+          if (data[i] > 210 && data[i+1] > 210 && data[i+2] > 210) white++
+          if (data[i] < 80 && data[i+1] < 155) dark++
+        }
+        return white > 25 && dark > white
+    }"""):
+        raise AssertionError("Missing visual label on the build button")
     action("lobby").tap()
     expect(status).to_contain_text("Lobbyn")
     button("Pausa").tap()

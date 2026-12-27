@@ -1,3 +1,4 @@
+import { isModel } from "./models.ts";
 import type { Env } from "./env.ts";
 import type { Trigger, Job } from "../../contracts/game.ts";
 
@@ -10,8 +11,8 @@ export const dayMs = 86_400_000;
 export const restMs = dayMs / 12;
 export const neuronReserve = 64;
 export const maxBytes = 90112;
-export type Resource = "request" | "job" | "inference" | "reflection";
-export interface Counts { requests:number; jobs:number; neurons:number }
+export type Resource = "request" | "job";
+export interface Counts { requests:number; jobs:number }
 export const dayOf = (time:number) => Math.floor(time / dayMs);
 
 export function nextCounts(stage:Env["STAGE"], old:Counts, resource:Resource): Counts | null {
@@ -21,14 +22,9 @@ export function nextCounts(stage:Env["STAGE"], old:Counts, resource:Resource): C
   switch (resource) {
     case "request": ++next.requests; break;
     case "job": ++next.jobs; break;
-    case "reflection":
-      if (next.neurons + neuronReserve > cap.neurons / 2) return null;
-      next.neurons += neuronReserve;
-      break;
-    case "inference": next.neurons += neuronReserve; break;
     default: return null;
   }
-  return next.requests <= cap.requests && next.jobs <= cap.jobs && next.neurons <= cap.neurons ? next : null;
+  return next.requests <= cap.requests && next.jobs <= cap.jobs ? next : null;
 }
 
 export function triggerKind(trigger: Trigger, wait: number, population:number): Job["kind"] | null {
@@ -45,7 +41,7 @@ export function archiveReady(env: Env) {
   return env.ARCHIVE_ENABLED === "1" && !!env.ARCHIVE;
 }
 export function aiReady(env: Env) {
-  return env.AI_ENABLED === "1" && !!env.INFERENCE_TOKEN &&
+  return env.AI_ENABLED === "1" && !!env.INFERENCE_TOKEN && !!env.ACCOUNT_BUDGET && isModel(env.AI_MODEL) &&
     /^[a-f0-9]{32}$/.test(env.ACCOUNT_ID ?? "") &&
     env.GATEWAY === "floor-stories-" + env.STAGE;
 }

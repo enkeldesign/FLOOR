@@ -1,5 +1,5 @@
 :root {
-  font: 100%/1.5 system-ui, sans-serif;
+  font: 100%/1.5 system-ui, Arial, "Liberation Sans", "DejaVu Sans", sans-serif;
   color: #20363d;
   background: #1b2f3a;
   --gold: #ffbd6d;

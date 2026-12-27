@@ -32,6 +32,7 @@
         "STAGE": "dev",
         "GATEWAY": "floor-stories-dev",
         "AI_ENABLED": "0",
+        "AI_MODEL": "@cf/google/gemma-4-26b-a4b-it",
         "ARCHIVE_ENABLED": "0"
       },
       "durable_objects": {
@@ -79,6 +80,7 @@
         "STAGE": "staging",
         "GATEWAY": "floor-stories-staging",
         "AI_ENABLED": "0",
+        "AI_MODEL": "@cf/google/gemma-4-26b-a4b-it",
         "ARCHIVE_ENABLED": "0"
       },
       "durable_objects": {
@@ -126,6 +128,7 @@
         "STAGE": "production",
         "GATEWAY": "floor-stories-production",
         "AI_ENABLED": "0",
+        "AI_MODEL": "@cf/google/gemma-4-26b-a4b-it",
         "ARCHIVE_ENABLED": "0"
       },
       "durable_objects": {
