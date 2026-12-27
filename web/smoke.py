@@ -1,0 +1,126 @@
+"""Play a local, published build through native controls in mobile browser engines."""
+
+import os
+import sys
+import threading
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+from playwright.sync_api import expect, sync_playwright
+
+
+class StaticHost(SimpleHTTPRequestHandler):
+    def log_message(self, fmt, *args):
+        if int(args[1]) >= 400:
+            super().log_message(fmt, *args)
+
+
+def play(browser, url):
+    errors = []
+    page = browser.new_page(
+        viewport={"width": 393, "height": 852}, is_mobile=True, has_touch=True,
+        device_scale_factor=2, reduced_motion="reduce", locale="sv-SE"
+    )
+    page.on("pageerror", lambda exc: errors.append(str(exc)))
+    page.on("response", lambda r: errors.append(f"{r.status} {r.url}") if r.status >= 400 else None)
+    page.goto(url)
+    button = lambda name: page.get_by_role("button", name=name, exact=True)
+    action = lambda key: page.locator(f'[data-action="{key}"]')
+    status = page.get_by_role("status")
+    expect(page.get_by_role("heading", name="Floor Stories")).to_be_attached(timeout=20_000)
+    expect(button("Textversion och tangentbord")).to_be_visible()
+    action("lobby").tap()
+    expect(status).to_contain_text("Lobbyn")
+    button("Pausa").tap()
+    action("build-2").tap()
+    action("build-3").tap()
+    action("build-5").tap()
+    button("Hissar").tap()
+    action("upgrade").tap()
+    expect(status).to_contain_text("sex")
+    action("lift").tap()
+    expect(status).to_contain_text("saknas")
+    action("access").tap()
+    expect(page.locator("#lifts")).to_contain_text("6 platser")
+    expect(page.locator("#rooms li")).to_have_count(4)
+
+    # Convert an office with the full text interface, start a new day and check persistence.
+    page.locator('[data-room="room-3"]').tap()
+    action("convert").tap()
+    expect(page.locator('[data-room="room-3"]')).to_contain_text("Bostad")
+    page.keyboard.press("3")
+    expect(button("Folk")).to_have_attribute("aria-pressed", "true")
+    first = page.locator("#selection").inner_text()
+    page.keyboard.press("ArrowRight")
+    expect(page.locator("#selection")).not_to_have_text(first)
+    action("speed").tap()
+    action("speed").tap()
+    expect(page.locator("#numbers")).to_contain_text("Dag 2", timeout=50_000)
+    button("Pausa").tap()
+    page.reload()
+    expect(button("Visa bildläge")).to_be_visible(timeout=20_000)
+    expect(page.locator("#numbers")).to_contain_text("Dag 2")
+    expect(page.locator('[data-room="room-3"]')).to_contain_text("Bostad")
+    expect(page.locator("#lifts")).to_contain_text("6 platser")
+
+    # A destructive action offers cancel first, and never fires on the first press.
+    page.locator('[data-room="room-4"]').click()
+    action("remove").focus()
+    page.keyboard.press("Enter")
+    expect(action("back")).to_be_focused()
+    page.keyboard.press("Enter")
+    expect(page.locator('[data-room="room-4"]')).to_contain_text("Kafé")
+    action("remove").focus()
+    page.keyboard.press("Enter")
+    page.keyboard.press("Tab")
+    expect(action("confirm-remove")).to_be_focused()
+    page.keyboard.press("Enter")
+    expect(page.locator('[data-room="room-4"]')).to_contain_text("Ledigt")
+
+    # Narrow text reflows. Reset needs confirmation, and cancelling preserves the tower.
+    page.set_viewport_size({"width": 320, "height": 590})
+    if page.evaluate("document.documentElement.scrollWidth > innerWidth"):
+        raise AssertionError("The text interface overflows horizontally")
+    page.keyboard.press("4")
+    action("reset").click()
+    expect(action("cancel")).to_be_focused()
+    page.keyboard.press("Enter")
+    expect(page.locator("#rooms li")).to_have_count(4)
+    action("reset").click()
+    action("confirm").click()
+    expect(action("lobby")).to_be_visible()
+    button("Visa bildläge").tap()
+
+    # Real Tab/Enter activation of the visual layout after rotating the viewport.
+    page.set_viewport_size({"width": 852, "height": 393})
+    button("Kassa").focus()
+    page.keyboard.press("Tab")
+    expect(action("lobby")).to_be_focused()
+    page.keyboard.press("Enter")
+    expect(action("build-2")).to_be_visible()
+    page.set_viewport_size({"width": 1280, "height": 720})
+    page.keyboard.press("1")
+    action("build-4").click()
+    expect(status).to_contain_text("Butik")
+    expect(page.locator("#warning")).to_be_hidden()
+    if errors:
+        raise AssertionError(errors)
+    print("Tower, earnings, access, lifts, conversion, save/restore and reset passed.")
+
+
+if __name__ == "__main__":
+    root = Path(sys.argv[1]).resolve()
+    if not (root / "index.html").is_file():
+        sys.exit("Pass the published wwwroot directory.")
+    # Serve under a subpath so accidental root-relative assets fail the test.
+    serve = partial(StaticHost, directory=str(root.parent))
+    with ThreadingHTTPServer(("127.0.0.1", 0), serve) as server, sync_playwright() as p:
+        threading.Thread(target=server.serve_forever, daemon=True).start()
+        for name in sys.argv[2:] or ["chromium"]:
+            if name not in ("chromium", "webkit"):
+                sys.exit("Choose chromium or webkit")
+            print("Playing in", name, flush=True)
+            with getattr(p, name).launch(executable_path=os.getenv(name.upper() + "_PATH")) as browser:
+                play(browser, f"http://127.0.0.1:{server.server_port}/{root.name}/")
+        server.shutdown()

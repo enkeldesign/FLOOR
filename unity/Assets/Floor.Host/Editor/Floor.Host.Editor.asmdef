@@ -1,0 +1,5 @@
+{
+  "name": "Floor.Host.Editor",
+  "references": ["Floor.Host"],
+  "includePlatforms": ["Editor"]
+}

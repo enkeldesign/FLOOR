@@ -1,0 +1,4 @@
+{
+  "name": "Floor.Host",
+  "references": ["Floor.Simulation", "Unity.InputSystem"]
+}
