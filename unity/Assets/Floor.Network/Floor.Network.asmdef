@@ -1,0 +1,5 @@
+{
+  "name": "Floor.Network",
+  "rootNamespace": "Floor.Network",
+  "references": ["Floor.Simulation"]
+}

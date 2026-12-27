@@ -45,6 +45,19 @@
         <p id="offline">Spelet kan användas så länge sidan är öppen.</p>
         <p>Ditt torn sparas i den här webbläsaren. När du lämnar sidan stannar tiden.</p>
       </details>
+      <details id="transfer">
+        <summary>Flytta eller säkerhetskopiera tornet</summary>
+        <p>Spara en fil och öppna den på en annan enhet. Filen innehåller hela tornet. Inget skickas till en server.</p>
+        <button id="export" type="button">Spara som fil</button>
+        <label for="import">Öppna en tornfil</label>
+        <input id="import" type="file" accept=".json,application/json">
+        <p id="file-result" aria-live="polite"></p>
+        <div id="adopt" hidden>
+          <button type="button" id="keep">Behåll nuvarande torn</button>
+          <button type="button" id="replace">Ersätt med tornet i filen</button>
+        </div>
+        <button id="recover" type="button" hidden>Visa föregående sparning</button>
+      </details>
       <section><h2>Hissar</h2><p id="lifts"></p></section>
       <section><h2>Ekonomi</h2><p id="money"></p></section>
       <section><h2>Våningar</h2><ul id="rooms"></ul></section>

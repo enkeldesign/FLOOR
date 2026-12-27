@@ -132,6 +132,10 @@ button {
 .text details, .text section { border-top: 1px solid #c0b9a7; padding: 1rem 0; }
 .text label { display: flex; padding: .7rem 0; align-items: center; gap: .75rem; }
 .text input { width: 1.5rem; height: 1.5rem; accent-color: var(--pine); }
+.text #import { display: block; width: 100%; height: auto; font: inherit; }
+.text #import::file-selector-button, .text summary { min-height: 44px; }
+.text #replace { color: white; background: #a23c1f; }
+.text #adopt button { margin: 0 .4rem .5rem 0; }
 .text h2 { font-size: 1.15rem; margin: 0; }
 .text section p { margin: .35rem 0; }
 .text ul, .text ol { padding-left: 1.4rem; margin: .5rem 0; }

@@ -58,6 +58,8 @@ namespace Floor.Simulation
             savedMinutes += saving;
         }
 
+        public bool NewFriendshipToday => people.Exists(p => p.FriendId != 0 && p.MetDay == Day);
+
         private void Publish()
         {
             LastEnergy = EnergyToday;

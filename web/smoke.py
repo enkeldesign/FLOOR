@@ -1,6 +1,7 @@
 """Play a local, published build through native controls in mobile browser engines."""
 
 import os
+import json
 import sys
 import threading
 from functools import partial
@@ -109,6 +110,28 @@ def play(browser, url):
         page.context.set_offline(False)
         print("Reopened offline on day two.")
 
+    # Export an actual save, reject a false census and cancel a valid import.
+    transfer = page.locator("#transfer summary")
+    transfer.click()
+    with page.expect_download() as downloaded:
+        page.locator("#export").click()
+    data = downloaded.value.path().read_bytes()
+    record = json.loads(data)
+    assert record["day"] == 2 and record["expectedRevision"] == 0
+    def select_file(payload):
+        page.locator("#import").set_input_files({
+            "name": "Solkajen.json", "mimeType": "application/json", "buffer": payload
+        })
+    select_file(json.dumps({**record, "people": 999}).encode())
+    expect(page.locator("#file-result")).to_contain_text("inte att läsa")
+    expect(page.locator("#replace")).to_be_hidden()
+    select_file(data)
+    expect(page.locator("#keep")).to_be_focused()
+    page.keyboard.press("Enter")
+    expect(page.locator("#replace")).to_be_hidden()
+    expect(page.locator("#rooms li")).to_have_count(4)
+    transfer.click()
+
     # A destructive action offers cancel first, and never fires on the first press.
     page.locator('[data-room="room-4"]').click()
     action("remove").focus()
@@ -135,6 +158,18 @@ def play(browser, url):
     action("reset").click()
     action("confirm").click()
     expect(action("lobby")).to_be_visible()
+    transfer.click()
+    select_file(data)
+    expect(page.locator("#keep")).to_be_focused()
+    page.locator("#replace").click()
+    expect(page.locator("#numbers")).to_contain_text("Dag 2")
+    expect(page.locator("#rooms li")).to_have_count(4)
+    page.locator("#recover").click()
+    expect(page.locator("#keep")).to_be_focused()
+    page.locator("#replace").click()
+    expect(action("lobby")).to_be_visible()
+    transfer.click()
+    print("File export, validation, cancel, import and undo passed.")
     button("Visa bildläge").tap()
 
     # Real Tab/Enter activation of the visual layout after rotating the viewport.

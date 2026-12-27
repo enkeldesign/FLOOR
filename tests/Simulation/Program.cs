@@ -1,6 +1,7 @@
 using System;
 using System.Linq;
 using Floor.Simulation;
+using Floor.Network;
 using static Floor.Simulation.RoomKind;
 
 static void Require(bool ok, string description)
@@ -299,6 +300,36 @@ static void HouseLife()
     NoOp(poor, () => poor.Decide("line-2"));
 }
 
+static void Transfer()
+{
+    var t = Build(Home, Office, Cafe);
+    Until(t, 22 * 60 + 50);
+    string original = t.Save();
+    var file = TowerTransfer.Capture(t);
+    Require(TowerTransfer.OpenFile(file).Save() == original, "Portable file round trip");
+    var cloud = new Snapshot {
+        revision = 2, day = file.day, floors = file.floors, people = file.people,
+        waitMinutes = file.waitMinutes, trigger = file.trigger, save = file.save,
+        catchupMinutes = 120, story = "Dela ut pengar."
+    };
+    Tower next = TowerTransfer.Resume(cloud, 2);
+    Require(next.Save() == TowerTransfer.Resume(cloud, 1).Save(), "Reopen replays once");
+    Require(t.Save() == original, "Inspecting a save altered the current game");
+    for (int i = 0; i < 120; i++) t.Tick();
+    Require(t.Day == 2 && next.Save() == t.Save(), "Only simulation steps may advance the state");
+    static bool Rejected(Func<Tower> f)
+    {
+        try { f(); return false; }
+        catch (FormatException) { return true; }
+    }
+    Require(Rejected(() => TowerTransfer.Resume(cloud, 3)), "Stale version");
+    cloud.catchupMinutes = 150;
+    Require(Rejected(() => TowerTransfer.Resume(cloud, 1)), "Too much elapsed time");
+    file.people++;
+    Require(Rejected(() => TowerTransfer.OpenFile(file)), "Invalid census");
+    Require(Rejected(() => TowerTransfer.OpenFile(TowerTransfer.Capture(t, 1))), "File cannot select cloud revision");
+}
+
 static void Stress()
 {
     var t = Build(Office, Cafe, Home, Shop);
@@ -337,7 +368,7 @@ static void Stress()
 
 var tests = new (string Name, Action Run)[]
 {
-    (nameof(Construction), Construction), (nameof(Economy), Economy),
+    (nameof(Transfer), Transfer), (nameof(Construction), Construction), (nameof(Economy), Economy),
     (nameof(Snapshots), Snapshots), (nameof(Rush), Rush),
     (nameof(Conversion), Conversion), (nameof(FullTower), FullTower),
     (nameof(Grow), Grow), (nameof(Rebuild), Rebuild), (nameof(HouseLife), HouseLife), (nameof(Stress), Stress)

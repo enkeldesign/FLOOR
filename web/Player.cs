@@ -4,6 +4,7 @@ using System.Runtime.InteropServices.JavaScript;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using Floor.Host;
+using Floor.Network;
 using Floor.Simulation;
 
 [assembly: System.Runtime.Versioning.SupportedOSPlatform("browser")]
@@ -32,6 +33,35 @@ internal static partial class Player
     [JSExport] public static void Tap(double x, double y) => view.Tap((float)x, (float)y);
     [JSExport] public static void Scroll(double delta) => view.Scroll((float)delta);
     [JSExport] public static string Save() => view.Save();
+
+    [JSExport]
+    public static string ExportFile() =>
+        JsonSerializer.Serialize(TowerTransfer.Capture(view.Tower), WebJson.Default.Checkpoint);
+
+    [JSExport]
+    public static string InspectFile(string file)
+    {
+        if (string.IsNullOrEmpty(file) || file.Length > TowerTransfer.Limit) return "";
+        try
+        {
+            var tower = TowerTransfer.OpenFile(JsonSerializer.Deserialize(file, WebJson.Default.Checkpoint));
+            return JsonSerializer.Serialize(TowerTransfer.Capture(tower), WebJson.Default.Checkpoint);
+        }
+        catch (Exception ex) when (ex is FormatException || ex is JsonException)
+        {
+            return "";
+        }
+    }
+
+    [JSExport]
+    public static string InspectBackup(string backup)
+    {
+        try
+        {
+            return JsonSerializer.Serialize(TowerTransfer.Capture(Tower.Load(backup)), WebJson.Default.Checkpoint);
+        }
+        catch (FormatException) { return ""; }
+    }
 
     [JSImport("controls", "floor")] static partial void Controls(string json);
     [JSImport("announce", "floor")] static partial void Announce(string status);
@@ -114,5 +144,6 @@ internal record Overview(int Day, string Time, int Cash, int Stars, string Hint,
 
 [JsonSerializable(typeof(List<Hit>))]
 [JsonSerializable(typeof(Overview))]
-[JsonSourceGenerationOptions(IncludeFields = true, PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
+[JsonSerializable(typeof(Checkpoint))]
+[JsonSourceGenerationOptions(IncludeFields = true, UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow, PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
 internal partial class WebJson : JsonSerializerContext {}

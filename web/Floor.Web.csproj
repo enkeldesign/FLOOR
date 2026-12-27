@@ -10,5 +10,7 @@
   <ItemGroup>
     <ProjectReference Include="../src/Floor.Simulation/Floor.Simulation.csproj" />
     <Compile Include="../unity/Assets/Floor.Host/Shared/*.cs" Link="Shared/%(Filename)%(Extension)" />
+    <Compile Include="../unity/Assets/Floor.Network/Contracts.cs" Link="Network/Contracts.cs" />
+    <Compile Include="../unity/Assets/Floor.Network/TowerTransfer.cs" Link="Network/TowerTransfer.cs" />
   </ItemGroup>
 </Project>

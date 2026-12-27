@@ -1,3 +1,4 @@
+import { transfer } from './transfer.js'
 import { paint, sizeCanvas } from './painting.js'
 import { announce, changeMode, controls, describe, focusActions } from './controls.js'
 
@@ -78,9 +79,22 @@ function run(player) {
     requestAnimationFrame(frame)
   }
 
-  player.Start(snapshot || '', matchMedia('(prefers-reduced-motion: reduce)').matches)
+  const quiet = matchMedia('(prefers-reduced-motion: reduce)').matches
+  player.Start(snapshot || '', quiet)
   // Keep one last copy if the current version could not use the stored snapshot.
   if (snapshot && snapshot !== player.Save()) store(storageKey + '.recovery', snapshot)
+  // A file can replace local progress only after confirmation and backup.
+  const backupKey = storageKey + '.previous'
+  transfer(player, () => load(backupKey), candidate => {
+    if (conflict || load(storageKey) !== snapshot) return false
+    const before = player.Save()
+    if (!store(backupKey, before) || !store(storageKey, candidate)) return false
+    player.Start(candidate, quiet)
+    snapshot = candidate
+    lastFrame = 0
+    draw()
+    return true
+  })
   shortcuts.checked = load(keysKey) !== 'off'
   shortcuts.addEventListener('change', () => store(keysKey, shortcuts.checked ? 'on' : 'off'))
   document.querySelector('#cover').hidden = true
@@ -90,7 +104,7 @@ function run(player) {
 
   stage.addEventListener('click', event => {
     const button = event.target.closest('button')
-    if (!button) return
+    if (!button || button.closest('#transfer')) return
     const { action, room } = button.dataset
     if (action === 'access') {
       textMode = !textMode
