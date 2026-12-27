@@ -45,12 +45,28 @@ def play(browser, url):
     expect(page.locator("#lifts")).to_contain_text("6 platser")
     expect(page.locator("#rooms li")).to_have_count(4)
 
+    # The house proposes a specific improvement for a resident we can visit.
+    page.keyboard.press("5")
+    expect(button("Huset")).to_have_attribute("aria-pressed", "true")
+    expect(page.locator("#selection")).to_contain_text("Alva Lind")
+    action("decide-line-2").tap()
+    expect(status).to_contain_text("ljudisolering")
+    expect(page.locator("#selection")).to_contain_text("Inga bullerärenden")
+    page.keyboard.press("ArrowRight")
+    action("decide-flex-on").tap()
+    expect(action("decide-flex-off")).to_be_visible()
+    action("decide-flex-off").tap()
+    page.keyboard.press("ArrowRight")
+    expect(page.locator("#selection")).to_contain_text("Energikoll")
+
     # Convert an office with the full text interface, start a new day and check persistence.
     page.locator('[data-room="room-3"]').tap()
     action("convert").tap()
     expect(page.locator('[data-room="room-3"]')).to_contain_text("Bostad")
     page.keyboard.press("3")
     expect(button("Folk")).to_have_attribute("aria-pressed", "true")
+    action("memory").tap()
+    expect(page.locator("#selection")).to_contain_text("isolerade")
     first = page.locator("#selection").inner_text()
     page.keyboard.press("ArrowRight")
     expect(page.locator("#selection")).not_to_have_text(first)
@@ -68,6 +84,10 @@ def play(browser, url):
     expect(page.locator('[data-room="room-3"]')).to_contain_text("Bostad")
     expect(page.locator("#lifts")).to_contain_text("6 platser")
 
+    expect(page.locator("#paper")).to_contain_text("Dag 1")
+    page.keyboard.press("3")
+    action("memory").tap()
+    expect(page.locator("#selection")).to_contain_text("isolerade")
     if offline:
         assert page.evaluate("!navigator.onLine")
         page.context.set_offline(False)
@@ -103,7 +123,7 @@ def play(browser, url):
 
     # Real Tab/Enter activation of the visual layout after rotating the viewport.
     page.set_viewport_size({"width": 852, "height": 393})
-    button("Kassa").focus()
+    button("Huset").focus()
     page.keyboard.press("Tab")
     expect(action("lobby")).to_be_focused()
     page.keyboard.press("Enter")

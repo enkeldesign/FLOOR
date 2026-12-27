@@ -6,6 +6,7 @@
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
   <ItemGroup>
+    <None Update="tower-v1.txt" CopyToOutputDirectory="PreserveNewest" />
     <ProjectReference Include="../../src/Floor.Simulation/Floor.Simulation.csproj" />
   </ItemGroup>
 </Project>

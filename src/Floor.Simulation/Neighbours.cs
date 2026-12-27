@@ -38,6 +38,7 @@ namespace Floor.Simulation
                     p.Story = "Har precis flyttat in på plan " + floor + ".";
                 }
                 else p.Story = p.Visitor ? "Har hört talas om den nya adressen." : "Har fått jobb på plan " + floor + ".";
+                if (!p.Visitor) p.Remember(Day, p.Story);
                 people.Add(p);
             }
         }
@@ -51,6 +52,7 @@ namespace Floor.Simulation
         public void Tick()
         {
             if (Top < 0) return;
+            Measure();
             if (++Minute == 1440) CloseBooks();
             foreach (Person p in people)
             {
@@ -91,8 +93,9 @@ namespace Floor.Simulation
                     other.FriendId != 0 || other.Origin == p.Origin) continue;
                 p.FriendId = other.Id;
                 other.FriendId = p.Id;
-                p.Story = "Började prata med " + other.Name + " i kön.";
-                other.Story = "Träffade " + p.Name + " i hisskön.";
+                p.MetDay = other.MetDay = Day;
+                p.Remember(Day, "Började prata med " + other.Name + " i kön.");
+                other.Remember(Day, "Träffade " + p.Name + " i hisskön.");
                 Note(p.Name + " och " + other.Name + " lär känna varandra i kön.");
                 return;
             }
@@ -193,7 +196,7 @@ namespace Floor.Simulation
 
         private void Routine(Person p)
         {
-            if (p.ScheduleDay != Day) { p.ScheduleDay = Day; p.Step = 0; }
+            if (p.ScheduleDay != Day) { p.ScheduleDay = Day; p.Step = 0; p.FlexToday = Flex; }
             int time = Minute;
             // Redirect late arrivals only once they reach their stop. No teleportation at midnight.
             if (time < 330 || time >= 1320)
@@ -202,7 +205,7 @@ namespace Floor.Simulation
                 if (!p.Resident && p.State != Activity.Away) Depart(p, 0, Activity.Away);
                 return;
             }
-            int shift = (p.Id * 19 + Day * 7) % 31;
+            int shift = WorkShift(p);
             if (p.Visitor)
             {
                 if (p.State != Activity.Away)
@@ -247,7 +250,7 @@ namespace Floor.Simulation
             // One in three residents works from home. They share the office lunch wave.
             if (!p.Resident)
             {
-                int end = 996 + shift * 2;
+                int end = 996 + shift + (p.Id * 19 + Day * 7) % 31;
                 if (time >= end)
                 {
                     if (p.State != Activity.Away) Depart(p, 0, Activity.Away);

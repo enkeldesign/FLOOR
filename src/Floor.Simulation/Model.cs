@@ -16,6 +16,16 @@ namespace Floor.Simulation
         public Activity State { get; internal set; }
         public int Happiness { get; internal set; } = 80;
         public string Story { get; internal set; } = "";
+        public IReadOnlyList<string> Memories => memories;
+        internal readonly List<string> memories = new List<string>(3);
+        internal int MetDay;
+        internal bool FlexToday;
+        internal void Remember(int day, string story)
+        {
+            Story = story;
+            if (memories.Count == 3) memories.RemoveAt(2);
+            memories.Insert(0, $"Dag {day} · {story}");
+        }
         public int Floor { get; internal set; }
         public int Wing { get; internal set; }
         public RoomKind Role { get; internal set; }
@@ -49,6 +59,7 @@ namespace Floor.Simulation
         public int Revenue { get; internal set; }
         public int LastRevenue { get; internal set; }
         public int Visits { get; internal set; }
+        public bool Lined { get; internal set; }
         public int Noise { get; internal set; }
         public int Cost => Tower.Upkeep(Kind);
         internal int Sales, Start, Balance;

@@ -3,7 +3,7 @@ const stage = byId('stage')
 const buttons = new Map()
 const swedish = new Intl.NumberFormat('sv-SE')
 const kr = amount => swedish.format(amount) + ' kr'
-const isPanel = id => /^tab-[0-3]$/.test(id)
+const isPanel = id => /^tab-[0-4]$/.test(id)
 
 function write(node, value) {
   if (node.textContent !== value) node.textContent = value
@@ -102,7 +102,7 @@ function roomRow(li, room) {
 
 function biography(person) {
   return person.name + '. ' + person.role + ' på plan ' + person.floor + '. ' +
-    person.activity + '. Trivsel ' + person.happiness + ' %. ' + person.story
+    person.activity + '. Trivsel ' + person.happiness + ' %. Sparat ' + kr(person.savings) + '. ' + person.story
 }
 
 export function describe(json) {
@@ -121,8 +121,9 @@ export function describe(json) {
   let selection = ''
   if (buttons.has('cancel')) selection = 'Om du börjar om ersätts ditt sparade torn med en tom tomt.'
   else if (t.tab === 1) selection = lifts
-  else if (t.tab === 2) selection = person ? biography(person) : 'Ingen har flyttat in ännu.'
+  else if (t.tab === 2) selection = person ? (t.memory ? person.name + '. ' + t.memory : biography(person)) : 'Ingen har flyttat in ännu.'
   else if (t.tab === 3) selection = money
+  else if (t.tab === 4) selection = t.card
   else if (room) selection = room.name + '. ' + room.details
   else if (t.lifts) selection = t.slot < 2 ? 'Tornet är fullt.' :
     'Bygg på plan ' + Math.floor(t.slot / 2) + ', ' + (t.slot % 2 ? 'höger' : 'vänster') + '.'
@@ -132,12 +133,13 @@ export function describe(json) {
   const feedback = byId('feedback')
   const last = feedback.textContent
   const heading = buttons.get('tab-' + t.tab)?.textContent
-  const redundant = last === t.hint || (heading && last.startsWith(heading + '. ')) ||
+  const redundant = last === t.card || last === t.hint || (heading && last.startsWith(heading + '. ')) ||
     (person && last.startsWith(person.name + '. ')) || (!buttons.has('confirm-remove') && last.startsWith('Plan '))
   feedback.classList.toggle('quiet', Boolean(redundant))
   write(byId('selection'), selection)
   write(byId('lifts'), lifts)
   write(byId('money'), money)
+  write(byId('paper'), t.paper || 'Första numret kommer vid midnatt.')
   renderList('rooms', t.rooms, 'Inga våningar byggda.', roomRow)
   renderList('people', t.people, 'Ingen har flyttat in.', (node, p) => write(node, biography(p)))
   renderList('journal', t.journal, 'Inga händelser ännu.', write)

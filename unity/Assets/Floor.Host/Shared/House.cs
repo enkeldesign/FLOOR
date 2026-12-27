@@ -214,6 +214,10 @@ namespace Floor.Host
                     Pendant(44,13,lit);
                     break;
                 case RoomKind.Home:
+                    if (Tower.RoomAt(floor,side).Lined)
+                    {
+                        for (int i=0;i<7;i++) Block(126+i*6,5,4,48,0x93644B,1);
+                    }
                     Window(62,11,61,34);
                     Block(57,7,71,4,Wood,1);
                     for(int i=0;i<2;i++) Block(59+i*59,10,9,37,0xAE5545,2);

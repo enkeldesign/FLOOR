@@ -112,7 +112,7 @@ function run(player) {
     const camera = ['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(key)
     const pause = key === ' ' && event.target === document.body && !textMode
     if (!pause && !(camera && !textMode) &&
-        !['p', 'P', '1', '2', '3', '4', '+', '=', '-', 'ArrowLeft', 'ArrowRight', 'Escape'].includes(key)) return
+        !['p', 'P', '1', '2', '3', '4', '5', '+', '=', '-', 'ArrowLeft', 'ArrowRight', 'Escape'].includes(key)) return
     event.preventDefault()
     if (event.repeat && !key.startsWith('Arrow')) return
     player.Key(key)

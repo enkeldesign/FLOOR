@@ -12,6 +12,16 @@ namespace Floor.Host
         public Tower Tower { get; private set; }
         public int ActivePerson => tab == 2 && person < Tower.People.Count ? Tower.People[person].Id : -1;
         public int ActiveRoom => room;
+        public HouseCard ActiveCard => Tower.House(card);
+        public string MemoryText
+        {
+            get
+            {
+                if (ActivePerson < 0 || memory < 0) return "";
+                var entries = Tower.People[person].Memories;
+                return memory < entries.Count ? entries[memory] : "";
+            }
+        }
         public int ActiveSlot => slot;
         public int ActiveTab => tab;
         public bool Paused => paused || restart;
@@ -21,8 +31,9 @@ namespace Floor.Host
         public IReadOnlyList<Hit> Targets => targets;
         readonly List<Hit> targets = new List<Hit>(48);
         readonly bool quiet;
-        static readonly string[] Titles = { "Bygg", "Hissar", "Folk", "Kassa" };
+        static readonly string[] Titles = { "Bygg", "Hissar", "Folk", "Kassa", "Huset" };
         static readonly int[] Rates = { 1, 4, 12 };
+        int card, memory = -1;
         int speed, tab, slot = 2, person, room = -1;
         bool paused, restart, retiring, follow = true;
         float remainder, time, scroll, maxScroll, toastTime;
@@ -107,14 +118,14 @@ namespace Floor.Host
                 case " ": case "p": case "P": Invoke("pause"); break;
                 case "+": case "=": Invoke("speed"); break;
                 case "-": speed = (speed + Rates.Length - 1) % Rates.Length; paused = false; break;
-                case "1": case "2": case "3": case "4": Invoke("tab-" + (key[0] - '1')); break;
+                case "1": case "2": case "3": case "4": case "5": Invoke("tab-" + (key[0] - '1')); break;
                 case "ArrowLeft": Invoke("prev"); break;
                 case "ArrowRight": Invoke("next"); break;
                 case "ArrowUp": Scroll(level * scale); break;
                 case "ArrowDown": Scroll(-level * scale); break;
                 case "Home": Scroll(-100000); break;
                 case "End": Scroll(100000); break;
-                case "Escape": restart = retiring = false; room = -1; toastTime = 0; Status = Tower.Hint; break;
+                case "Escape": memory = -1; restart = retiring = false; room = -1; toastTime = 0; Status = Tower.Hint; break;
             }
         }
 
@@ -154,9 +165,11 @@ namespace Floor.Host
             if (id != "confirm-remove") retiring = false;
             if (restart && id != "confirm" && id != "cancel") restart = false;
             toastTime = 0;
-            if (id.StartsWith("tab-", StringComparison.Ordinal) && int.TryParse(id.Substring(4), out int t) && t >= 0 && t < 4)
+            if (id.StartsWith("tab-", StringComparison.Ordinal) && int.TryParse(id.Substring(4), out int t) && t >= 0 && t < Titles.Length)
             {
-                tab = t; room = -1; follow = true; Status = Titles[tab] + ". " + Tower.Hint;
+                tab = t; room = memory = -1; follow = true;
+                if (tab == 4) card = Tower.RecommendedCard;
+                Status = Titles[tab] + ". " + (tab == 4 ? ActiveCard.Title + ". " + ActiveCard.Text : Tower.Hint);
                 return;
             }
             if (id.StartsWith("room-", StringComparison.Ordinal) && int.TryParse(id.Substring(5), out int k)
@@ -175,8 +188,15 @@ namespace Floor.Host
                 follow = true;
                 if (tab == 2 && Tower.People.Count > 0)
                 {
+                    memory = -1;
                     person = (person + d + Tower.People.Count) % Tower.People.Count;
                     Status = Tower.People[person].Name + ". " + Tower.People[person].Story;
+                }
+                else if (tab == 4)
+                {
+                    card = (card + d + Tower.CardCount) % Tower.CardCount;
+                    var page = ActiveCard;
+                    Status = page.Title + ". " + page.Text;
                 }
                 else if (tab == 0 && slot >= 2)
                 {
@@ -185,8 +205,22 @@ namespace Floor.Host
                 return;
             }
             string error, result;
+            if (id.StartsWith("decide-", StringComparison.Ordinal))
+            {
+                if (tab != 4 || id != "decide-" + ActiveCard.Action) return;
+                error = Tower.Decide(id.Substring(7));
+                if (error == "") NeedsSave = true;
+                Say(error == "" ? Tower.Journal[0] : error);
+                return;
+            }
             switch (id)
             {
+                case "memory":
+                    if (ActivePerson < 0) return;
+                    var neighbour = Tower.People[person];
+                    memory = memory + 1 < neighbour.Memories.Count ? memory + 1 : -1;
+                    Status = neighbour.Name + ". " + (memory < 0 ? neighbour.Story : MemoryText);
+                    return;
                 case "tab-cash": Invoke("tab-3"); return;
                 case "tab-lifts": Invoke("tab-1"); return;
                 case "pause": paused = !paused; Status = paused ? "Paus" : "Spelet fortsätter"; return;
@@ -199,7 +233,7 @@ namespace Floor.Host
                 case "confirm":
                     if (!restart) return;
                     Tower = new Tower(); restart = paused = false; speed = tab = person = 0;
-                    room = -1; slot = 2; remainder = scroll = 0; follow = true;
+                    room = memory = -1; slot = 2; remainder = scroll = 0; follow = true;
                     NeedsSave = true; Status = Tower.Hint; return;
                 case "upgrade": error = Tower.UpgradeLift(); result = "Hissarna går snabbare och rymmer sex."; break;
                 case "lift": error = Tower.AddLift(); result = "En andra hiss är i drift."; break;

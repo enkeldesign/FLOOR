@@ -122,11 +122,11 @@ namespace Floor.Host
             Target("tab-cash","Kassa " + Num(Tower.Cash) + " kronor. Visa ekonomi",x,54,w*.4f,head-54);
             Target("tab-lifts","Hisskö " + Tower.Waiting + " personer. Visa hissar",x+w*.4f,54,w*.3f,head-54);
             R(x,panelY,w,H-panelY,Paper);
-            float tw = w/4;
+            float tw = w/Titles.Length;
             if (!restart)
             {
                 R(x,panelY,w,48,Cream);
-                for (int i=0;i<4;i++)
+                for (int i=0;i<Titles.Length;i++)
                 {
                     float leftX=x+i*tw, cx=leftX+tw/2;
                     if (i==tab)
@@ -135,8 +135,9 @@ namespace Floor.Host
                         R(leftX+4,panelY,tw-8,4,Pine,2);
                     }
                     int ink=i==tab?Pine:Soft;
-                    PanelIcon(i,cx-23,panelY+25,ink);
-                    Center(Titles[i],cx+11,panelY+25,14,ink);
+                    PanelIcon(i,cx,panelY+17,ink);
+                    Center(Titles[i],cx,panelY+36,13,ink);
+                    if (i==4 && Tower.RecommendedCard!=0) Dot(cx+15,panelY+13,4,Rust);
                     Target("tab-"+i,Titles[i],leftX,panelY,tw,48,i==tab);
                 }
             }
@@ -148,7 +149,7 @@ namespace Floor.Host
                 Button("cancel","Behåll tornet",px,py+88,pw/2-4,48);
                 Button("confirm","Börja om",px+pw/2+4,py+88,pw/2-4,48,Rust,White);
             }
-            else if (Tower.Top < 0 && tab != 3)
+            else if (Tower.Top < 0 && tab < 3)
             {
                 T(tab == 0 ? "En tomt vid vattnet" : tab == 1 ? "Första hissen ingår" : "Här är det ännu tyst",px,py+27,23,Dark,true);
                 string desc = tab == 0 ? "Bygg en lobby med hiss. Sedan väljer du vad som ska finnas på varje plan." :
@@ -160,7 +161,16 @@ namespace Floor.Host
             else if (tab==0) BuildPanel(px,py,pw,ph);
             else if (tab==1) LiftPanel(px,py,pw,ph);
             else if (tab==2) PersonPanel(px,py,pw,ph);
-            else MoneyPanel(px,py,pw,ph);
+            else if (tab==3) MoneyPanel(px,py,pw,ph);
+            else
+            {
+                var page = ActiveCard;
+                Picker(px,py,pw,page.Title,"sida i huset");
+                Wrap(page.Text,px,py+64,pw,14,4,Ink);
+                if (page.Action != "")
+                    Button("decide-"+page.Action,page.Label,px,py+ph-58,pw,46,Pine,White);
+                else Center((card+1)+" av "+Tower.CardCount,px+pw/2,py+ph-26,13,Soft,false);
+            }
 
             if (split && H > py + ph + 82)
             {
@@ -201,6 +211,11 @@ namespace Floor.Host
             else if(id==2)
             {
                 Dot(x,y-4,4,c); R(x-7,y+1,14,7,c,3);
+            }
+            else if (id==4)
+            {
+                R(x-8,y-7,16,14,c,2);
+                for (int i=0;i<3;i++) R(x-5,y-4+i*3.5f,i==2?7:10,1.5f,Paper);
             }
             else
             {
@@ -336,11 +351,14 @@ namespace Floor.Host
             }
             var p=Tower.People[person];
             Picker(x,y,w,p.Name,"person");
-            T(Does(p.State),x,y+67,16,Pine,true);
+            T(memory<0?Does(p.State):"Minne "+(memory+1)+" av "+p.Memories.Count,x,y+67,16,Pine,true);
             T("Trivsel "+p.Happiness+" %",x+w,y+67,14,Ink,true,1);
-            Wrap(p.Story,x,y+95,w,14,3);
-            T(Tower.Label(p.Role)+"   ·   "+Plan(p.Floor*2+p.Wing),x,y+h-26,13,Soft);
-            T((person+1)+" / "+Tower.People.Count,x+w,y+h-26,13,Soft,false,1);
+            Wrap(memory<0?p.Story:MemoryText,x,y+95,w,14,3);
+            T((p.Visitor?"Besökare":Tower.Label(p.Role))+" · "+Plan(p.Floor*2+p.Wing),x,y+h-40,13,Soft);
+            T("Sparat "+p.Savings+" kr",x,y+h-21,13,Soft);
+            if (p.Memories.Count>0)
+                Button("memory",memory<0?"Minnen":memory+1==p.Memories.Count?"Till nu":"Nästa minne",x+w-118,y+h-55,118,44);
+            else T((person+1)+" / "+Tower.People.Count,x+w,y+h-26,13,Soft,false,1);
         }
 
         void MoneyPanel(float x,float y,float w,float h)

@@ -13,7 +13,9 @@ namespace Floor.Simulation
         public static int Sale(RoomKind kind)
             => kind == RoomKind.Shop ? 26 : kind == RoomKind.Cafe ? 21 : 0;
 
-        public int DailyCosts
+        public int DailyCosts => BaseCosts + FlexBill - SavedToday;
+
+        private int BaseCosts
         {
             get
             {
@@ -177,9 +179,14 @@ namespace Floor.Simulation
                 car.Pickup = 0;
             }
             people.RemoveAll(p => p.Origin == id);
+            if (!people.Exists(p => p.Role == RoomKind.Office)) Flex = false;
             foreach (Person p in people)
             {
-                if (p.FriendId != 0 && !people.Exists(friend => friend.Id == p.FriendId)) p.FriendId = 0;
+                if (p.FriendId != 0 && !people.Exists(friend => friend.Id == p.FriendId))
+                {
+                    p.FriendId = p.MetDay = 0;
+                    p.Remember(Day, "Tog farväl av en vän som lämnade huset.");
+                }
                 if (p.Target != id) continue;
                 // Keep a passenger aboard until their promised stop. Visitors elsewhere
                 // can turn back immediately if their destination closes.
@@ -214,7 +221,7 @@ namespace Floor.Simulation
                 if (r.Kind == RoomKind.Empty) continue;
                 int f = id / 2, w = id % 2;
                 r.Noise = Math.Max(0, Noise(KindAt(f, 1 - w)) + Noise(KindAt(f + 1, w))
-                    + Noise(KindAt(f - 1, w)));
+                    + Noise(KindAt(f - 1, w)) - (r.Lined ? 24 : 0));
                 int trust = 0, count = 0;
                 foreach (Person p in people)
                 {
@@ -254,6 +261,7 @@ namespace Floor.Simulation
                 if (types == 4 && garden && Top == 8 && LastNet >= 1600 && MeanWait <= 6) earned = 5;
                 Stars = Math.Max(Stars, earned);
             }
+            Publish();
             Day++;
             Minute = 0;
             Note("Dagens netto " + (LastNet >= 0 ? "+" : "") + LastNet + " kr. Medelkö " + MeanWait + " min.");

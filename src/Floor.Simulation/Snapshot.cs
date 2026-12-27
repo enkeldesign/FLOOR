@@ -6,9 +6,9 @@ namespace Floor.Simulation
 {
     public sealed partial class Tower
     {
-        // Canonical little-endian v1 save. Bounded by building capacity, never by play time.
+        // Canonical little-endian save. V2 appends house life to the v1 layout. Bounded by building capacity, never by play time.
         // Store passenger order, pending journeys, per-room balances and daily counters.
-        private const int Version = 1;
+        private const int Version = 2;
         private const int MaxBytes = 65536;
 
         public string Save()
@@ -43,7 +43,18 @@ namespace Floor.Simulation
             }
             w.Write(journal.Count);
             foreach (string entry in journal) w.Write(entry);
+            w.Write(Flex); w.Write(Controls);
+            w.Write(energyMinutes); w.Write(savedMinutes); w.Write(flexMinutes);
+            w.Write(LastEnergy); w.Write(LastSaving); w.Write(LastPeak); w.Write(Paper);
+            foreach (Room room in rooms) w.Write(room.Lined);
+            foreach (Person p in people)
+            {
+                w.Write(p.MetDay); w.Write(p.FlexToday);
+                w.Write(p.memories.Count);
+                foreach (string entry in p.memories) w.Write(entry);
+            }
             w.Flush();
+            if (stream.Length + 4 > MaxBytes) throw new FormatException("Tornet är för stort.");
             w.Write(Checksum(stream.GetBuffer(), (int)stream.Length));
             return System.Convert.ToBase64String(stream.ToArray());
         }
@@ -74,9 +85,10 @@ namespace Floor.Simulation
                 stream.Position = bytes.Length - 4;
                 Check(r.ReadUInt32() == Checksum(bytes, bytes.Length - 4));
                 stream.Position = 0;
-                Check(r.ReadInt32() == Version);
+                int version = r.ReadInt32();
+                Check(version == 1 || version == Version);
                 var result = new Tower();
-                result.Read(r);
+                result.Read(r, version);
                 Check(stream.Position == bytes.Length - 4);
                 return result;
             }
@@ -86,7 +98,7 @@ namespace Floor.Simulation
             }
         }
 
-        private void Read(BinaryReader reader)
+        private void Read(BinaryReader reader, int version)
         {
             int Number(int min = 0, int max = int.MaxValue)
             {
@@ -160,6 +172,35 @@ namespace Floor.Simulation
                 string note = reader.ReadString();
                 Check(note.Length <= 192);
                 journal.Add(note);
+            }
+            if (version >= 2)
+            {
+                Flex = reader.ReadBoolean(); Controls = reader.ReadBoolean();
+                energyMinutes = Number(0, 68 * Minute);
+                savedMinutes = Number(0, 32 * Minute);
+                flexMinutes = Number(0, Minute);
+                LastEnergy = Number(0, 68 * 24);
+                LastSaving = Number(0, 32 * 24);
+                LastPeak = Number();
+                Paper = reader.ReadString();
+                Check(Paper.Length <= 192);
+                foreach (Room room in rooms)
+                {
+                    room.Lined = reader.ReadBoolean();
+                    Check(!room.Lined || room.Kind == RoomKind.Home);
+                }
+                foreach (Person p in people)
+                {
+                    p.MetDay = Number(0, Day);
+                    p.FlexToday = reader.ReadBoolean();
+                    int memories = Number(0, 3);
+                    for (int i = 0; i < memories; i++)
+                    {
+                        string entry = reader.ReadString();
+                        Check(entry.Length <= 128);
+                        p.memories.Add(entry);
+                    }
+                }
             }
             CountQueue();
         }

@@ -95,21 +95,22 @@ internal static partial class Player
             }
         var people = new List<PersonText>();
         foreach (var p in t.People)
-            people.Add(new PersonText(p.Id, p.Name, ActivityText(p), p.Happiness, p.Story, Tower.Label(p.Role), p.Floor));
+            people.Add(new PersonText(p.Id, p.Name, ActivityText(p), p.Happiness, p.Story, p.Visitor ? "Besökare" : Tower.Label(p.Role), p.Floor, p.Savings));
         var data = new Overview(t.Day, $"{t.Minute/60:00}:{t.Minute%60:00}", t.Cash, t.Stars, t.Hint,
             t.DailyIncome, t.DailyCosts, t.LastNet, t.Lifts.Count, t.Capacity, t.Waiting, t.MeanWait,
             t.MaxWait, t.Trips, t.Express, rooms, people, new List<string>(t.Journal),
-            view.ActiveTab, view.ActiveSlot, view.ActivePerson, view.ActiveRoom, view.Paused);
+            view.ActiveTab, view.ActiveSlot, view.ActivePerson, view.ActiveRoom, view.Paused,
+            view.ActiveCard.Title + ". " + view.ActiveCard.Text, view.MemoryText, t.Paper);
         return JsonSerializer.Serialize(data, WebJson.Default.Overview);
     }
 }
 
-internal record PersonText(int Id, string Name, string Activity, int Happiness, string Story, string Role, int Floor);
+internal record PersonText(int Id, string Name, string Activity, int Happiness, string Story, string Role, int Floor, int Savings);
 internal record RoomText(string Id, string Name, string Details);
 internal record Overview(int Day, string Time, int Cash, int Stars, string Hint, int Income, int Expenses,
     int Net, int Lifts, int Capacity, int Waiting, int MeanWait, int MaxWait, int Trips, bool Express,
     List<RoomText> Rooms, List<PersonText> People, List<string> Journal, int Tab, int Slot, int Person,
-    int Room, bool Paused);
+    int Room, bool Paused, string Card, string Memory, string Paper);
 
 [JsonSerializable(typeof(List<Hit>))]
 [JsonSerializable(typeof(Overview))]

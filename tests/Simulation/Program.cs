@@ -253,6 +253,52 @@ static void Rebuild()
     CheckTransit(t);
 }
 
+static void HouseLife()
+{
+    var t = Tower.Load(System.IO.File.ReadAllText(System.IO.Path.Combine(AppContext.BaseDirectory, "tower-v1.txt")).Trim());
+    Require(t.Day == 1 && t.People.Count == 9 && t.Cash == 7200 && t.RecommendedCard == 1,
+        "An original web save with a café next to a home migrates");
+    int rent = t.RoomAt(1, 0).Revenue;
+    string action = t.House(1).Action;
+    Require(action == "line-2" && t.House(1).Text.Contains(t.People[0].Name), "Proposal is tied to a real neighbour");
+    NoOp(t, () => t.Decide("line-3"));
+    Ok(t.Decide(action));
+    NoOp(t, () => t.Decide(action));
+    Require(t.RoomAt(1, 0).Noise == 0 && t.RoomAt(1, 0).Revenue > rent &&
+        t.Cash == 7200 - Tower.LiningPrice && t.People[0].Memories.Count == 1, "Noise, rent and resident history");
+    Ok(t.Decide("controls"));
+    NoOp(t, () => t.Decide("controls"));
+    Until(t, 1380);
+    t = Tower.Load(t.Save());
+    Require(t.SavedToday == 4 && t.Controls && t.RoomAt(1, 0).Lined, "Only two hours of actual savings");
+    Until(t, 0);
+    Require(t.LastSaving == 6 && t.SavedToday == 0 && t.Paper.Contains("Dag 1") &&
+        t.Paper.Contains(t.LastNet + " kr"), "Report describes the closed books");
+    for (int i = 0; i < 1440; i++) t.Tick();
+    Require(t.LastSaving == 18 && t.LastEnergy > 0, "One full night of controls");
+    Ok(t.Remove(1, 0));
+    Ok(t.Build(Home, 1));
+    Require(!t.RoomAt(1, 0).Lined, "New fit-out does not inherit insulation");
+    var second = Build(Office, Office, Home);
+    Until(second, 630);
+    var baseline = Tower.Load(second.Save());
+    Ok(second.Decide("flex-on"));
+    NoOp(second, () => second.Decide("flex-on"));
+    Until(second, 0); Until(baseline, 0);
+    for (int i = 0; i < 1440; i++) { second.Tick(); baseline.Tick(); }
+    Require(second.LastExpenses == baseline.LastExpenses + Tower.FlexCost, "Flex costs exactly once");
+    Require(second.LastPeak < baseline.LastPeak, "Staggered starts reduce the peak");
+    Require(second.People.Any(p => p.Memories.Any(m => m.Contains("kö"))), "New friends outlast a change in activity");
+    Ok(second.Decide("flex-off"));
+    var stale = Build(Home, Cafe);
+    string request = stale.House(1).Action;
+    Ok(stale.Remove(1, 1));
+    NoOp(stale, () => stale.Decide(request));
+    var poor = Build(Home, Cafe, Office, Office, Office);
+    NoOp(poor, () => poor.Decide("controls"));
+    NoOp(poor, () => poor.Decide("line-2"));
+}
+
 static void Stress()
 {
     var t = Build(Office, Cafe, Home, Shop);
@@ -294,7 +340,7 @@ var tests = new (string Name, Action Run)[]
     (nameof(Construction), Construction), (nameof(Economy), Economy),
     (nameof(Snapshots), Snapshots), (nameof(Rush), Rush),
     (nameof(Conversion), Conversion), (nameof(FullTower), FullTower),
-    (nameof(Grow), Grow), (nameof(Rebuild), Rebuild), (nameof(Stress), Stress)
+    (nameof(Grow), Grow), (nameof(Rebuild), Rebuild), (nameof(HouseLife), HouseLife), (nameof(Stress), Stress)
 };
 foreach (var test in tests)
 {
