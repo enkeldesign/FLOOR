@@ -246,6 +246,17 @@ function run(player, example) {
   requestAnimationFrame(frame)
 }
 
+// WebKit can trap on the first call into a newly loaded game. Only retry
+// during startup. The marker survives a reload in this history entry alone.
+function markRetry(retrying) {
+  try {
+    history.replaceState({ ...history.state, floorBootRetry: retrying }, '')
+    return history.state?.floorBootRetry === retrying
+  } catch {
+    return false
+  }
+}
+
 document.querySelector('#retry').onclick = () => location.reload()
 try {
   const { dotnet } = await import('./_framework/dotnet.js')
@@ -261,6 +272,7 @@ try {
     if (!example) throw new Error('Invalid starting tower')
   }
   run(player, example)
+  if (history.state?.floorBootRetry) markRetry(false)
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     // Registration is optional. No failed install should stop the simulation.
     navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })
@@ -272,8 +284,15 @@ try {
   }
 } catch (error) {
   console.error(error)
-  document.querySelector('#loading').textContent = 'Could not open the game. Check your connection and try again.'
-  document.querySelector('#retry').hidden = false
   document.querySelector('#cover').hidden = false
   stage.hidden = true
+  const loading = document.querySelector('#loading')
+  const trapped = typeof WebAssembly !== 'undefined' && error instanceof WebAssembly.RuntimeError
+  if (trapped && !history.state?.floorBootRetry && markRetry(true)) {
+    loading.textContent = 'Opening the neighbourhood again…'
+    location.reload()
+  } else {
+    loading.textContent = 'Couldn’t open the game. Please try again.'
+    document.querySelector('#retry').hidden = false
+  }
 }

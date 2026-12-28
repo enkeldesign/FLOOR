@@ -36,6 +36,35 @@ def game_page(browser, **options):
     return page
 
 
+def runtime_recovery(browser, url):
+    # Simulate the WebKit startup trap twice. The second failure must offer a
+    # manual retry, never enter a reload loop or overwrite the player's save.
+    page = browser.new_page(service_workers="block")
+    starts = []
+
+    def load_runtime(route):
+        starts.append(route.request.url)
+        if len(starts) <= 2:
+            route.fulfill(content_type="text/javascript", body="throw new WebAssembly.RuntimeError('startup')")
+        else:
+            route.continue_()
+
+    page.route("**/_framework/dotnet.js", load_runtime)
+    page.add_init_script("""if (!history.state?.floorBootRetry)
+        localStorage.setItem('floor-stories.tower.v5', 'protected')""")
+    page.goto(url + "en/plans/gemma/?visit=1", wait_until="commit")
+    retry = page.get_by_role("button", name="Try again")
+    expect(retry).to_be_visible(timeout=10_000)
+    assert len(starts) == 2, starts
+    assert page.evaluate("localStorage.getItem('floor-stories.tower.v5')") == "protected"
+    retry.click()
+    expect(page.locator("#demo")).to_contain_text("Open house", timeout=20_000)
+    assert len(starts) == 3 and not page.evaluate("history.state?.floorBootRetry")
+    assert page.evaluate("localStorage.getItem('floor-stories.tower.v5')") == "protected"
+    page.close()
+    print("One automatic restart, manual recovery and save protection passed.")
+
+
 def lantern_night(browser, url):
     errors = []
     page = game_page(browser, viewport={"width": 390, "height": 780}, is_mobile=True, has_touch=True,
@@ -616,6 +645,7 @@ if __name__ == "__main__":
                 sys.exit("Choose chromium or webkit")
             print("Playing in", name, flush=True)
             with getattr(p, name).launch(executable_path=os.getenv(name.upper() + "_PATH")) as browser:
+                runtime_recovery(browser, f"http://127.0.0.1:{server.server_port}/{root.name}/")
                 lantern_night(browser, f"http://127.0.0.1:{server.server_port}/{root.name}/")
                 open_house(browser, f"http://127.0.0.1:{server.server_port}/{root.name}/")
                 proposals(browser, f"http://127.0.0.1:{server.server_port}/{root.name}/")
