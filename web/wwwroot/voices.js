@@ -25,21 +25,20 @@ export function voices(player, dialog, demo) {
 
   function speak(wish) {
     followUp = wish
-    box('source').textContent = (saved ? 'Gemma · saved reply' : 'Gemma · new reply') +
-      (debate ? (wish ? ' · counterpoint' : reply.lean === 'back' ? ' · in favour' : ' · against') :
-        (wish ? ' · follow-up' : ''))
+    const inFavour = (reply.lean === 'back') !== wish
+    box('source').textContent = (saved ? 'Earlier AI reply' : 'AI reply') +
+      (debate ? (inFavour ? ' · in favour' : ' · against') : (wish ? ' · follow-up' : ''))
     box('answer').textContent = '“' + (wish ? reply.wish : reply.line) + '”'
     ask.textContent = wish ? 'Read the first reply again' : debate ? 'Hear the other side' : next
     lining.hidden = !lining.textContent
   }
 
   function local(status) {
-    const reason = status === 429 ? 'Shared limit reached or this scene is still pending.' :
-      status === 502 || status === 200 ? 'Gemma’s reply did not pass the story checks.' :
-      !navigator.onLine ? 'You’re offline.' : 'Gemma is unavailable right now.'
-    box('source').textContent = 'Local reply · ' + reason
+    const note = !navigator.onLine ? 'You’re offline. You can keep playing.' :
+      status === 429 ? 'Give it a moment, then ask again.' : 'You can ask again later.'
+    box('source').textContent = 'From the story · ' + note
     box('answer').textContent = player.VoiceLocal()
-    ask.textContent = 'Try Gemma again'
+    ask.textContent = 'Try again'
     lining.hidden = !lining.textContent
   }
 
@@ -91,16 +90,17 @@ export function voices(player, dialog, demo) {
     lining.hidden = true
     debate = player.IsProposal()
     player.Reading(debate)
-    box('byline').textContent = debate ? 'Director · Gemma AI' : 'Solkajen · Gemma AI'
+    box('byline').textContent = debate ? 'Solkajen · Tower meeting' : 'Solkajen · Neighbours'
     box('privacy').textContent = debate
-      ? 'Ask for two opinions. Cloudflare gets a proposal code, past vote category and viewpoint. Your save stays here. You choose the outcome.'
-      : 'When you ask, Cloudflare gets a code for the situation, friendship and tone. Names and your save stay on this device.'
+      ? 'Hear two sides of the proposal before you vote. AI uses the subject and past decisions. Your saved game stays on this device.'
+      : 'AI uses the situation, friendships and tone to write a reply. Names and your saved game stay on this device.'
     box('leave').textContent = debate ? 'Back to the vote' : 'Back to the conversation'
     lining.textContent = demo && !debate ? player.LiningLabel() : ''
     box('speaker').textContent = player.VoiceName()
     box('situation').textContent = player.VoiceDetail()
     ask.removeAttribute('aria-disabled')
-    ask.textContent = debate ? 'Ask the Director' : first
+    ask.textContent = debate ? 'Hear both sides' : scene.startsWith('shifts:') ?
+      'How are the new hours working out?' : first
     box('answer').textContent = box('source').textContent = ''
     const prior = history.get(scene)
     reply = prior?.day === day() ? prior.data : null
@@ -109,7 +109,7 @@ export function voices(player, dialog, demo) {
     if (reply) speak(false)
     if (dialog.open) {
       if (!reply) {
-        box('source').textContent = 'The neighbours voted yes. Ask again to hear what’s changed.'
+        box('source').textContent = 'The flat is quieter now. Ask how it feels.'
         ask.textContent = 'What’s on your mind now?'
       }
       ask.focus()

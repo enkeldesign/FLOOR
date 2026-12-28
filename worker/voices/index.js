@@ -3,13 +3,17 @@
 const model = '@cf/google/gemma-4-26b-a4b-it'
 const gateway = 'floor-stories-dev'
 const client = 'https://enkeldesign.github.io'
-const ceiling = 384, hold = 64
+// Only deploy on Workers Free with standard Workers AI billing. The provider
+// enforces actual remaining account neurons, including usage by other apps.
+const burst = 12, windowSeconds = 60
 const scenes = {
   noise: 'At home you can hear the neighbours through the wall. It bothers you.',
   quiet: 'Your flat is quiet now. The neighbours voted to soundproof it.',
   commute: 'You live here and travel across the river to work.',
   home: 'You live here and work from home.',
-  office: 'You work in an office in the tower.',
+  office: 'You work in an office where everyone starts at the same time.',
+  shifts: 'Your office is trying staggered shifts to ease the lift queue. Describe how the new starting times affect your working day. The trial is temporary.',
+  flex: 'Your office allows flexible hours. Explain how choosing when to start affects your day.',
   queue: 'You have been waiting a long time for the lift.',
   postcard: 'A friend in the tower has just sent you a postcard.',
   lanterns: 'Lanterns glow in the windows of the tower tonight.',
@@ -109,7 +113,7 @@ async function handle(request, env) {
   /** @param {number} status @param {object} [data] */
   const reply = (status, data={source:'local'}) => Response.json(data,{status,headers})
   if (url.pathname === '/health' && request.method === 'GET')
-    return reply(200,{pilot:3,debate:2,language:'en-GB',ready:!!env.DB && !!env.AI})
+    return reply(200,{pilot:4,debate:2,language:'en-GB',dailyLimit:'provider',ready:!!env.DB && !!env.AI})
   const debate = url.pathname === '/v2/director'
   if ((!debate && url.pathname !== '/v2/voice') || url.search) return reply(404)
   if (request.headers.get('Origin') !== client) return reply(403)
@@ -125,26 +129,26 @@ async function handle(request, env) {
   const inputs = debate
     ? directorPrompt(/** @type {keyof typeof proposals} */ (topic), memory, style)
     : prompt(/** @type {keyof typeof scenes} */ (topic), memory, style)
-  // The account allowance and the rate limit include all earlier scenes.
-  // Keep prior reservations while retiring the prompt that echoed questions.
   const key = (debate ? 'gm:2:' : 'en:2:') + scene
   const db = env.DB
   const now = Math.floor(Date.now()/1000), day = Math.floor(now/86400)
-  const previous = await db.prepare('SELECT answer FROM floor_voice_v1 WHERE day=? AND scene=?')
+  const previous = await db.prepare('SELECT answer,started FROM floor_voice_v1 WHERE day=? AND scene=?')
     .bind(day,key).first()
-  if (previous) {
-    const saved = previous.answer && JSON.parse(String(previous.answer))
-    return valid(saved,topic) ? reply(200,{source:'saved',scene,...saved}) : reply(429)
+  if (previous?.answer) {
+    const saved = JSON.parse(String(previous.answer))
+    return valid(saved,topic) ? reply(200,{source:'saved',scene,...saved}) : reply(502)
   }
-  if (now%86400 >= 86370) return reply(429)
-  // D1 serializes each write. Check, debit and deduplicate in one SQL statement.
-  // Never release an uncertain reservation. Guard the real-minute boundary too.
-  const ticket = await db.prepare(`INSERT OR IGNORE INTO floor_voice_v1(day,scene,started,units)
-    SELECT ?,?,?,? WHERE (SELECT COALESCE(SUM(units),0) FROM floor_voice_v1 WHERE day=?) <= ?
-    AND NOT EXISTS (SELECT 1 FROM floor_voice_v1 WHERE day>=? AND started>?)`)
-    .bind(day,key,now,hold,day,ceiling-hold,day-1,now-60).run()
+  if (previous && Number(previous.started) > now-windowSeconds) return reply(429)
+  // One atomic claim per scene. A failed or interrupted claim can be retried
+  // after a minute. A late response cannot overwrite a newer claim. Keep the
+  // legacy non-null units column at zero. It never measures Cloudflare usage.
+  const ticket = await db.prepare(`INSERT INTO floor_voice_v1(day,scene,started,units)
+    SELECT ?,?,?,0 WHERE
+      (SELECT COUNT(*) FROM floor_voice_v1 WHERE day>=? AND started>?) < ?
+    ON CONFLICT(day,scene) DO UPDATE SET started=excluded.started,units=0
+    WHERE answer IS NULL AND started<=?`)
+    .bind(day,key,now,day-1,now-windowSeconds,burst,now-windowSeconds).run()
   if (ticket.meta.changes !== 1) return reply(429)
-  if (Math.floor((Date.now()+20000)/86400000) !== day) return reply(429)
   const result = await env.AI.run(model,inputs,{
     gateway:{id:gateway,cacheTtl:300,collectLog:false},signal:AbortSignal.timeout(12000)
   })
@@ -158,15 +162,9 @@ async function handle(request, env) {
   const parsed = typeof content === 'string' ? JSON.parse(content) : content
   const data = debate ? orderDebate(parsed) : parsed
   if (!valid(data,topic)) return reply(502)
-  const {prompt_tokens:p,completion_tokens:c,total_tokens:t} = result.usage ?? {}
-  let units = hold
-  if ([p,c].every(n=>Number.isSafeInteger(n) && n>0 && n<=1000000) && (t===undefined || t===p+c)) {
-    const estimate = Math.ceil((9091*p+27273*c)/1000000)+1
-    units = estimate>hold ? ceiling : Math.max(16,estimate)
-  }
   await db.batch([
-    db.prepare('UPDATE floor_voice_v1 SET answer=?,units=? WHERE day=? AND scene=? AND answer IS NULL')
-      .bind(JSON.stringify(data),units,day,key),
+    db.prepare('UPDATE floor_voice_v1 SET answer=? WHERE day=? AND scene=? AND started=? AND answer IS NULL')
+      .bind(JSON.stringify(data),day,key,now),
     db.prepare('DELETE FROM floor_voice_v1 WHERE day<?').bind(day-1)
   ])
   return reply(200,{source:'gateway',scene,...data})

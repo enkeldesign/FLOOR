@@ -127,7 +127,7 @@ export function describe(json) {
   const room = t.rooms.find(r => r.id === 'room-' + t.room)
   const person = t.people.find(p => p.id === t.person)
   let selection = ''
-  if (buttons.has('cancel')) selection = !byId('demo').hidden ? 'Start the demo again on an empty plot?' : 'Starting over replaces your saved tower with an empty plot.'
+  if (buttons.has('cancel')) selection = !byId('demo').hidden ? 'Start your visit again on an empty plot?' : 'Starting over replaces your saved tower with an empty plot.'
   else if (t.tab === 1) selection = journeys
   else if (t.tab === 2 && person && t.conversation) selection = person.name + '. ' + t.conversation
   else if (t.tab === 2) selection = person ? (t.memory ? person.name + '. ' + t.memory : biography(person)) : 'No one has moved in yet.'

@@ -1,6 +1,6 @@
 # FLOOR STORIES
 
-[Play Solkajen](https://enkeldesign.github.io/FLOOR/en/plans/) · [Design and architecture](docs/design.md) · [Cloudflare setup](docs/cloudflare.md) · [Story engine and evaluation](docs/stories.md)
+[Play with Gemma AI](https://enkeldesign.github.io/FLOOR/en/plans/gemma/?tower=1) · [Play Solkajen](https://enkeldesign.github.io/FLOOR/en/plans/) · [Design and architecture](docs/design.md) · [Cloudflare setup](docs/cloudflare.md) · [Story engine and evaluation](docs/stories.md)
 
 Build a small Swedish waterfront tower. Follow a neighbour on the way home, see who gets stuck at the lift, and decide whether the next rent payment should go towards soundproofing, a second lift or a winter garden. Start with eight upper floors and a five-star goal. Fill the building and answer your **Tower mail** to grow to twelve. The game is in English. Solkajen keeps its Swedish names and currency.
 
@@ -26,9 +26,9 @@ Tap **Fit** once to keep the roof and the lobby in view as you build or turn the
 
 ## A minute with Alva
 
-[Visit Alva in the Gemma demo](https://enkeldesign.github.io/FLOOR/en/plans/gemma/). Ask **What’s on your mind?**, then **What would make your day better?**. Choose **Soundproof demo flat** and ask again. The demo plays a separate tower in memory. Closing it leaves your own tower alone.
+[Visit Alva in the Gemma demo](https://enkeldesign.github.io/FLOOR/en/plans/gemma/). Ask **What’s on your mind?**, then **What would make your day better?**. Choose **Soundproof the flat** and ask again. The demo plays a separate tower in memory. Closing it leaves your own tower alone.
 
-[Open your own tower with dialogue enabled](https://enkeldesign.github.io/FLOOR/en/plans/gemma/?tower=1) in the same browser. Choose **People → Talk → Gemma**. Only tapping a question can send a short scene code to Cloudflare. The pilot shares a daily cache and allows one new scene per minute across players. It labels generated, reused and local replies. Your name, neighbours’ names and save file stay on your device.
+[Open your own tower with dialogue enabled](https://enkeldesign.github.io/FLOOR/en/plans/gemma/?tower=1) in the same browser. Choose **People → Talk → Ask more**. Only tapping a question can send a short scene code to Cloudflare. When a neighbour proposes a change, try **Tower → Debate → Hear both sides**. The game shares a daily cache and the remaining Workers Free allowance across players. It labels generated, reused and local replies. Your name, neighbours’ names and save file stay on your device.
 
 On either build, try **People → Talk → Neighbours → Introduce them**. Two eligible neighbours become friends and remember the introduction. Conversations pause time. If you have friends in a larger house, watch for an invitation to light lanterns or exchange postcards.
 

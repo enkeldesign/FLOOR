@@ -43,7 +43,7 @@ internal static partial class Player
     [JSExport] public static string VoiceDetail() => view.DirectorScene ? view.ActiveCard.Text : view.Talking?.Detail ?? "";
     [JSExport] public static string VoiceLocal() => view.DirectorScene ? view.Tower.LocalDebate : view.ConversationText;
     [JSExport] public static string LiningLabel() =>
-        view.LiningAction == "" ? "" : $"Soundproof demo flat · {Tower.LiningPrice} kr";
+        view.LiningAction == "" ? "" : $"Soundproof the flat · {Tower.LiningPrice} kr";
     [JSExport]
     public static string VoiceScene()
     {

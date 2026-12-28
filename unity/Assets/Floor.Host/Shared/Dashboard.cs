@@ -159,7 +159,7 @@ namespace Floor.Host
             if (restart)
             {
                 T("Start over?",px,py,22,Dark,true);
-                Wrap(IsDemo ? "Start the demo again on an empty plot?" : "Starting over replaces your saved tower with an empty plot.",px,py+34,pw,15);
+                Wrap(IsDemo ? "Start your visit again on an empty plot?" : "Starting over replaces your saved tower with an empty plot.",px,py+34,pw,15);
                 Button("cancel","Keep tower",px,py+88,pw/2-4,48);
                 Button("confirm","Start over",px+pw/2+4,py+88,pw/2-4,48,Rust,White);
             }
@@ -186,7 +186,7 @@ namespace Floor.Host
                 {
                     bool ask = CanNarrate && DirectorScene;
                     float half = (pw - (ask ? 94 : 8)) * .5f;
-                    if (ask) Button("voice","Gemma",px+pw-80,py+ph-58,80,46,Gold,Dark);
+                    if (ask) Button("voice","Debate",px+pw-80,py+ph-58,80,46,Gold,Dark);
                     void Vote(string id, string label, float x0, bool primary)
                     {
                         float sy = py+ph-58;
@@ -429,7 +429,7 @@ namespace Floor.Host
                 {
                     float extra = CanNarrate ? 98 : 0;
                     Button("connections","Neighbours",x+100,bottom,w-100-extra,44,Pine,White);
-                    if (CanNarrate) Button("voice","Gemma",x+w-90,bottom,90,44,Gold,Dark);
+                    if (CanNarrate) Button("voice","Ask more",x+w-90,bottom,90,44,Gold,Dark);
                 }
                 return;
             }
@@ -453,7 +453,7 @@ namespace Floor.Host
             T("Yesterday’s net",x,y+100,14); T(Tower.Day==1?"–":Signed(Tower.LastNet)+" kr",x+w,y+100,14,Ink,true,1);
             R(x,y+116,w,1,0xCDBFA9);
             T("Books close at midnight",x,y+h-47,13,Soft);
-            T(IsDemo ? "Demo · Not saved" : "Saved automatically",x,y+h-27,13,Soft);
+            T(IsDemo ? "Visit · Not saved" : "Saved automatically",x,y+h-27,13,Soft);
             Button("reset","New game",x+w-108,y+h-61,108,46);
         }
     }
