@@ -288,7 +288,8 @@ try {
   stage.hidden = true
   const loading = document.querySelector('#loading')
   const trapped = typeof WebAssembly !== 'undefined' && error instanceof WebAssembly.RuntimeError
-  if (trapped && !history.state?.floorBootRetry && markRetry(true)) {
+  const exited = error?.name === 'ExitStatus' && error.status !== 0
+  if ((trapped || exited) && !history.state?.floorBootRetry && markRetry(true)) {
     loading.textContent = 'Opening the neighbourhood again…'
     location.reload()
   } else {

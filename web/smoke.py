@@ -37,15 +37,17 @@ def game_page(browser, **options):
 
 
 def runtime_recovery(browser, url):
-    # Simulate the WebKit startup trap twice. The second failure must offer a
-    # manual retry, never enter a reload loop or overwrite the player's save.
+    # Cover both runtime failures. On a second failure, offer a manual retry
+    # without entering a reload loop or overwriting the player's save.
     page = browser.new_page(service_workers="block")
     starts = []
 
     def load_runtime(route):
         starts.append(route.request.url)
         if len(starts) <= 2:
-            route.fulfill(content_type="text/javascript", body="throw new WebAssembly.RuntimeError('startup')")
+            failure = ("throw new WebAssembly.RuntimeError('startup')" if browser.browser_type.name == "chromium"
+                       else "throw {name: 'ExitStatus', status: 1}")
+            route.fulfill(content_type="text/javascript", body=failure)
         else:
             route.continue_()
 
