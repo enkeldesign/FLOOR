@@ -34,6 +34,20 @@ internal static partial class Player
     [JSExport] public static void Scroll(double delta) => view.Scroll((float)delta);
     [JSExport] public static string Save() => view.Save();
 
+    [JSExport] public static void EnableVoices() => view.CanNarrate = true;
+    [JSExport] public static string VoiceName() => view.Talking?.Speaker.Name ?? "";
+    [JSExport] public static string VoiceDetail() => view.Talking?.Detail ?? "";
+    [JSExport] public static string VoiceLocal() => view.ConversationText;
+    [JSExport]
+    public static string VoiceScene()
+    {
+        var talk = view.Talking;
+        if (!view.CanNarrate || talk == null) return "";
+        var p = talk.Speaker;
+        int history = p.FriendId == 0 ? 0 : p.MetDay == view.Tower.Day ? 1 : 2;
+        return $"{talk.Topic}:{history}:{p.Id % 3}";
+    }
+
     [JSExport]
     public static string ExportFile() =>
         JsonSerializer.Serialize(TowerTransfer.Capture(view.Tower), WebJson.Default.Checkpoint);

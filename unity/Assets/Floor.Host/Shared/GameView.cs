@@ -204,6 +204,7 @@ namespace Floor.Host
         public void Invoke(string id)
         {
             if (string.IsNullOrEmpty(id)) return;
+            bool wasPaused = Paused;
             if (Talking != null)
             {
                 var talk = Talking;
@@ -333,7 +334,7 @@ namespace Floor.Host
                 case "build-menu": Invoke("tab-0"); return;
                 case "tab-cash": Invoke("tab-3"); return;
                 case "tab-lifts": Invoke("tab-1"); return;
-                case "pause": paused = !paused; Status = paused ? "Paus" : "Spelet fortsätter"; return;
+                case "pause": paused = !wasPaused; Status = paused ? "Paus" : "Spelet fortsätter"; return;
                 case "speed": speed = (speed + 1) % Rates.Length; paused = false; Status = "Hastighet " + Rates[speed]; return;
                 case "up": Scroll(level * scale * 1.5f); return;
                 case "down": Scroll(-level * scale * 1.5f); return;
