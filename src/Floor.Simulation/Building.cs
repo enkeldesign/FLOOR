@@ -277,8 +277,8 @@ namespace Floor.Simulation
             {
                 p.Savings = Math.Min(9999, p.Savings + (p.Visitor ? 52 : 75));
                 int noise = p.Resident ? rooms[p.Origin].Noise / 3 : 0;
-                int garden = Roof == RoofPlan.Glasshouse && !p.Visitor ? 5 : 0;
-                p.Happiness = Math.Clamp(p.Happiness + 3 + garden - noise, 0, 100);
+                int glasshouseBonus = Roof == RoofPlan.Glasshouse && !p.Visitor ? 5 : 0;
+                p.Happiness = Math.Clamp(p.Happiness + 3 + glasshouseBonus - noise, 0, 100);
             }
             RefreshRents();
         }
