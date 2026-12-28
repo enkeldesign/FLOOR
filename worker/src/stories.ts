@@ -7,18 +7,18 @@ export type Memory = { kind:string; day:number };
 export function requestBody(j:Job, model:Model = gemma, context:Memory[] = []) {
   if (j.kind === "archive" || !isModel(model)) throw new Error("Unsupported inference");
   const task = {
-    director: "Gestalta ett litet dilemma i hisskön. Använd caretaker och watch_lift eller observe.",
-    dialogue: "Skriv en grannes korta replik vid mötet i lobbyn. Välj lobby" + (j.waitMinutes ? " eller queue." : "."),
-    reflection: "Sammanfatta kvällen i ett kort minne. Välj rhythm" + (j.waitMinutes ? " eller waiting." : ".")
+    director: "Write a small dilemma in the lift queue. Use caretaker and watch_lift or observe.",
+    dialogue: "Give a neighbour one line on meeting in the lobby. Choose lobby" + (j.waitMinutes ? " or queue." : "."),
+    reflection: "Sum up the evening in a short memory. Choose rhythm" + (j.waitMinutes ? " or waiting." : ".")
   }[j.kind];
   const body = JSON.stringify({
     model, stream:false, max_tokens:256, options:{rejectIfBusy:true},
     ...(model === gemma ? {chat_template_kwargs:{enable_thinking:false}} : {}),
     messages: [
-      { role:"system", content:"Skriv varmt på svenska. Håll dig till fakta. Endast JSON enligt schemat. Inga beslut om pengar, namn eller påhittade lokaler." },
+      { role:"system", content:"Write warmly in British English only. Stick to the facts. Use only the requested JSON schema. No financial decisions, names or invented rooms." },
       { role:"user", content:task + " " + JSON.stringify({
-        dag:j.day, personer:j.people, vänteminuter:j.waitMinutes,
-        tidigare:context.slice(0,2).map(m=>({dag:m.day,händelse:m.kind}))
+        day:j.day, people:j.people, waitMinutes:j.waitMinutes,
+        previous:context.slice(0,2).map(m=>({day:m.day,event:m.kind}))
       })}
     ],
     response_format:{

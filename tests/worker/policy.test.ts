@@ -61,7 +61,7 @@ test("no Gateway call on budget, stage, credentials or feature failure",async()=
       assert.equal(new Headers(init!.headers).get("cf-aig-gateway-id"),"floor-stories-dev");
       return Response.json({choices:[{message:{content:result}}]});
     });
-    assert.equal(text,result.includes("Morgon")?display(localStory("rush",10,8)):null);
+    assert.equal(text,result===JSON.stringify(localStory("rush",10,8))?display(localStory("rush",10,8)):null);
   }
   assert.equal(await infer(env,sample,async()=>new Response(null,{status:429})),null);
 });

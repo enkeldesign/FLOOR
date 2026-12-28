@@ -273,7 +273,7 @@ static void HouseLife()
     t = Tower.Load(t.Save());
     Require(t.SavedToday == 4 && t.Controls && t.RoomAt(1, 0).Lined, "Only two hours of actual savings");
     Until(t, 0);
-    Require(t.LastSaving == 6 && t.SavedToday == 0 && t.Paper.Contains("Dag 1") &&
+    Require(t.LastSaving == 6 && t.SavedToday == 0 && t.Paper.Contains("Day 1") &&
         t.Paper.Contains(t.LastNet + " kr"), "Report describes the closed books");
     for (int i = 0; i < 1440; i++) t.Tick();
     Require(t.LastSaving == 18 && t.LastEnergy > 0, "One full night of controls");
@@ -289,7 +289,7 @@ static void HouseLife()
     for (int i = 0; i < 1440; i++) { second.Tick(); baseline.Tick(); }
     Require(second.LastExpenses == baseline.LastExpenses + Tower.FlexCost, "Flex costs exactly once");
     Require(second.LastPeak < baseline.LastPeak, "Staggered starts reduce the peak");
-    Require(second.People.Any(p => p.Memories.Any(m => m.Contains("kö"))), "New friends outlast a change in activity");
+    Require(second.People.Any(p => p.Memories.Any(m => m.Contains("queue"))), "New friends outlast a change in activity");
     Ok(second.Decide("flex-off"));
     var stale = Build(Home, Cafe);
     string request = stale.House(1).Action;
@@ -394,7 +394,7 @@ static void Letters()
     Ok(cards.Decide(invitation.Alternative));
     Require(cards.Cash == cash, "Free postcards");
     Until(cards, 1140);
-    Require(!cards.IsLit && cards.EveningCount > 0 && cards.People.Any(p => p.Memories.Any(s => s.Contains("vykort"))),
+    Require(!cards.IsLit && cards.EveningCount > 0 && cards.People.Any(p => p.Memories.Any(s => s.Contains("postcard"))),
         "Friends receive postcards");
     Until(t, 1140);
     Ok(t.Decide(t.House(Tower.PostCard).Action));
@@ -404,7 +404,7 @@ static void Letters()
     t.Tick(); clone.Tick();
     Require(t.IsLit && t.EveningCount > 0 && clone.Save() == t.Save(), "One celebration after restoring");
     Until(t, 0);
-    Require(!t.IsLit && t.Paper.Contains("Lyktkväll") && t.Mail == Letter.None, "Evening paper and cooldown");
+    Require(!t.IsLit && t.Paper.Contains("Lantern night") && t.Mail == Letter.None, "Evening paper and cooldown");
     for (int i = 0; i < 1440 * 3; i++) t.Tick();
     Require(t.Mail == Letter.Neighbours, "Another invitation");
     NoOp(t, () => t.Decide(invitation.Action));
@@ -416,7 +416,20 @@ static void Conversation()
     // Generated with bcc69c2's published WebAssembly on a clean synthetic tower.
     var old = Tower.Load(System.IO.File.ReadAllText(System.IO.Path.Combine(AppContext.BaseDirectory, "tower-v2.txt")).Trim());
     Require(old.Day == 17 && old.People.Count == 22 && old.Talk(1)!.Topic == "quiet" &&
-        TowerTransfer.OpenFile(TowerTransfer.Capture(old)).Save() == old.Save(), "V2 residents and insulation survive V3");
+        TowerTransfer.OpenFile(TowerTransfer.Capture(old)).Save() == old.Save(), "V2 residents and insulation survive migration");
+
+    Require(old.Paper.StartsWith("Day 16 · ") && old.People.SelectMany(p => p.Memories).All(m => m.StartsWith("Day ")),
+        "Translate the old newspaper and dated memories");
+
+    // c89606c, two neighbours introduced in the previous browser release.
+    var prior = Tower.Load(System.IO.File.ReadAllText(System.IO.Path.Combine(AppContext.BaseDirectory, "tower-v3.txt")).Trim());
+    Require(prior.Day == 2 && prior.Talk(1)!.Other!.Id == 4 && prior.Talk(1)!.Topic == "quiet" &&
+        prior.People[0].Memories[1] == "Day 1 · The caretaker introduced me to Inez Lund." &&
+        prior.People[3].Memories[0] == "Day 1 · Got to know Alva Lind thanks to the caretaker." &&
+        prior.People[0].Story == "Home at last. Time to put the kettle on." &&
+        prior.Journal[4].EndsWith("Café opens on floor 1.") &&
+        prior.Paper == "Day 1 · Alva Lind and Inez Lund became friends. Net 379 kr. Energy 157 kWh." &&
+        prior.Save() == Tower.Load(prior.Save()).Save(), "V3 history survives in English and migrates once");
 
     var t = Build(Home);
     Require(t.Talk(1)!.Other == null, "Don't introduce flatmates");
@@ -432,7 +445,7 @@ static void Conversation()
     NoOp(t, () => t.Introduce(2, 4, t.Day));
     t = TowerTransfer.OpenFile(TowerTransfer.Capture(t));
     Require(t.Talk(1)!.Speaker.Memories[0].Contains(t.Talk(4)!.Speaker.Name), "Remember the other person after import");
-    Require(t.Talk(2)!.Reason.Contains("kompispar"), "An existing pair informs the next suggestion");
+    Require(t.Talk(2)!.Reason.Contains("Two friends"), "An existing pair informs the next suggestion");
     Ok(t.Remove(1, 1));
     NoOp(t, () => t.Introduce(2, 5, t.Day));
     Require(t.Talk(1)!.Other == null && t.Talk(4) == null, "Leaving friends cannot be followed");

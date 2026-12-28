@@ -1,15 +1,16 @@
 // Dev pilot. Only the finite scene code crosses the network. Generated words
 // have no path to Invoke, the tower snapshot, or the simulation's memories.
-const endpoint = 'https://floor-stories-voices-dev.erik-jansson-ux.workers.dev/v1/voice'
-const first = 'Vad tänker du på?'
-const next = 'Vad skulle göra din dag bättre?'
+const endpoint = 'https://floor-stories-voices-dev.erik-jansson-ux.workers.dev/v2/voice'
+const first = 'What’s on your mind?'
+const next = 'What would make your day better?'
 
 function valid(data, scene) {
   return data && Object.keys(data).length === 5 && data.scene === scene &&
     data.topic === scene.split(':')[0] && ['gateway', 'saved'].includes(data.source) &&
     data.line !== data.wish && [data.line, data.wish].every(line =>
       typeof line === 'string' && line.trim().length >= 5 && line.length <= 160 &&
-      !/[<>\d\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]|https?:|www\.|\b(?:kr|kronor|sek)\b/iu.test(line))
+      /\b(?:i|the|my|a|an|we|you|to|is|it|this|that|some|would|could|me|just|our|for|and|with|on|of|if|here|at|like|there|from|when|please)\b/i.test(line) &&
+      !/[<>åäö\d\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]|https?:|www\.|\b(?:kr|kronor|sek)\b/iu.test(line))
 }
 
 export function voices(player, dialog, demo) {
@@ -22,19 +23,19 @@ export function voices(player, dialog, demo) {
 
   function speak(wish) {
     followUp = wish
-    box('source').textContent = (saved ? 'Gemma · sparat svar' : 'Gemma · nytt svar') +
-      (wish ? ' · följdfråga' : '')
-    box('answer').textContent = '”' + (wish ? reply.wish : reply.line) + '”'
-    ask.textContent = wish ? 'Läs första svaret igen' : next
+    box('source').textContent = (saved ? 'Gemma · saved reply' : 'Gemma · new reply') +
+      (wish ? ' · follow-up' : '')
+    box('answer').textContent = '“' + (wish ? reply.wish : reply.line) + '”'
+    ask.textContent = wish ? 'Read the first reply again' : next
     lining.hidden = !lining.textContent
   }
 
   function local(limit) {
     box('source').textContent = limit
-      ? 'Lokalt svar · Gemma har paus. Vi delar på en ny scen per minut och en daglig gräns.'
-      : 'Lokalt svar · Gemma är inte tillgänglig just nu.'
+      ? 'Local reply · Gemma is taking a break. Everyone shares a limit of one new scene per minute and a daily allowance.'
+      : 'Local reply · Gemma is unavailable right now.'
     box('answer').textContent = player.VoiceLocal()
-    ask.textContent = 'Försök igen med Gemma'
+    ask.textContent = 'Try Gemma again'
     lining.hidden = !lining.textContent
   }
 
@@ -48,7 +49,7 @@ export function voices(player, dialog, demo) {
     lining.hidden = true
     ask.setAttribute('aria-disabled', 'true')
     box('answer').textContent = ''
-    box('source').textContent = 'Funderar en stund…'
+    box('source').textContent = 'Thinking it over…'
     try {
       const result = await fetch(endpoint, {
         method: 'POST', body: scene, credentials: 'omit', cache: 'no-store',
@@ -96,8 +97,8 @@ export function voices(player, dialog, demo) {
     if (reply) speak(false)
     if (dialog.open) {
       if (!reply) {
-        box('source').textContent = 'Husmötet har sagt ja. Fråga igen och hör vad som har ändrats.'
-        ask.textContent = 'Vad tänker du på nu?'
+        box('source').textContent = 'The neighbours voted yes. Ask again to hear what’s changed.'
+        ask.textContent = 'What’s on your mind now?'
       }
       ask.focus()
     } else dialog.showModal()

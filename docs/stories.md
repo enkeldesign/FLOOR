@@ -2,17 +2,17 @@
 
 ## Authority and fallback
 
-The simulation creates the facts. A generated line can give a resident a voice. Only the game engine can move that resident, spend money, change a lease, set a relationship or grant a star. In this build, all game decisions in **Huset** are deterministic. No generated suggestion executes a command.
+The simulation creates the facts. A generated line can give a resident a voice. Only the game engine can move that resident, spend money, change a lease, set a relationship or grant a star. In this build, all game decisions in **Tower** are deterministic. No generated suggestion executes a command.
 
 ## Live browser conversations
 
-The [opt-in demo](https://enkeldesign.github.io/FLOOR/gemma/) and [your tower](https://enkeldesign.github.io/FLOOR/gemma/?torn=1) use the same WebAssembly and separate service worker scope from the ordinary game. Only the demo substitutes in-memory storage and opens directly on Alva. It bypasses file import and export. The normal game needs no inference.
+The [opt-in demo](https://enkeldesign.github.io/FLOOR/en/gemma/) and [your tower](https://enkeldesign.github.io/FLOOR/en/gemma/?tower=1) use the same WebAssembly and separate service worker scope from the ordinary game. Only the demo substitutes in-memory storage and opens directly on Alva. It bypasses file import and export. The normal game needs no inference.
 
 [Conversation](../src/Floor.Simulation/Conversation.cs) supplies an immediate local line plus a factual situation. The browser sends the [pilot Worker](../worker/voices/index.js) a single plain-text code on a question. For example, `noise:0:1` means a noisy home, no current friend and an observant speaking style. Thirteen situations, three friendship states and three styles are the complete input space. No arbitrary prompt, name, ID, origin room, file or free-form history crosses this interface. Cloudflare sees normal network metadata.
 
 The approved Workers AI binding calls only `@cf/google/gemma-4-26b-a4b-it` through the named dev Gateway. The typed standalone module requests a named, strict JSON schema with the exact topic and two short strings, `line` and `wish`. It requests thinking off, no streaming, at most 192 output tokens and no automatic retry. On 28 December 2026 the binding returned the model ID with an `-external` suffix. Accept only the original or that exact returned ID when present. The request always uses the canonical ID. The effect of the thinking flag has not been measured independently.
 
-Both Worker and browser validate the scene, shape and text. The [dialog](../web/wwwroot/voices.js) uses text nodes. The follow-up reveals the second answer without a request. The demo's insulation control is offered from local rules even when Gemma fails. On a tap the engine rechecks the home, current proposal and price, then records insulation and memories. Another question uses the updated situation. Generated text can contain invented details. It never becomes a command, durable fact or evidence for another generation.
+The new browser sends scenes to `/v2/voice`. Gemma is asked to use British English. Both Worker and browser validate the scene, shape and text, including a basic English word check. The `en:` cache prefix separates the dialogue from pre-upgrade replies. Requests in either language count towards the same daily budget. The [dialog](../web/wwwroot/voices.js) uses text nodes. The follow-up reveals the second answer without a request. The demo's insulation control is offered from local rules even when Gemma fails. On a tap the engine rechecks the home, current proposal and price, then records insulation and memories. Another question uses the updated situation. Generated text can contain invented details. It never becomes a command, durable fact or evidence for another generation.
 
 ## Private checkpoint backend
 
@@ -38,7 +38,7 @@ The pilot supplies structured **tower** context only. For v1, rank per-person ob
 
 ## Model choice
 
-The configured default for all three flows is [Gemma 4 26B A4B](https://developers.cloudflare.com/workers-ai/models/gemma-4-26b-a4b-it/), `@cf/google/gemma-4-26b-a4b-it`. The alternate [GLM 4.7 Flash](https://developers.cloudflare.com/workers-ai/models/glm-4.7-flash/), `@cf/zai-org/glm-4.7-flash`, is a deliberate backend setting. No automatic switching, partner model or retry. Use the same primary for future newspaper and memory work pending evaluation. Gemma is a working hypothesis for expressive Swedish character writing. No in-account quality comparison has run.
+The configured default for all three flows is [Gemma 4 26B A4B](https://developers.cloudflare.com/workers-ai/models/gemma-4-26b-a4b-it/), `@cf/google/gemma-4-26b-a4b-it`. The alternate [GLM 4.7 Flash](https://developers.cloudflare.com/workers-ai/models/glm-4.7-flash/), `@cf/zai-org/glm-4.7-flash`, is a deliberate backend setting. No automatic switching, partner model or retry. Use the same primary for future newspaper and memory work pending evaluation. Gemma is a working hypothesis for expressive English character writing. No in-account quality comparison has run.
 
 The catalogue contained both models at the December 2026 review. Recheck [Free model eligibility](https://developers.cloudflare.com/changelog/post/2026-07-28-models-require-workers-paid/) and [pricing](https://developers.cloudflare.com/workers-ai/platform/pricing/) before activation. Each private checkpoint request uses [Gateway routing](https://developers.cloudflare.com/ai-gateway/usage/providers/workersai/) via `/ai/v1/chat/completions` and `cf-aig-gateway-id`, no streaming, 256 output tokens, reject-if-busy, a six-second timeout and a maximum 4,096-byte request. Request a 300-second cache lifetime and disable collection of prompt bodies. Verify dashboard overrides and log retention before sending any live material.
 
@@ -57,7 +57,7 @@ Record the following per attempt in a private results table.
 | Case, version, model, order, date, cache hit | Reproducible pairing and cache effects |
 | Status, elapsed ms, timeout, parse, schema, game rule, stale | Report error rate, median and p95 latency separately for successes and timeouts |
 | Input/output tokens, estimated neurons, measured dashboard delta if isolated | Keep estimates and actual measurements separate. If shared activity prevents attribution, leave measured use unknown. |
-| Two blinded readers, scores 1–5 | Swedish voice, variety across the set, believable motivation, continuity, factual fidelity and interesting consequences where applicable |
+| Two blinded readers, scores 1–5 | Natural English dialogue, variety across the set, believable motivation, continuity, factual fidelity and interesting consequences where applicable |
 | Unsupported facts or attempted commands | Flag all, even if the response passes the narrow schema |
 
 A score of one contradicts the situation or reads like a generic status message. Three is clear and correct. Five gives a distinctive local detail grounded in the history. Compare paired results and rejection rates before changing the default. Do not claim a winner from a dry run.

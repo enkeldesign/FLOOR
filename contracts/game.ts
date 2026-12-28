@@ -53,15 +53,15 @@ export function schema(value: z.ZodType) {
 export function localStory(trigger: Trigger, wait: number, people: number) {
   switch (trigger) {
     case "rush": return flows.director.parse({
-      headline:"Morgon i motvind", observation:"Vid hissen räknar någon minuterna. Väntetiden är " + wait + " min.",
+      headline:"A slow morning", observation:"Someone is counting the minutes by the lift. The wait is " + wait + " min.",
       voice:"caretaker", suggestion:"watch_lift"
     });
     case "neighbour": return flows.dialogue.parse({
-      line: people > 1 ? "Vi ses varje morgon vid brevlådorna. I dag sa vi äntligen hej." : "Här tänker jag ställa en stickling.",
+      line: people > 1 ? "We pass each other by the letterboxes every morning. Today we finally said hello." : "This is where I’ll put a cutting.",
       tone:"calm",topic:"lobby"
     });
     case "closing": return flows.reflection.parse({
-      memory: wait >= 8 ? "I kväll pratade grannarna om väntan vid hissen." : "Lugnet återvände när kvällsljuset föll.",
+      memory: wait >= 8 ? "Tonight the neighbours talked about the wait for the lift." : "The tower grew quiet again as the light faded.",
       theme: wait >= 8 ? "waiting" : "rhythm", importance: wait >= 8 ? 4 : 1
     });
     default: return null;

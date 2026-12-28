@@ -24,7 +24,7 @@ namespace Floor.Simulation
         {
             Story = story;
             if (memories.Count == 3) memories.RemoveAt(2);
-            memories.Insert(0, $"Dag {day} · {story}");
+            memories.Insert(0, $"Day {day} · {story}");
         }
         public int Floor { get; internal set; }
         public int Wing { get; internal set; }
@@ -107,10 +107,10 @@ namespace Floor.Simulation
 
         public static string Label(RoomKind kind) => kind switch
         {
-            RoomKind.Lobby => "Lobby", RoomKind.Home => "Bostad",
-            RoomKind.Office => "Kontor", RoomKind.Shop => "Butik",
-            RoomKind.Cafe => "Kafé", RoomKind.Garden => "Vinterträdgård",
-            _ => "Ledigt"
+            RoomKind.Lobby => "Lobby", RoomKind.Home => "Home",
+            RoomKind.Office => "Office", RoomKind.Shop => "Shop",
+            RoomKind.Cafe => "Café", RoomKind.Garden => "Winter garden",
+            _ => "Vacant"
         };
 
         public static int Price(RoomKind kind) => kind switch

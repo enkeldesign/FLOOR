@@ -1,10 +1,10 @@
 # Operating FLOOR STORIES on Workers Free
 
-The public [Solkajen build](https://enkeldesign.github.io/FLOOR/) needs no Cloudflare configuration. The opt-in dialogue pilot and the separate private backend have different deployments. Review the [architecture](design.md) and [model policy](stories.md) before enabling any service.
+The public [Solkajen build](https://enkeldesign.github.io/FLOOR/en/) needs no Cloudflare configuration. The opt-in dialogue pilot and the separate private backend have different deployments. Review the [architecture](design.md) and [model policy](stories.md) before enabling any service.
 
 ## Deployment record
 
-On 28 December 2026 we verified Workers Free and the Gemma and GLM catalogue entries. The dev database and jobs queue already existed. The only active game integration is the opt-in [Gemma visit](https://enkeldesign.github.io/FLOOR/gemma/) with the following resources.
+On 28 December 2026 we verified Workers Free and the Gemma and GLM catalogue entries. The dev database and jobs queue already existed. The only active game integration is the opt-in [Gemma visit](https://enkeldesign.github.io/FLOOR/en/gemma/) with the following resources.
 
 | Component | Configuration |
 | --- | --- |

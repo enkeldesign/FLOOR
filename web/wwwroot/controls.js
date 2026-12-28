@@ -1,8 +1,8 @@
 const byId = id => document.getElementById(id)
 const stage = byId('stage')
 const buttons = new Map()
-const swedish = new Intl.NumberFormat('sv-SE')
-const kr = amount => swedish.format(amount) + ' kr'
+const currency = new Intl.NumberFormat('en-GB')
+const kr = amount => currency.format(amount) + ' kr'
 const isPanel = id => /^tab-[0-4]$/.test(id)
 
 function write(node, value) {
@@ -41,8 +41,8 @@ export function controls(json) {
     }
     const inText = stage.classList.contains('text')
     let name = label
-    if (inText && id === 'access') name = 'Visa bildläge'
-    if (inText && id.startsWith('build-')) name = label.split('. Plan ')[0]
+    if (inText && id === 'access') name = 'Show picture view'
+    if (inText && id.startsWith('build-')) name = label.split('. Floor ')[0]
     write(button, name)
     if (isPanel(id) && button.getAttribute('aria-pressed') !== String(selected)) {
       button.setAttribute('aria-pressed', String(selected))
@@ -104,34 +104,34 @@ function roomRow(li, room) {
 }
 
 function biography(person) {
-  return person.name + '. ' + person.role + ' på plan ' + person.floor + '. ' +
-    person.activity + '. Trivsel ' + person.happiness + ' %. Sparat ' + kr(person.savings) + '. ' + person.story
+  return person.name + '. ' + person.role + ' on floor ' + person.floor + '. ' +
+    person.activity + '. Happiness ' + person.happiness + '%. Savings ' + kr(person.savings) + '. ' + person.story
 }
 
 export function describe(json) {
   const t = JSON.parse(json)
-  write(byId('numbers'), 'Dag ' + t.day + ' · ' + t.time + (t.paused ? ' · paus' : '') +
-    ' · ' + kr(t.cash) + ' · ' + t.stars + ' av 5 stjärnor')
+  write(byId('numbers'), 'Day ' + t.day + ' · ' + t.time + (t.paused ? ' · paused' : '') +
+    ' · ' + kr(t.cash) + ' · ' + t.stars + ' out of 5 stars')
   write(byId('hint'), t.hint)
-  const lifts = t.lifts ? t.lifts + (t.lifts > 1 ? ' hissar' : ' hiss') +
-    ' med ' + t.capacity + ' platser' + (t.express ? ', delad trafik' : '') + '. ' +
-    t.waiting + ' i kö. Väntetid i snitt ' + t.meanWait + ' min, som längst ' + t.maxWait +
-    ' min. ' + t.trips + ' resor.' : 'Den första hissen ingår när du bygger lobbyn.'
-  const journeys = lifts + (t.stairs ? ' ' + t.stairTrips + ' resor via trappan i dag.' : '')
-  const money = 'Intäkter idag ' + kr(t.income) + '. Drift ' + kr(t.expenses) + '. Netto ' +
-    kr(t.income - t.expenses) + '.' + (t.day > 1 ? ' Netto igår ' + kr(t.net) + '.' : '')
+  const lifts = t.lifts ? t.lifts + (t.lifts > 1 ? ' lifts' : ' lift') +
+    ' with ' + t.capacity + (t.lifts > 1 ? ' places each' : ' places') + (t.express ? ', express service' : '') + '. ' +
+    t.waiting + ' waiting. Average wait ' + t.meanWait + ' min, longest ' + t.maxWait +
+    ' min. ' + t.trips + ' trips.' : 'The first lift comes with the lobby.'
+  const journeys = lifts + (t.stairs ? ' ' + t.stairTrips + ' trips by stairs today.' : '')
+  const money = 'Income today ' + kr(t.income) + '. Expenses ' + kr(t.expenses) + '. Net ' +
+    kr(t.income - t.expenses) + '.' + (t.day > 1 ? ' Yesterday’s net ' + kr(t.net) + '.' : '')
   const room = t.rooms.find(r => r.id === 'room-' + t.room)
   const person = t.people.find(p => p.id === t.person)
   let selection = ''
-  if (buttons.has('cancel')) selection = 'Om du börjar om ersätts ditt sparade torn med en tom tomt.'
+  if (buttons.has('cancel')) selection = !byId('demo').hidden ? 'Start the demo again on an empty plot?' : 'Starting over replaces your saved tower with an empty plot.'
   else if (t.tab === 1) selection = journeys
   else if (t.tab === 2 && person && t.conversation) selection = person.name + '. ' + t.conversation
-  else if (t.tab === 2) selection = person ? (t.memory ? person.name + '. ' + t.memory : biography(person)) : 'Ingen har flyttat in ännu.'
+  else if (t.tab === 2) selection = person ? (t.memory ? person.name + '. ' + t.memory : biography(person)) : 'No one has moved in yet.'
   else if (t.tab === 3) selection = money
   else if (t.tab === 4) selection = t.card
   else if (room) selection = room.name + '. ' + room.details
   else if (t.lifts) selection = t.slot < 2 ? t.mail :
-    'Bygg på plan ' + Math.floor(t.slot / 2) + ', ' + (t.slot % 2 ? 'höger' : 'vänster') + '.'
+    'Build on floor ' + Math.floor(t.slot / 2) + ', ' + (t.slot % 2 ? 'right' : 'left') + '.'
 
   // Panel changes, people and hints already have separate text in this view.
   // Keep the action announcement available to assistive technology in both layouts.
@@ -139,15 +139,15 @@ export function describe(json) {
   const last = feedback.textContent
   const heading = buttons.get('tab-' + t.tab)?.textContent
   const redundant = last === t.conversation || last === t.card || last === t.hint || (heading && last.startsWith(heading + '. ')) ||
-    (person && last.startsWith(person.name + '. ')) || (!buttons.has('confirm-remove') && last.startsWith('Plan '))
+    (person && last.startsWith(person.name + '. ')) || (!buttons.has('confirm-remove') && last.startsWith('Floor '))
   feedback.classList.toggle('quiet', Boolean(redundant))
   write(byId('selection'), selection)
   write(byId('lifts'), journeys)
   write(byId('money'), money)
-  write(byId('paper'), t.paper || 'Första numret kommer vid midnatt.')
-  renderList('rooms', t.rooms, 'Inga våningar byggda.', roomRow)
-  renderList('people', t.people, 'Ingen har flyttat in.', (node, p) => write(node, biography(p)))
-  renderList('journal', t.journal, 'Inga händelser ännu.', write)
+  write(byId('paper'), t.paper || 'The first issue comes out at midnight.')
+  renderList('rooms', t.rooms, 'No floors built yet.', roomRow)
+  renderList('people', t.people, 'No one has moved in.', (node, p) => write(node, biography(p)))
+  renderList('journal', t.journal, 'No events yet.', write)
 }
 
 export function focusActions() {

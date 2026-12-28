@@ -158,7 +158,7 @@ namespace Floor.Simulation
                 if (p.Wait > 7)
                 {
                     p.Happiness = Math.Max(0, p.Happiness - Math.Min(16, p.Wait / 3));
-                    p.Story = "Väntade " + p.Wait + " minuter på hissen till plan " + p.Leg + ".";
+                    p.Story = "Waited " + p.Wait + " min for the lift to floor " + p.Leg + ".";
                 }
                 else p.Happiness = Math.Min(100, p.Happiness + 1);
                 p.Wait = 0;

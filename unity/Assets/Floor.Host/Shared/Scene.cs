@@ -258,7 +258,7 @@ namespace Floor.Host
             R(x-w/2,y,w,h,Paper,4);
             R(x-w/2+4,y+4,w-8,h-8,Pine,3);
             Center("SOLKAJEN",x,y+h*.34f,16,Paper);
-            Center("Tomt  01",x,y+h*.68f,13,Paper,false);
+            Center("Plot  01",x,y+h*.68f,13,Paper,false);
             for(int i=-1;i<=1;i+=2) Dot(x+i*(w*.5f-9),y+h/2,1.5f,Gold);
         }
     }

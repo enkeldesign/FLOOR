@@ -1,22 +1,22 @@
 # FLOOR STORIES
 
-[Play Solkajen](https://enkeldesign.github.io/FLOOR/) · [Design and architecture](docs/design.md) · [Cloudflare setup](docs/cloudflare.md) · [Story engine and evaluation](docs/stories.md)
+[Play Solkajen](https://enkeldesign.github.io/FLOOR/en/) · [Design and architecture](docs/design.md) · [Cloudflare setup](docs/cloudflare.md) · [Story engine and evaluation](docs/stories.md)
 
-Build a small Swedish waterfront tower. Follow a neighbour on the way home, see who gets stuck at the lift, and decide whether the next rent payment should go towards soundproofing, a second lift or a winter garden. Start with eight upper floors and a five-star goal. Fill the building and answer Husposten to grow to twelve. The game is in Swedish.
+Build a small Swedish waterfront tower. Follow a neighbour on the way home, see who gets stuck at the lift, and decide whether the next rent payment should go towards soundproofing, a second lift or a winter garden. Start with eight upper floors and a five-star goal. Fill the building and answer your **Tower mail** to grow to twelve. The game is in English. Solkajen keeps its Swedish names and currency.
 
 ## A minute with Alva
 
-[Visit Alva in the Gemma demo](https://enkeldesign.github.io/FLOOR/gemma/). Ask **Vad tänker du på?**, then **Vad skulle göra din dag bättre?**. Choose **Ljudisolera i provtornet** and ask again. The demo plays a separate tower in memory. Closing it leaves your own tower alone.
+[Visit Alva in the Gemma demo](https://enkeldesign.github.io/FLOOR/en/gemma/). Ask **What’s on your mind?**, then **What would make your day better?**. Choose **Soundproof demo flat** and ask again. The demo plays a separate tower in memory. Closing it leaves your own tower alone.
 
-[Open your own tower with dialogue enabled](https://enkeldesign.github.io/FLOOR/gemma/?torn=1) in the same browser. Choose **Folk → Prata → Gemma**. Only tapping a question can send a short scene code to Cloudflare. The pilot shares a daily cache and allows one new scene per minute across players. It labels generated, reused and local replies. Your name, neighbours’ names and save file stay on your device.
+[Open your own tower with dialogue enabled](https://enkeldesign.github.io/FLOOR/en/gemma/?tower=1) in the same browser. Choose **People → Talk → Gemma**. Only tapping a question can send a short scene code to Cloudflare. The pilot shares a daily cache and allows one new scene per minute across players. It labels generated, reused and local replies. Your name, neighbours’ names and save file stay on your device.
 
-On either build, try **Folk → Prata → Grannar → Presentera dem**. Two eligible neighbours become friends and remember the introduction. Conversations pause time. If you have friends in a larger house, watch for an invitation to light lanterns or exchange postcards.
+On either build, try **People → Talk → Neighbours → Introduce them**. Two eligible neighbours become friends and remember the introduction. Conversations pause time. If you have friends in a larger house, watch for an invitation to light lanterns or exchange postcards.
 
 ## A first morning
 
-1. Choose **Bygg lobby**. Try **Bostad**, **Kontor**, then **Kafé**. Tap a room to inspect it. Drag up and down to move between floors.
-2. Open **Huset**. A café above a home can prompt a noise complaint. Insulate the home or change the layout. Under **Folk**, look for Alva’s memories.
-3. Use **12×** to see a day pass. Open **Kajbladet** in **Huset** after midnight. Compare the morning rush with staggered shifts before spending money on another lift.
+1. Choose **Build lobby**. Try **Home**, **Office**, then **Café**. Tap a room to inspect it. Drag up and down to move between floors.
+2. Open **Tower**. A café above a home can prompt a noise complaint. Insulate the home or change the layout. Under **People**, look for Alva’s memories.
+3. Use **12×** to see a day pass. Open **The Quay Times** in **Tower** after midnight. Compare the morning rush with staggered shifts before spending money on another lift.
 
 The list icon opens the full text interface. Use **P** to pause, **1–5** to switch panels, left and right to browse, and **+** and **−** to change speed. Single-key shortcuts can be disabled. Tab and Enter operate the controls.
 
@@ -24,7 +24,9 @@ The list icon opens the full text interface. Use **P** to pause, **1–5** to sw
 
 The public browser build runs on the device. It saves in the current browser and pauses while closed. Wait for the offline confirmation in the text view’s help before travelling. Clearing site data, private browsing and opening the game in a separate home-screen app can leave you without that save.
 
-Under **Flytta eller säkerhetskopiera tornet**, download a JSON file before switching browsers or devices. On the other device choose the file, check the day and population, then confirm. The previous tower is kept locally for undo. Keep separate file copies for longer history.
+Older saves and exported files open in English, including memories and the newspaper. The browser keeps the original save in place. Close older tabs before switching to the new build.
+
+Under **Move or back up your tower**, download a JSON file before switching browsers or devices. On the other device choose the file, check the day and population, then confirm. The previous tower is kept locally for undo. Keep separate file copies for longer history.
 
 ## Development
 

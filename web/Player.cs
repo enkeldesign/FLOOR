@@ -34,12 +34,12 @@ internal static partial class Player
     [JSExport] public static void Scroll(double delta) => view.Scroll((float)delta);
     [JSExport] public static string Save() => view.Save();
 
-    [JSExport] public static void EnableVoices() => view.CanNarrate = true;
+    [JSExport] public static void EnableVoices(bool demo) { view.CanNarrate = true; view.IsDemo = demo; }
     [JSExport] public static string VoiceName() => view.Talking?.Speaker.Name ?? "";
     [JSExport] public static string VoiceDetail() => view.Talking?.Detail ?? "";
     [JSExport] public static string VoiceLocal() => view.ConversationText;
     [JSExport] public static string LiningLabel() =>
-        view.LiningAction == "" ? "" : $"Ljudisolera i provtornet · {Tower.LiningPrice} kr";
+        view.LiningAction == "" ? "" : $"Soundproof demo flat · {Tower.LiningPrice} kr";
     [JSExport]
     public static string VoiceScene()
     {
@@ -113,16 +113,16 @@ internal static partial class Player
 
     static string ActivityText(Person person) => person.State switch
     {
-        Activity.Away => "Utanför huset",
-        Activity.Walking => "Går till " + (person.Destination == 0 ? "lobbyn" : $"plan {person.Destination}"),
-        Activity.Waiting => $"Väntar på hissen sedan {person.Wait} min",
-        Activity.Stairs => $"Tar trappan till plan {person.Destination}",
-        Activity.Riding => $"Åker till plan {person.Destination}",
-        Activity.Home => "Hemma",
-        Activity.Working => "Arbetar",
-        Activity.Shopping => "Handlar",
-        Activity.Eating => "Äter",
-        Activity.Resting => "Vilar",
+        Activity.Away => "Outside the tower",
+        Activity.Walking => "Walking to " + (person.Destination == 0 ? "the lobby" : $"floor {person.Destination}"),
+        Activity.Waiting => $"Waiting for a lift for {person.Wait} min",
+        Activity.Stairs => $"Taking the stairs to floor {person.Destination}",
+        Activity.Riding => $"Riding to floor {person.Destination}",
+        Activity.Home => "At home",
+        Activity.Working => "Working",
+        Activity.Shopping => "Shopping",
+        Activity.Eating => "Eating",
+        Activity.Resting => "Resting",
         _ => ""
     };
 
@@ -136,13 +136,13 @@ internal static partial class Player
             for (int w = 0; w <= 1; w++)
             {
                 Room r = t.RoomAt(f, w);
-                string label = $"Plan {f}, {(w == 0 ? "vänster" : "höger")} · {Tower.Label(r.Kind)}";
+                string label = $"Floor {f}, {(w == 0 ? "left" : "right")} · {Tower.Label(r.Kind)}";
                 rooms.Add(new RoomText("room-" + (f * 2 + w), label, r.Kind == RoomKind.Empty ? "" :
-                    $"Idag {r.Revenue} kr i intäkter och {r.Visits} besök. Drift {r.Cost} kr per dag."));
+                    $"Today’s income {r.Revenue} kr. Visits today {r.Visits}. Daily upkeep {r.Cost} kr."));
             }
         var people = new List<PersonText>();
         foreach (var p in t.People)
-            people.Add(new PersonText(p.Id, p.Name, ActivityText(p), p.Happiness, p.Story, p.Visitor ? "Besökare" : Tower.Label(p.Role), p.Floor, p.Savings));
+            people.Add(new PersonText(p.Id, p.Name, ActivityText(p), p.Happiness, p.Story, p.Visitor ? "Visitor" : Tower.Label(p.Role), p.Floor, p.Savings));
         var data = new Overview(t.Day, $"{t.Minute/60:00}:{t.Minute%60:00}", t.Cash, t.Stars, t.Hint,
             t.DailyIncome, t.DailyCosts, t.LastNet, t.Lifts.Count, t.Capacity, t.Waiting, t.MeanWait,
             t.MaxWait, t.Trips, t.Express, rooms, people, new List<string>(t.Journal),

@@ -72,12 +72,12 @@ namespace Floor.Simulation
             Person? pair = people.Find(p => p.FriendId != 0 && p.MetDay == Day);
             Person? friend = pair == null ? null : people.Find(p => p.Id == pair.FriendId);
             string caption = pair != null && friend != null
-                ? $"{pair.Name} och {friend.Name} blev vänner."
-                : LastPeak >= 12 ? $"Den längsta hisskön kostade en granne {LastPeak} minuter."
-                : visits > 0 ? $"Dörrklockan ringde {visits} gånger hos husets handlare."
-                : people.Count == 0 ? "Än står brevlådorna tomma." : $"På ett dygn blev det {Trips} hissresor.";
+                ? $"{pair.Name} and {friend.Name} became friends."
+                : LastPeak >= 12 ? $"One neighbour waited {LastPeak} minutes for a lift."
+                : visits > 0 ? $"The shop and café doorbells rang {visits} times."
+                : people.Count == 0 ? "The letterboxes are still empty." : $"The lifts made {Trips} trips today.";
             if (EveningDay == Day) caption = EveningReport;
-            Paper = $"Dag {Day} · {caption} Netto {LastNet} kr. Energi {LastEnergy} kWh.";
+            Paper = $"Day {Day} · {caption} Net {LastNet} kr. Energy {LastEnergy} kWh.";
             energyMinutes = savedMinutes = flexMinutes = 0;
         }
 
@@ -103,36 +103,36 @@ namespace Floor.Simulation
                 case PostCard: return LetterCard();
                 case 1:
                     int id = UnlinedHome();
-                    if (id < 0) return new HouseCard("Ljudmiljö", LoudHome
-                        ? "Det hörs genom isoleringen. En vinterträdgård i ett angränsande rum hjälper."
-                        : "Inga bullerärenden. Lägg gärna en vinterträdgård mellan bostäder och handel.");
+                    if (id < 0) return new HouseCard("Noise", LoudHome
+                        ? "Noise still gets through. Try a winter garden next door."
+                        : "No noise complaints. A winter garden can buffer homes from shops.");
                     var resident = people.Find(p => p.Origin == id);
-                    string side = id % 2 == 0 ? "vänster" : "höger";
-                    return new HouseCard("Husmöte", $"{resident?.Name}, plan {id/2} {side} · ”Jag hör varje stol som flyttas.” Isolering dämpar ljudet och höjer hyran.",
-                        "line-" + id, "Isolera · 650 kr");
+                    string side = id % 2 == 0 ? "left" : "right";
+                    return new HouseCard("House meeting", $"{resident?.Name}, floor {id/2} {side} · “I hear every chair scrape.” Soundproofing cuts noise and raises rent.",
+                        "line-" + id, "Soundproof · 650 kr");
                 case 2:
                     var worker = people.Find(p => p.Role == RoomKind.Office);
-                    if (worker == null) return new HouseCard("Arbetstider", "Inga kontor i huset. Flex aktiveras för kontorsanställda.");
-                    return Flex ? new HouseCard("Arbetstider", "Kontoren sprider ut arbetsdagens start och slut. Jämför kön med gårdagens längsta väntan på " + LastPeak + " min.",
-                            "flex-off", "Sluta med flex")
-                        : new HouseCard("Arbetstider", $"{worker.Name} · ”Vi kan börja i omgångar.” Flex sprider ut resorna för {OfficeCount} anställda från nästa morgon.",
-                            "flex-on", "Inför flex · 45 kr/dygn");
+                    if (worker == null) return new HouseCard("Office hours", "No offices yet. Flexible hours are for office staff.");
+                    return Flex ? new HouseCard("Office hours", "Office staff now start and finish at different times. Yesterday’s longest wait was " + LastPeak + " min.",
+                            "flex-off", "End flexitime")
+                        : new HouseCard("Office hours", $"{worker.Name} · “What if we staggered our shifts?” Spread out lift trips for {OfficeCount} staff from tomorrow.",
+                            "flex-on", "Flexitime · 45 kr/day");
                 case 3:
-                    string meter = $"I dag {EnergyToday} kWh. ";
+                    string meter = $"Today {EnergyToday} kWh. ";
                     bool business = Array.Exists(rooms, r => r.Kind == RoomKind.Office || Sale(r.Kind) > 0);
-                    if (Controls) return new HouseCard("Energikoll", meter + $"Huset sparar {SavedToday} kr i dag. I går sparade huset {LastSaving} kr. Lägre drift syns i kassan.");
-                    if (!business) return new HouseCard("Energikoll", meter + "Med kontor, butik eller kafé kan du styra värme och ljus på natten.");
-                    return new HouseCard("Energikoll", meter + "Sänk värme och ljus kl. 21–06. Varje verksamhetslokal sparar 18 kr per hel natt.",
-                        "controls", "Nattstyrning · 1 250 kr");
+                    if (Controls) return new HouseCard("Energy", meter + $"Savings of {SavedToday} kr today and {LastSaving} kr yesterday reduce running costs.");
+                    if (!business) return new HouseCard("Energy", meter + "Build an office, shop or café to manage heating and lighting at night.");
+                    return new HouseCard("Energy", meter + "Dim lights and lower heating from 21:00 to 06:00. Save 18 kr per business each full night.",
+                        "controls", "Night mode · 1,250 kr");
                 default:
-                    return new HouseCard("Kajbladet", Paper.Length > 0 ? Paper :
-                        "Första numret kommer vid midnatt. Bläddra till husmötet, kontorens arbetstider och energikollen.");
+                    return new HouseCard("The Quay Times", Paper.Length > 0 ? Paper :
+                        "First issue at midnight. Browse the house meeting, office hours and energy use.");
             }
         }
 
         public string Decide(string action)
         {
-            if (string.IsNullOrEmpty(action)) return "Välj en åtgärd.";
+            if (string.IsNullOrEmpty(action)) return "Choose an action.";
             if (action.StartsWith("post-", StringComparison.Ordinal)) return Reply(action);
             if (action == "controls" && House(3).Action == action)
             {
@@ -140,17 +140,17 @@ namespace Floor.Simulation
                 if (error.Length != 0) return error;
                 Cash -= ControlsPrice;
                 Controls = true;
-                Note("Nattstyrningen slår till klockan 21.");
+                Note("Night mode starts at 21:00.");
                 return "";
             }
             if ((action == "flex-on" || action == "flex-off") && House(2).Action == action)
             {
                 Flex = !Flex;
-                Note(Flex ? "Kontoren inför flex." : "Kontoren återgår till gemensamma tider.");
+                Note(Flex ? "Offices adopt flexible hours." : "Offices return to fixed hours.");
                 return "";
             }
             int id = UnlinedHome();
-            if (id < 0 || action != "line-" + id) return "Förslaget gäller inte längre.";
+            if (id < 0 || action != "line-" + id) return "This offer has expired.";
             string missing = CheckFunds(LiningPrice);
             if (missing.Length != 0) return missing;
             Cash -= LiningPrice;
@@ -160,9 +160,9 @@ namespace Floor.Simulation
                 if (p.Origin == id)
                 {
                     p.Happiness = Math.Min(100, p.Happiness + 6);
-                    p.Remember(Day, "Vi fick gehör på husmötet. Nu är väggarna isolerade.");
+                    p.Remember(Day, "They listened at the meeting. We have soundproof walls now.");
                 }
-            Note("Grannarna på plan " + id/2 + " fick ljudisolering.");
+            Note("The neighbours on floor " + id/2 + " got soundproofing.");
             return "";
         }
 

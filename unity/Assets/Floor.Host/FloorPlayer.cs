@@ -10,7 +10,7 @@ namespace Floor.Host
     [DisallowMultipleComponent]
     public sealed class FloorPlayer : MonoBehaviour, ISurface
     {
-        const string SaveKey = "enkel.floor.local.1";
+        const string SaveKey = "enkel.floor.local.4";
         GameView game;
         Texture2D circle;
         readonly GUIContent label = new GUIContent();
@@ -48,7 +48,7 @@ namespace Floor.Host
 #if UNITY_WEBGL && !UNITY_EDITOR
             reducedMotion = FloorReducedMotion() == 1;
 #endif
-            game = new GameView(PlayerPrefs.GetString(SaveKey, ""), reducedMotion);
+            game = new GameView(PlayerPrefs.GetString(SaveKey, PlayerPrefs.GetString("enkel.floor.local.1", "")), reducedMotion);
             // Alpha-only artwork keeps oval lights, faces and shadows smooth at
             // different display densities. The same texture is reused each frame.
             circle = new Texture2D(96,96,TextureFormat.RGBA32,false);
