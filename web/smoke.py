@@ -87,6 +87,22 @@ def play(browser, url):
     first = page.locator("#selection").inner_text()
     page.keyboard.press("ArrowRight")
     expect(page.locator("#selection")).not_to_have_text(first)
+    # The speech belongs to a real person. Reading freezes the clock without
+    # undoing a manual pause. A friendship travels with the existing save.
+    page.keyboard.press("ArrowLeft")
+    action("talk").focus()
+    page.keyboard.press("Enter")
+    expect(action("talk-back")).to_be_focused()
+    expect(page.locator("#selection")).to_contain_text("väggklockan")
+    action("connections").tap()
+    expect(page.locator("#selection")).to_contain_text("presentera oss")
+    page.locator('[data-action^="introduce-"]').tap()
+    expect(page.locator("#selection")).to_contain_text("blev vänner i dag")
+    page.locator('[data-action^="visit-"]').tap()
+    expect(page.locator("#selection")).to_contain_text("Alva Lind")
+    expect(button("Fortsätt")).to_be_visible()
+    page.keyboard.press("ArrowLeft")
+    page.keyboard.press("3")
     action("speed").tap()
     action("speed").tap()
     expect(page.locator("#numbers")).to_contain_text("Dag 2", timeout=50_000)
@@ -103,6 +119,8 @@ def play(browser, url):
 
     expect(page.locator("#paper")).to_contain_text("Dag 1")
     page.keyboard.press("3")
+    action("memory").tap()
+    expect(page.locator("#selection")).to_contain_text("presenterad")
     action("memory").tap()
     expect(page.locator("#selection")).to_contain_text("isolerade")
     if offline:

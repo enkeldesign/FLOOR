@@ -96,7 +96,7 @@ namespace Floor.Host
             T("Dag " + Tower.Day,x+w-138,17,12,Fog,false,0);
             Center(Clock(Tower.Minute),x+w-138,35,17,Paper);
             R(x+w-104,6,42,42,Ink2,12);
-            if (paused || restart)
+            if (Paused)
             {
                 for (int i = 0; i < 12; i++)
                     R(x+w-88+i,19+i*.66f,1.25f,16-1.32f*i,Paper);
@@ -106,7 +106,7 @@ namespace Floor.Host
                 R(x+w-89,19,4,16,Paper,1);
                 R(x+w-81,19,4,16,Paper,1);
             }
-            Target("pause", paused ? "Fortsätt" : "Pausa", x+w-105,4,44,46);
+            Target("pause", Paused ? "Fortsätt" : "Pausa", x+w-105,4,44,46);
             R(x+w-57,6,44,42,Gold,12);
             Center(Rates[speed] + "×", x+w-35,27,16,Dark);
             Target("speed", "Hastighet " + Rates[speed] + "×. Växla", x+w-58,4,48,46);
@@ -373,14 +373,33 @@ namespace Floor.Host
             }
             var p=Tower.People[person];
             Picker(x,y,w,p.Name,"person");
-            T(memory<0?Does(p.State):"Minne "+(memory+1)+" av "+p.Memories.Count,x,y+67,16,Pine,true);
-            T("Trivsel "+p.Happiness+" %",x+w,y+67,14,Ink,true,1);
-            Wrap(memory<0?p.Story:MemoryText,x,y+95,w,14,3);
-            T((p.Visitor?"Besökare":Tower.Label(p.Role))+" · "+Plan(p.Floor*2+p.Wing),x,y+h-40,13,Soft);
-            T("Sparat "+p.Savings+" kr",x,y+h-21,13,Soft);
+            if (Talking != null)
+            {
+                Wrap(ConversationText,x,y+61,w,14,4,Ink);
+                float bottom = y+h-56;
+                Button("talk-back",connections ? "Tillbaka" : "Avsluta",x,bottom,92,44);
+                if (connections)
+                {
+                    if (Talking.Other != null)
+                        Button(TalkAction,Talking.CanIntroduce ? "Presentera dem" : "Visa vännen",x+100,bottom,w-100,44,Pine,White);
+                }
+                else
+                {
+                    float extra = CanNarrate ? 98 : 0;
+                    Button("connections","Grannar",x+100,bottom,w-100-extra,44,Pine,White);
+                    if (CanNarrate) Button("voice","Gemma",x+w-90,bottom,90,44,Gold,Dark);
+                }
+                return;
+            }
+            T(memory<0?Does(p.State):"Minne "+(memory+1)+" av "+p.Memories.Count,x,y+60,15,Pine,true);
+            T("Trivsel "+p.Happiness+" %",x+w,y+60,14,Ink,true,1);
+            Wrap(memory<0?p.Story:MemoryText,x,y+83,w,14,2);
+            T((p.Visitor?"Besökare":Tower.Label(p.Role))+" · "+Plan(p.Floor*2+p.Wing),x,y+h-78,13,Soft);
+            T(Num(p.Savings)+" kr",x+w,y+h-78,13,Soft,false,1);
+            float half = (w-8)/2;
             if (p.Memories.Count>0)
-                Button("memory",memory<0?"Minnen":memory+1==p.Memories.Count?"Till nu":"Nästa minne",x+w-118,y+h-55,118,44);
-            else T((person+1)+" / "+Tower.People.Count,x+w,y+h-26,13,Soft,false,1);
+                Button("memory",memory<0?"Minnen":memory+1==p.Memories.Count?"Till nu":"Nästa minne",x,y+h-56,half,44);
+            Button("talk","Prata",x+(p.Memories.Count>0?half+8:0),y+h-56,p.Memories.Count>0?half:w,44,Pine,White);
         }
 
         void MoneyPanel(float x,float y,float w,float h)

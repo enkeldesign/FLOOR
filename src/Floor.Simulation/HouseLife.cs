@@ -72,7 +72,7 @@ namespace Floor.Simulation
             Person? pair = people.Find(p => p.FriendId != 0 && p.MetDay == Day);
             Person? friend = pair == null ? null : people.Find(p => p.Id == pair.FriendId);
             string caption = pair != null && friend != null
-                ? $"{pair.Name} och {friend.Name} lärde känna varandra i kön."
+                ? $"{pair.Name} och {friend.Name} blev vänner."
                 : LastPeak >= 12 ? $"Den längsta hisskön kostade en granne {LastPeak} minuter."
                 : visits > 0 ? $"Dörrklockan ringde {visits} gånger hos husets handlare."
                 : people.Count == 0 ? "Än står brevlådorna tomma." : $"På ett dygn blev det {Trips} hissresor.";

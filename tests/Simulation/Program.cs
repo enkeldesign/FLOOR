@@ -411,6 +411,40 @@ static void Letters()
     Require(TowerTransfer.OpenFile(TowerTransfer.Capture(t)).Save() == t.Save(), "Full-size tower file");
 }
 
+static void Conversation()
+{
+    var t = Build(Home);
+    Require(t.Talk(1)!.Other == null, "Don't introduce flatmates");
+    Ok(t.Build(Office, 1, 1));
+    var before = t.Save();
+    var talk = t.Talk(1)!;
+    Require(talk.CanIntroduce && talk.Other!.Id == 4 && t.Save() == before, "Read without changing the world");
+    NoOp(t, () => t.Introduce(1, 2, t.Day));
+    NoOp(t, () => t.Introduce(1, 4, t.Day - 1));
+    Ok(t.Introduce(1, 4, t.Day));
+    Require(t.NewFriendshipToday && t.Talk(4)!.Other!.Id == 1, "Introductions are mutual");
+    NoOp(t, () => t.Introduce(1, 4, t.Day));
+    NoOp(t, () => t.Introduce(2, 4, t.Day));
+    t = TowerTransfer.OpenFile(TowerTransfer.Capture(t));
+    Require(t.Talk(1)!.Speaker.Memories[0].Contains(t.Talk(4)!.Speaker.Name), "Remember the other person after import");
+    Require(t.Talk(2)!.Reason.Contains("kompispar"), "An existing pair informs the next suggestion");
+    Ok(t.Remove(1, 1));
+    NoOp(t, () => t.Introduce(2, 5, t.Day));
+    Require(t.Talk(1)!.Other == null && t.Talk(4) == null, "Leaving friends cannot be followed");
+    Ok(t.Build(Cafe, 1, 1));
+    Require(t.Talk(1)!.Topic == "noise" && t.Talk(12)!.Topic == "visit" && !t.Talk(12)!.CanIntroduce, "Real conditions, no visitor proposals");
+    Ok(t.Decide("line-2"));
+    Require(t.Talk(1)!.Topic == "quiet", "The resident responds to soundproofing");
+    var full = AtCapacity();
+    int balance = full.Cash;
+    foreach (var p in full.People)
+    {
+        var c = full.Talk(p.Id)!;
+        if (c.CanIntroduce) Ok(full.Introduce(p.Id, c.Other!.Id, full.Day));
+    }
+    Require(full.Cash == balance && Tower.Load(full.Save()).Save() == full.Save(), "Safe full-tower conversations");
+}
+
 static void Stress()
 {
     var t = Build(Office, Cafe, Home, Shop);
@@ -449,7 +483,7 @@ static void Stress()
 
 var tests = new (string Name, Action Run)[]
 {
-    (nameof(Letters), Letters), (nameof(Transfer), Transfer), (nameof(Construction), Construction), (nameof(Economy), Economy),
+    (nameof(Conversation), Conversation), (nameof(Letters), Letters), (nameof(Transfer), Transfer), (nameof(Construction), Construction), (nameof(Economy), Economy),
     (nameof(Snapshots), Snapshots), (nameof(Rush), Rush),
     (nameof(Conversion), Conversion), (nameof(FullTower), FullTower),
     (nameof(Grow), Grow), (nameof(Rebuild), Rebuild), (nameof(HouseLife), HouseLife), (nameof(Stress), Stress)

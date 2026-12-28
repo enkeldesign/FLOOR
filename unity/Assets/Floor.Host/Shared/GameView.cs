@@ -36,7 +36,32 @@ namespace Floor.Host
         }
         public int ActiveSlot => slot;
         public int ActiveTab => tab;
-        public bool Paused => paused || restart || reply != "";
+        public bool Paused => paused || restart || reply != "" || Talking != null;
+        public bool CanNarrate { get; set; }
+        public Conversation Talking { get; private set; }
+        bool connections;
+        public string ConversationText
+        {
+            get
+            {
+                var talk = Talking;
+                if (talk == null) return "";
+                if (!connections) return $"”{talk.Line}”";
+                var other = talk.Other;
+                if (other == null) return talk.Speaker.Visitor
+                    ? "Jag är bara på besök. Kanske träffar jag någon i kön på vägen hem."
+                    : "Jag känner ingen här än. Finns det någon i ett annat rum som också söker en vän?";
+                if (!talk.CanIntroduce)
+                {
+                    if (talk.Speaker.MetDay == Tower.Day) return $"”{other.Name} och jag blev vänner i dag. Nästa gång vi möts vet jag vad jag ska säga.”";
+                    return $"”{other.Name}? Vi har känt varandra sedan dag {talk.Speaker.MetDay}. Jag undrar vad min vän gör just nu.”";
+                }
+                string job = other.Role == RoomKind.Home ? "bor" : "jobbar";
+                return $"”{other.Name} {job} på plan {other.Floor}. {talk.Reason} Vill du presentera oss?”";
+            }
+        }
+        public string TalkAction => Talking?.Other == null ? "" :
+            (Talking.CanIntroduce ? "introduce-" : "visit-") + Talking.Speaker.Id + "-" + Talking.Other.Id + "-" + Tower.Day;
         public string Status { get; private set; } = "";
         public bool NeedsSave { get; private set; }
         public bool ShowAccess { get; set; }
@@ -143,7 +168,7 @@ namespace Floor.Host
                 case "ArrowDown": Scroll(-level * scale); break;
                 case "Home": Scroll(-100000); break;
                 case "End": Scroll(100000); break;
-                case "Escape": reply = ""; memory = -1; restart = retiring = false; room = -1; toastTime = 0; Status = Tower.Hint; break;
+                case "Escape": Talking = null; reply = ""; memory = -1; restart = retiring = false; room = -1; toastTime = 0; Status = Tower.Hint; break;
             }
         }
 
@@ -179,6 +204,46 @@ namespace Floor.Host
         public void Invoke(string id)
         {
             if (string.IsNullOrEmpty(id)) return;
+            if (Talking != null)
+            {
+                var talk = Talking;
+                if (id == "connections" || id == "talk-back" && connections)
+                {
+                    connections = id == "connections";
+                    Status = ConversationText;
+                    return;
+                }
+                if (connections && talk.Other != null && id == TalkAction)
+                {
+                    if (talk.CanIntroduce)
+                    {
+                        string error = Tower.Introduce(talk.Speaker.Id, talk.Other.Id, Tower.Day);
+                        if (error == "") NeedsSave = true;
+                        Talking = Tower.Talk(ActivePerson);
+                        Status = error == "" ? Tower.Journal[0] : error;
+                        return;
+                    }
+                    for (int i = 0; i < Tower.People.Count; i++)
+                        if (Tower.People[i].Id == talk.Other.Id) { person = i; break; }
+                    follow = true;
+                    id = "talk-back";
+                }
+                Talking = null;
+                if (id == "talk-back")
+                {
+                    Status = Tower.People[person].Name + ". " + Tower.People[person].Story;
+                    return;
+                }
+            }
+            if (id == "talk" && ActivePerson > 0)
+            {
+                memory = -1;
+                connections = false;
+                Talking = Tower.Talk(ActivePerson);
+                toastTime = 0;
+                Status = Talking.Speaker.Name + ". " + ConversationText;
+                return;
+            }
             if (id == "post") { Invoke("tab-4"); card = Tower.PostCard; Status = ActiveCard.Title + ". " + ActiveCard.Text; return; }
             if (reply != "")
             {

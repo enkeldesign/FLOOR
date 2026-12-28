@@ -55,7 +55,10 @@ export function controls(json) {
 
   // Never strand a keyboard user on the document body when a construction card disappears.
   if (lostFocus && !ids.has(lostFocus)) {
-    const replacement = buttons.get('post-back') || buttons.get('build-menu') || buttons.get('cancel') || buttons.get('back') || buttons.get('lobby') ||
+    const talkTarget = lostFocus === 'talk' ? buttons.get('talk-back') :
+      lostFocus === 'connections' || lostFocus.startsWith('introduce-') ? buttons.get('talk-back') :
+      lostFocus === 'talk-back' || lostFocus.startsWith('visit-') ? (buttons.get('talk') || buttons.get('connections')) : null
+    const replacement = talkTarget || buttons.get('post-back') || buttons.get('build-menu') || buttons.get('cancel') || buttons.get('back') || buttons.get('lobby') ||
       buttons.get('build-2') ||
       byId('actions').querySelector('button') || byId('panels').querySelector('[aria-pressed=true]')
     replacement?.focus()
@@ -122,6 +125,7 @@ export function describe(json) {
   let selection = ''
   if (buttons.has('cancel')) selection = 'Om du börjar om ersätts ditt sparade torn med en tom tomt.'
   else if (t.tab === 1) selection = journeys
+  else if (t.tab === 2 && person && t.conversation) selection = person.name + '. ' + t.conversation
   else if (t.tab === 2) selection = person ? (t.memory ? person.name + '. ' + t.memory : biography(person)) : 'Ingen har flyttat in ännu.'
   else if (t.tab === 3) selection = money
   else if (t.tab === 4) selection = t.card
@@ -134,7 +138,7 @@ export function describe(json) {
   const feedback = byId('feedback')
   const last = feedback.textContent
   const heading = buttons.get('tab-' + t.tab)?.textContent
-  const redundant = last === t.card || last === t.hint || (heading && last.startsWith(heading + '. ')) ||
+  const redundant = last === t.conversation || last === t.card || last === t.hint || (heading && last.startsWith(heading + '. ')) ||
     (person && last.startsWith(person.name + '. ')) || (!buttons.has('confirm-remove') && last.startsWith('Plan '))
   feedback.classList.toggle('quiet', Boolean(redundant))
   write(byId('selection'), selection)
