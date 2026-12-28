@@ -11,6 +11,12 @@ from pathlib import Path
 from playwright.sync_api import expect, sync_playwright
 
 
+class GameServer(ThreadingHTTPServer):
+    # Leave room for parallel WASM requests while the old document's worker
+    # is still installing its 24-file cache during a navigation.
+    request_queue_size = 64
+
+
 class StaticHost(SimpleHTTPRequestHandler):
     def log_message(self, fmt, *args):
         if int(args[1]) >= 400:
@@ -24,6 +30,9 @@ def lantern_night(browser, url):
     page.on("pageerror", lambda exc: errors.append(str(exc)))
     page.on("response", lambda r: errors.append(r.url) if r.status >= 400 else None)
     page.on("request", lambda r: errors.append(r.url) if not r.url.startswith(url) else None)
+    page.add_init_script("""Object.defineProperty(navigator,'share',{
+        value: async data => { window.invitation = data }
+    })""")
     page.goto(url + "play/")
     find = page.locator
     expect(find("#count")).to_have_text("0/6")
@@ -56,6 +65,9 @@ def lantern_night(browser, url):
     expect(find("#distance")).to_have_text("10")
     find("#next").tap()
     expect(find("#count")).to_have_text("0/8")
+    find("#share").tap()
+    assert page.evaluate("window.invitation.url") == url + "play/?lang=sv&night=2"
+    assert "protected" not in page.evaluate("JSON.stringify(window.invitation)")
     page.set_viewport_size({"width": 320, "height": 568})
     expect(find("#seats button").first).to_be_in_viewport()
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
@@ -94,6 +106,11 @@ def lantern_night(browser, url):
     assert page.evaluate("!!localStorage.getItem('floor-stories.quay.v1')")
     assert page.evaluate("localStorage.getItem('floor-stories.tower.v5')") == "protected"
     assert page.evaluate("localStorage.getItem('floor-stories.tower.v4')") == "also protected"
+    assert not errors, errors
+    page.goto(url + "play/")
+    page.emulate_media(reduced_motion="no-preference")
+    find("#seats button").first.tap()
+    expect(find("#count")).to_have_text("1/6")
     assert not errors, errors
     page.close()
     print("Three lantern routes, language, offline chapter, morning queue and isolated saves passed.")
@@ -557,7 +574,12 @@ def open_house(browser, url):
     expect(page.locator("#rooms button")).to_have_count(4)
     expect(page.locator('[data-room="room-4"]')).to_contain_text("Café")
     expect(page.locator("#numbers")).to_contain_text("Day 1")
+    assert page.evaluate("localStorage.getItem('floor-stories.mode')") == "text"
+    # Distinguish an unavailable runtime from a failed save upgrade.
+    page.on("console", lambda m: print("Reload error", m.text[:300]) if m.type == "error" else None)
     page.reload()
+    expect(page.locator("#stage")).to_be_visible(timeout=20_000)
+    expect(page.locator("#numbers")).to_contain_text("Day 1")
     expect(page.locator("#rooms button")).to_have_count(4, timeout=20_000)
     expect(page.locator('[data-room="room-5"]')).to_contain_text("Vacant")
     assert page.evaluate("localStorage.getItem('floor-stories.tower.v4')") == legacy
@@ -573,7 +595,7 @@ if __name__ == "__main__":
         sys.exit("Pass the published wwwroot directory.")
     # Serve under a subpath so accidental root-relative assets fail the test.
     serve = partial(StaticHost, directory=str(root.parent))
-    with ThreadingHTTPServer(("127.0.0.1", 0), serve) as server, sync_playwright() as p:
+    with GameServer(("127.0.0.1", 0), serve) as server, sync_playwright() as p:
         threading.Thread(target=server.serve_forever, daemon=True).start()
         for name in sys.argv[2:] or ["chromium"]:
             if name not in ("chromium", "webkit"):

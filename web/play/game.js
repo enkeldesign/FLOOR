@@ -132,8 +132,11 @@ function showStop(button,i) {
   if (floor === state.floor) label.push(say('Lift here', 'Hissen är här'))
   if (drop.length) label.push(say('Drop off ', 'Släpp av ') + people(drop))
   if (queue.length) {
-    label.push(move ? say('Pick up', 'Hämta') : say('Lift full', 'Hissen är full'))
-    for (const p of queue) label.push(p.name + say(' to ', ' till ') + level(p.to))
+    const spaces = 2 - state.riders.length + drop.length
+    queue.forEach((p,index) => {
+      const verb = index < spaces ? say('Pick up ', 'Hämta ') : say('Still waiting, ', 'Får vänta, ')
+      label.push(verb + p.name + say(' to ', ' till ') + level(p.to))
+    })
   }
   if (!queue.length && !drop.length) label.push(say('No requests', 'Inga resenärer'))
   button.className = 'stop ' + move

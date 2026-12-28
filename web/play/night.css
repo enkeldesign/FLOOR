@@ -119,7 +119,7 @@ nav button {
   border-right: 7px solid var(--cream);
 }
 .stop[aria-current=true] .number { background: #402643; border: 4px double var(--gold); color: var(--gold); }
-.wait { position: absolute; left: 16%; display: grid; gap: 1px; justify-items: start; }
+.wait { position: absolute; left: 4%; display: grid; gap: 1px; justify-items: start; }
 .wait span {
   font-size: clamp(.8rem, 2vh, .96rem);
   background: var(--cream);
