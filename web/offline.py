@@ -41,6 +41,27 @@ def package(root):
             target.parent.mkdir(exist_ok=True, parents=True)
             shutil.copyfile(root / name, target)
     print("Offline build", version, "has", len(entries), "assets")
+    # Keep the short illustrated chapter tiny. Only the player who chooses
+    # the morning shift downloads the simulation and its starting position.
+    quay = root / "quay"
+    for name in entries:
+        target = quay / name
+        target.parent.mkdir(exist_ok=True, parents=True)
+        shutil.copyfile(root / name, target)
+    chapter = root / "play"
+    chapter.mkdir(exist_ok=True)
+    for name in ("index.html", "night.css", "game.js", "route.js", "art.js"):
+        shutil.copyfile(Path(__file__).with_name("play") / name, chapter / name)
+    shutil.copyfile(root / "tower.svg", chapter / "tower.svg")
+    shutil.copyfile(Path(__file__).with_name("play") / "lantern-night.png", chapter / "lantern-night.png")
+    for folder, paths in [(quay, entries + ["morning.json"]),
+                          (chapter, sorted(p.name for p in chapter.iterdir() if p.suffix in {".js", ".css", ".svg", ".html"} and p.name != "sw.js"))]:
+        h = hashlib.sha256(template.encode())
+        for name in paths:
+            h.update(name.encode())
+            h.update(hashlib.sha256((folder / name).read_bytes()).digest())
+        (folder / "sw.js").write_text(template.replace("__VERSION__", h.hexdigest()[:20])
+                                      .replace("__ENTRIES__", json.dumps(paths, indent=2)))
 
 
 if __name__ == "__main__":

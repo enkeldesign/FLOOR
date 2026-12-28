@@ -7,12 +7,14 @@ const stage = document.querySelector('#stage')
 const canvas = document.querySelector('#city')
 const shortcuts = document.querySelector('#shortcuts')
 // Keep earlier versions intact for cached clients during the upgrade.
-const storageKey = 'floor-stories.tower.v5'
-const fitKey = 'floor-stories.fit'
-const readTower = (suffix = '') => load(storageKey + suffix) ??
+const quay = new URL('.', location.href).pathname.endsWith('/quay/')
+const storageKey = quay ? 'floor-stories.quay.v1' : 'floor-stories.tower.v5'
+const settings = quay ? 'floor-stories.quay.' : 'floor-stories.'
+const fitKey = settings + 'fit'
+const readTower = (suffix = '') => quay ? load(storageKey + suffix) : load(storageKey + suffix) ??
   load('floor-stories.tower.v4' + suffix) ?? load('floor-stories.tower.v3' + suffix) ?? load('floor-stories.tower.v1' + suffix)
-const viewKey = 'floor-stories.mode'
-const keysKey = 'floor-stories.shortcuts'
+const viewKey = settings + 'mode'
+const keysKey = settings + 'shortcuts'
 const pilot = new URL('.', location.href).pathname.endsWith('/gemma/')
 const options = new URLSearchParams(location.search)
 // Older links used ?torn=1. Keep them pointing to the same personal save.
@@ -51,9 +53,15 @@ function run(player, example) {
   const savedMode = load(viewKey)
   let textMode = savedMode === 'text' || (!savedMode && matchMedia('(forced-colors: active)').matches)
   let snapshot = readTower()
-  let fit = openHouse || load(fitKey) === 'on'
+  let fit = openHouse || (quay && !snapshot) || load(fitKey) === 'on'
   let width, height, lastFrame = 0, lastSummary = 0, gesture
-  let conflict = false
+  let conflict = false, tipObserver
+  const tip = document.querySelector('#rush')
+  function dismissTip() {
+    tip.hidden = true
+    tipObserver?.disconnect()
+    requestAnimationFrame(resize)
+  }
 
   function save() {
     // A backgrounded tab must not overwrite progress made in another one.
@@ -69,6 +77,7 @@ function run(player, example) {
 
   function draw(dt = 0) {
     if (player.Render(dt, width, height, !textMode)) save()
+    if (!tip.hidden && stage.querySelector('[data-action="pause"]')?.textContent === 'Pause') dismissTip()
     if (!dt && player.Fits() !== fit) {
       fit = player.Fits()
       store(fitKey, fit ? 'on' : 'off')
@@ -103,7 +112,21 @@ function run(player, example) {
     player.SetFit(fit)
     if (pilot) player.EnableVoices(demo)
   }
-  start(example || snapshot || '')
+  start(snapshot || example || '')
+  if (quay && !snapshot) {
+    // Let players inspect the queue and their options before time starts.
+    player.Invoke('pause')
+    player.Invoke('tab-1')
+    tip.hidden = false
+    const measure = () => stage.style.setProperty('--rush', tip.offsetHeight + 'px')
+    measure()
+    tipObserver = new ResizeObserver(measure)
+    tipObserver.observe(tip)
+    tip.querySelector('button').onclick = () => {
+      dismissTip()
+      stage.querySelector('[data-action="pause"]')?.focus()
+    }
+  }
   const dialogue = document.querySelector('#dialogue')
   const openVoice = pilot && voices(player, dialogue, demo)
   if (demo) {
@@ -231,10 +254,11 @@ try {
   const exports = await runtime.getAssemblyExports(runtime.getConfig().mainAssemblyName)
   const player = exports.Floor.Web.Player
   let example
-  if (openHouse) {
-    const file = await fetch('./open-house.json')
-    if (!file.ok) throw new Error('Missing open house')
+  if (openHouse || (quay && !readTower())) {
+    const file = await fetch(quay ? './morning.json' : './open-house.json')
+    if (!file.ok) throw new Error('Missing starting tower')
     example = JSON.parse(player.InspectFile(await file.text())).save
+    if (!example) throw new Error('Invalid starting tower')
   }
   run(player, example)
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {

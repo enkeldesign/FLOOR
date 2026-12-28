@@ -1,7 +1,7 @@
 // Build the public, disposable visit from an empty plot in the published game.
 // No personal save, fixture edits, network or special simulation commands.
 import assert from 'node:assert/strict'
-import { writeFileSync } from 'node:fs'
+import { mkdirSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
@@ -49,3 +49,22 @@ const file = player.ExportFile()
 assert.equal(JSON.parse(player.InspectFile(file)).save, player.Save())
 writeFileSync(resolve(root, 'open-house.json'), file + '\n')
 console.log('Open house', house.time, house.people.length, 'people.', house.alert)
+
+// The morning after Lantern Night. Build the same ten rooms in play order.
+// One rush-hour queue, enough cash for either lift investment, never both.
+player.Start('', true)
+choose('lobby', 'build-2', 'build-5', 'build-4', 'build-3', 'speed', 'speed')
+advance(7 * 120)
+choose('build-6', 'build-2', 'build-3', 'build-2', 'build-2', 'build-6')
+advance(120 + 7)
+const morning = JSON.parse(player.Describe())
+assert.equal(morning.rooms.length, 10)
+assert.equal(morning.time, '07:54')
+assert.ok(morning.waiting >= 8 && morning.cash >= 4200 && morning.cash < 6600)
+assert.equal(morning.lifts, 1)
+assert.equal(morning.people[0].name, 'Alva Lind')
+const firstShift = player.ExportFile()
+assert.equal(JSON.parse(player.InspectFile(firstShift)).save, player.Save())
+mkdirSync(resolve(root, 'quay'), {recursive: true})
+writeFileSync(resolve(root, 'quay/morning.json'), firstShift + '\n')
+console.log('After Lantern Night', morning.time, morning.people.length, 'people.', morning.waiting, 'waiting.')

@@ -4,6 +4,16 @@
 
 Build a small Swedish waterfront tower. Follow a neighbour on the way home, see who gets stuck at the lift, and decide whether the next rent payment should go towards soundproofing, a second lift or a winter garden. Start with eight upper floors and a five-star goal. Fill the building and answer your **Tower mail** to grow to twelve. The game is in English. Solkajen keeps its Swedish names and currency.
 
+## Lantern Night
+
+[Play in English](https://enkeldesign.github.io/FLOOR/play/) · [Spela på svenska](https://enkeldesign.github.io/FLOOR/play/?lang=sv) · [Take over the tower](https://enkeldesign.github.io/FLOOR/quay/)
+
+Alva’s mum is on the last ferry. Drive the lift to light up Solkajen, one lantern at a time. Tap a passenger or a highlighted floor. Two people fit in the car. A shorter route earns more stars. The ferry waits as long as you need.
+
+Share sends the selected language and night. Each player gets a fresh puzzle, with three routes to try. The story runs locally, supports reduced motion, and works offline after its first successful cache. Sound effects are optional.
+
+**Run this tower** opens the full English simulation in a separate save slot. It starts at the morning rush in the same ten rooms. Try a faster lift or open a second shaft and watch the queue. The original build-from-scratch game and its saves remain at **Play Solkajen** above. The story, morning shift and original game can each be opened separately. No AI or account is required.
+
 ## An evening on the twelfth floor
 
 [Visit a full tower](https://enkeldesign.github.io/FLOOR/en/plans/gemma/?visit=1). The lifts are packed. An office worker wants to change the shifts. Choose **Back it** or **Pass**, review the terms and confirm. Press play to see how the house responds. This visit starts paused, keeps its progress in memory and resets on reload. **Go to my tower** returns to the saved game in this browser.
