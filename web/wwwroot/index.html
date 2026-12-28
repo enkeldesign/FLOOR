@@ -28,6 +28,7 @@
     <div id="clock" role="group" aria-label="Game time"></div>
     <div id="navigation" role="group" aria-label="Tower view"></div>
     <div id="panels" role="group" aria-label="Choose a panel"></div>
+    <span id="case-alert" hidden></span>
     <p id="feedback" role="status" aria-atomic="true"></p>
     <p class="inText" id="selection"></p>
     <div id="actions" role="group" aria-label="Actions"></div>
@@ -38,11 +39,12 @@
         <label><input id="shortcuts" type="checkbox" checked> Enable keyboard shortcuts</label>
         <ul>
           <li><kbd>P</kbd> pauses or resumes the game. <kbd>+</kbd> and <kbd>−</kbd> change the speed.</li>
-          <li><kbd>1</kbd> to <kbd>5</kbd> open Build, Lifts, People, Cash or Tower.</li>
+          <li><kbd>1</kbd> to <kbd>6</kbd> open Build, Lifts, People, Cash, Tower or Plans.</li>
           <li>Use the left and right arrows to browse vacant rooms, people or tower pages. <kbd>Esc</kbd> takes you back.</li>
-          <li>In picture view, the up and down arrows move the camera. <kbd>Home</kbd> and <kbd>End</kbd> take you to the lobby and the roof.</li>
+          <li>In picture view, press <kbd>Z</kbd> or choose Fit to keep the whole tower in view. Press again to zoom in. In detailed view the up and down arrows move the camera. <kbd>Home</kbd> and <kbd>End</kbd> take you to the lobby and the roof.</li>
         </ul>
-        <p>Build a lobby, then choose your rooms. Homes and businesses pay rent. Shops and cafés also earn money from visitors. Long lift queues lower happiness. The books close at midnight.</p>
+        <p>Build a lobby, then choose your rooms. Homes and businesses pay rent. Shops and cafés also earn money from visitors. Long lift queues lower happiness. The books close at midnight. Earn one idea per profitable day to spend in Plans. Each row has two designs. Unlock the first to reach the second.</p>
+        <p>From 10:00, check Tower for a neighbour’s proposal. Review either choice before confirming. You can pass for free. In the Gemma edition you can ask for another perspective. Only your decision changes the tower.</p>
         <p id="offline">You can play as long as this page stays open.</p>
         <p id="save-help">Your tower is saved in this browser. Time stops when you leave.</p>
       </details>
@@ -71,7 +73,7 @@
     <div class="window">
       <img src="./window.svg" width="70" height="76" alt="">
       <div>
-        <p>Solkajen · Gemma AI</p>
+        <p id="byline">Solkajen · Gemma AI</p>
         <h2 id="speaker"></h2>
       </div>
     </div>

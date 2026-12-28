@@ -195,7 +195,7 @@ def play(browser, url):
 
     # Real Tab/Enter activation of the visual layout after rotating the viewport.
     page.set_viewport_size({"width": 852, "height": 393})
-    button("Tower").focus()
+    button("Plans").focus()
     page.keyboard.press("Tab")
     expect(action("lobby")).to_be_focused()
     page.keyboard.press("Enter")
@@ -309,6 +309,7 @@ def conversations(browser, url):
     expect(speaker).to_be_visible(timeout=20_000)
     legacy = (Path(__file__).parents[1] / "tests" / "Simulation" / "tower-v2.txt").read_text().strip()
     page.evaluate("""file => {
+        localStorage.removeItem('floor-stories.tower.v5')
         localStorage.removeItem('floor-stories.tower.v4')
         localStorage.removeItem('floor-stories.tower.v3')
         localStorage.setItem('floor-stories.tower.v1', file)
@@ -321,11 +322,12 @@ def conversations(browser, url):
     page.goto(url + "gemma/")
     expect(speaker).to_be_visible(timeout=20_000)
     assert page.evaluate("localStorage.getItem('floor-stories.tower.v1')") == legacy
-    assert page.evaluate("!!localStorage.getItem('floor-stories.tower.v4')")
+    assert page.evaluate("!!localStorage.getItem('floor-stories.tower.v5')")
 
     # The last pre-English build takes precedence over a stale V2 copy.
     recent = (Path(__file__).parents[1] / "tests" / "Simulation" / "tower-v3.txt").read_text().strip()
     page.evaluate("""file => {
+        localStorage.removeItem('floor-stories.tower.v5')
         localStorage.removeItem('floor-stories.tower.v4')
         localStorage.setItem('floor-stories.tower.v3', file)
     }""", recent)
@@ -344,6 +346,88 @@ def conversations(browser, url):
     print("Gemma demo, isolation, follow-up, cached reply, invalid output and offline fallback passed.")
 
 
+def proposals(browser, url):
+    page = browser.new_page(viewport={"width": 320, "height": 568}, service_workers="block")
+    errors, calls = [], []
+    page.on("pageerror", lambda exc: errors.append(str(exc)))
+
+    def respond(route):
+        req = route.request
+        calls.append((req.url, req.post_data, req.headers.get("referer")))
+        story = dict(topic="pads", scene="pads:0:1", source="gateway", lean="back",
+                     line="The chairs wake me up.", wish="The felt will wear away.")
+        if len(calls) == 1:
+            story["action"] = "buy"
+        route.fulfill(json=story, headers={"Access-Control-Allow-Origin": "*"})
+
+    page.route("https://**/*", respond)
+    action = lambda key: page.locator(f'[data-action="{key}"]')
+    page.goto(url + "en/gemma/?tower=1")
+    action("lobby").click(timeout=20_000)
+    action("build-2").click()
+    action("build-5").click()
+    action("fit").click()
+    expect(action("fit")).to_have_text("Zoom in to detailed view")
+    for viewport in [(852, 393), (320, 568)]:
+        page.set_viewport_size(dict(zip(["width", "height"], viewport)))
+        expect(action("up")).to_have_count(0)
+    page.keyboard.press("z")
+    expect(action("fit")).to_have_text("Fit whole tower")
+    page.keyboard.press("z")
+    action("access").click()
+    action("speed").click()
+    action("speed").click()
+    expect(page.locator("#hint")).to_contain_text("chairs", timeout=20_000)
+    action("pause").click()
+    action("tab-4").click()
+    expect(page.locator("#selection")).to_contain_text("Alva")
+    before = page.locator("#numbers").inner_text()
+    action("voice").click()
+    expect(page.locator("#ask")).to_have_text("Ask the Director")
+    assert not calls
+    page.locator("#ask").click()
+    expect(page.locator("#source")).to_contain_text("Local reply")
+    expect(page.locator("#answer")).to_contain_text("Reduce noise")
+    page.locator("#ask").click()
+    expect(page.locator("#source")).to_contain_text("in favour")
+    page.locator("#ask").click()
+    expect(page.locator("#answer")).to_contain_text("wear away")
+    assert calls == [("https://floor-stories-voices-dev.erik-jansson-ux.workers.dev/v2/director", "pads:0:1", None)] * 2
+    page.locator("#leave").click()
+    expect(action("voice")).to_be_focused()
+    action("case-1-1-1-a").click()
+    expect(action("post-back")).to_be_focused()
+    expect(page.locator("#numbers")).to_have_text(before)
+    action("post-back").click()
+    action("case-1-1-1-a").click()
+    action("sign-case-1-1-1-a").click()
+    expect(page.locator("#numbers")).to_contain_text("7,020 kr")
+    expect(page.locator("#selection")).to_contain_text("Felt pads")
+    action("speed").click()
+    action("speed").click()
+    action("speed").click()
+    expect(page.locator("#numbers")).to_contain_text("Day 2", timeout=45_000)
+    action("pause").click()
+    page.keyboard.press("6")
+    expect(page.locator("#selection")).to_contain_text("idea")
+    action("plan-1").click()
+    expect(page.locator("#selection")).to_contain_text("Laundry")
+    expect(action("unlock-1")).to_have_count(0)
+    action("plans-back").click()
+    action("plan-0").click()
+    action("unlock-0").click()
+    action("to-catalogue").click()
+    action("build-7").click()
+    expect(page.locator("#rooms")).to_contain_text("Hotel")
+    page.reload()
+    expect(page.locator("#rooms")).to_contain_text("Hotel", timeout=20_000)
+    action("access").click()
+    expect(action("fit")).to_have_text("Zoom in to detailed view")
+    assert not errors, errors
+    page.close()
+    print("Fit, vote, controlled Director responses, research and hotel persistence passed.")
+
+
 if __name__ == "__main__":
     root = Path(sys.argv[1]).resolve()
     if not (root / "index.html").is_file():
@@ -357,6 +441,7 @@ if __name__ == "__main__":
                 sys.exit("Choose chromium or webkit")
             print("Playing in", name, flush=True)
             with getattr(p, name).launch(executable_path=os.getenv(name.upper() + "_PATH")) as browser:
+                proposals(browser, f"http://127.0.0.1:{server.server_port}/{root.name}/")
                 conversations(browser, f"http://127.0.0.1:{server.server_port}/{root.name}/")
                 play(browser, f"http://127.0.0.1:{server.server_port}/{root.name}/en/")
         server.shutdown()

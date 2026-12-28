@@ -18,10 +18,10 @@ namespace Floor.Host
             get
             {
                 var page = Tower.House(card);
-                if (card != Tower.PostCard || reply == "") return page;
+                if (reply == "") return page;
                 bool b = reply == page.Alternative;
                 if (!b && reply != page.Action) return page;
-                return new HouseCard(b ? page.OtherLabel : page.Label, Tower.LetterTerms(b),
+                return new HouseCard(b ? page.OtherLabel : page.Label, card == Tower.CaseCard ? Tower.CaseTerms(b) : Tower.LetterTerms(b),
                     "post-back", "Back", "sign-" + reply, "Confirm");
             }
         }
@@ -36,7 +36,10 @@ namespace Floor.Host
         }
         public int ActiveSlot => slot;
         public int ActiveTab => tab;
-        public bool Paused => paused || restart || reply != "" || Talking != null;
+        public bool FitTower { get; set; }
+        public bool Reading { get; set; }
+        public bool DirectorScene => tab == 4 && card == Tower.CaseCard && Tower.Pending && reply == "";
+        public bool Paused => Reading || paused || restart || reply != "" || Talking != null;
         public bool IsDemo { get; set; }
         public bool CanNarrate { get; set; }
         public Conversation Talking { get; private set; }
@@ -79,9 +82,10 @@ namespace Floor.Host
         public IReadOnlyList<Hit> Targets => targets;
         readonly List<Hit> targets = new List<Hit>(48);
         readonly bool quiet;
-        static readonly string[] Titles = { "Build", "Lifts", "People", "Cash", "Tower" };
+        static readonly string[] Titles = { "Build", "Lifts", "People", "Cash", "Tower", "Plans" };
         static readonly int[] Rates = { 1, 4, 12 };
-        int card, memory = -1;
+        int card, memory = -1, plan = -1;
+        bool catalogue;
         int speed, tab, slot = 2, person, room = -1;
         bool paused, restart, retiring, follow = true;
         float remainder, time, scroll, maxScroll, toastTime;
@@ -122,7 +126,13 @@ namespace Floor.Host
             while (remainder >= 1)
             {
                 remainder -= 1;
+                bool pending = Tower.Pending;
                 Tower.Tick();
+                if (!pending && Tower.Pending)
+                {
+                    NeedsSave = true;
+                    Say(Tower.Alert);
+                }
                 if (Tower.Minute % 60 == 0) NeedsSave = true;
                 if (Tower.Minute == 0)
                     Say(Tower.Mail == Letter.Neighbours ? Tower.PostStatus :
@@ -161,6 +171,7 @@ namespace Floor.Host
 
         public void Scroll(float deltaY)
         {
+            if (FitTower) return;
             follow = false;
             scroll = Clamp(scroll + deltaY / scale, 0, maxScroll);
         }
@@ -172,14 +183,15 @@ namespace Floor.Host
                 case " ": case "p": case "P": Invoke("pause"); break;
                 case "+": case "=": Invoke("speed"); break;
                 case "-": speed = (speed + Rates.Length - 1) % Rates.Length; paused = false; break;
-                case "1": case "2": case "3": case "4": case "5": Invoke("tab-" + (key[0] - '1')); break;
+                case "1": case "2": case "3": case "4": case "5": case "6": Invoke("tab-" + (key[0] - '1')); break;
+                case "z": case "Z": Invoke("fit"); break;
                 case "ArrowLeft": Invoke("prev"); break;
                 case "ArrowRight": Invoke("next"); break;
                 case "ArrowUp": Scroll(level * scale); break;
                 case "ArrowDown": Scroll(-level * scale); break;
                 case "Home": Scroll(-100000); break;
                 case "End": Scroll(100000); break;
-                case "Escape": Talking = null; reply = ""; memory = -1; restart = retiring = false; room = -1; toastTime = 0; Status = Tower.Hint; break;
+                case "Escape": plan = -1; catalogue = false; Talking = null; reply = ""; memory = -1; restart = retiring = false; room = -1; toastTime = 0; Status = Tower.Hint; break;
             }
         }
 
@@ -196,6 +208,15 @@ namespace Floor.Host
             }
             x /= scale; y /= scale;
             if (x > stageW || y < stageTop || y > stageTop + stageH || restart) return;
+            if (FitTower && level < 43 && x >= left && x <= left + 440 * unit)
+            {
+                int selected = (int)Math.Floor((ground - y) / level);
+                if (selected < 0 || selected > Tower.Top) return;
+                FitTower = false;
+                Invoke(selected == 0 ? "tab-1" : "room-" + (selected * 2 + (x > stageW / 2 ? 1 : 0)));
+                if (selected == 0) { scroll = 0; follow = false; }
+                return;
+            }
             int closest = -1;
             float best = 19 * 19;
             foreach (var p in peopleAt)
@@ -214,7 +235,14 @@ namespace Floor.Host
 
         public void Invoke(string id)
         {
-            if (string.IsNullOrEmpty(id)) return;
+            if (string.IsNullOrEmpty(id) || Reading) return;
+            if (id == "fit")
+            {
+                FitTower = !FitTower;
+                follow = true;
+                Status = FitTower ? "Whole tower view. Zoom adjusts as you build." : "Detailed view.";
+                return;
+            }
             bool wasPaused = Paused;
             if (Talking != null)
             {
@@ -276,7 +304,7 @@ namespace Floor.Host
                 if (id == "post-back") { Status = ActiveCard.Text; return; }
                 if (id == "sign-" + pending)
                 {
-                    if (tab != 4 || card != Tower.PostCard) return;
+                    if (tab != 4 || (card != Tower.PostCard && card != Tower.CaseCard)) return;
                     string problem = Tower.Decide(pending);
                     if (problem == "")
                     {
@@ -287,9 +315,9 @@ namespace Floor.Host
                     return;
                 }
             }
-            if (id.StartsWith("post-", StringComparison.Ordinal))
+            if (id.StartsWith("post-", StringComparison.Ordinal) || id.StartsWith("case-", StringComparison.Ordinal))
             {
-                if (tab != 4 || card != Tower.PostCard || (id != ActiveCard.Action && id != ActiveCard.Alternative)) return;
+                if (tab != 4 || (card != Tower.PostCard && card != Tower.CaseCard) || (id != ActiveCard.Action && id != ActiveCard.Alternative)) return;
                 reply = id;
                 Status = ActiveCard.Title + ". " + ActiveCard.Text;
                 return;
@@ -300,10 +328,30 @@ namespace Floor.Host
             toastTime = 0;
             if (id.StartsWith("tab-", StringComparison.Ordinal) && int.TryParse(id.Substring(4), out int t) && t >= 0 && t < Titles.Length)
             {
-                tab = t; room = memory = -1; follow = true;
+                tab = t; plan = room = memory = -1; catalogue = false; follow = true;
                 if (tab == 4) card = Tower.RecommendedCard;
+                if (tab == 5) { Status = PlanSummary; return; }
                 Status = Titles[tab] + ". " + (tab == 4 ? ActiveCard.Title + ". " + ActiveCard.Text : Tower.Hint);
                 return;
+            }
+            if (tab == 5)
+            {
+                if (id.StartsWith("plan-", StringComparison.Ordinal) && int.TryParse(id.Substring(5), out int pick)
+                    && pick >= 0 && pick < Tower.PlanCount)
+                {
+                    plan = pick;
+                    Status = PlanSummary;
+                    return;
+                }
+                if (id == "plans-back") { plan = -1; Status = PlanSummary; return; }
+                if (plan >= 0 && id == "unlock-" + plan)
+                {
+                    string problem = Tower.Research((PlanKind)plan);
+                    if (problem == "") NeedsSave = true;
+                    Say(problem == "" ? Tower.Journal[0] : problem);
+                    return;
+                }
+                if (id == "to-catalogue") { Invoke("tab-0"); catalogue = true; return; }
             }
             if (id.StartsWith("room-", StringComparison.Ordinal) && int.TryParse(id.Substring(5), out int k)
                 && k >= 2 && k / 2 <= Math.Min(Tower.FloorLimit, Tower.Top + 1))
@@ -340,7 +388,7 @@ namespace Floor.Host
             string error, result;
             if (id.StartsWith("decide-", StringComparison.Ordinal))
             {
-                if (tab != 4 || card == Tower.PostCard || id != "decide-" + ActiveCard.Action) return;
+                if (tab != 4 || card == Tower.PostCard || card == Tower.CaseCard || id != "decide-" + ActiveCard.Action) return;
                 error = Tower.Decide(id.Substring(7));
                 if (error == "") NeedsSave = true;
                 Say(error == "" ? Tower.Journal[0] : error);
@@ -354,7 +402,15 @@ namespace Floor.Host
                     memory = memory + 1 < neighbour.Memories.Count ? memory + 1 : -1;
                     Status = neighbour.Name + ". " + (memory < 0 ? neighbour.Story : MemoryText);
                     return;
+                case "catalogue":
+                    if (tab == 0 && room < 2)
+                    {
+                        catalogue = !catalogue;
+                        Status = catalogue ? "New rooms. Unlock designs in Plans." : "Standard rooms.";
+                    }
+                    return;
                 case "build-menu": Invoke("tab-0"); return;
+                case "tab-plans": Invoke("tab-5"); return;
                 case "tab-cash": Invoke("tab-3"); return;
                 case "tab-lifts": Invoke("tab-1"); return;
                 case "pause": paused = !wasPaused; Status = paused ? "Paused" : "Game resumed"; return;
@@ -367,7 +423,7 @@ namespace Floor.Host
                 case "confirm":
                     if (!restart) return;
                     Tower = new Tower(); restart = paused = false; speed = tab = person = 0;
-                    room = memory = -1; slot = 2; remainder = scroll = 0; follow = true;
+                    plan = room = memory = -1; catalogue = false; slot = 2; remainder = scroll = 0; follow = true;
                     NeedsSave = true; Status = Tower.Hint; return;
                 case "upgrade": error = Tower.UpgradeLift(); result = Tower.Capacity == 6 ? "The lifts are faster and now hold six people." : "The lifts are faster and now hold eight people."; break;
                 case "lift": error = Tower.AddLift(); result = "A second lift is running."; break;
@@ -394,7 +450,7 @@ namespace Floor.Host
                     break;
                 default:
                     if (slot < 2 || !id.StartsWith("build-", StringComparison.Ordinal) ||
-                        !int.TryParse(id.Substring(6), out int i) || i < 2 || i > 6) return;
+                        !int.TryParse(id.Substring(6), out int i) || i < 2 || i > (int)RoomKind.Library) return;
                     var kind = (RoomKind)i;
                     error = Tower.Build(kind, slot / 2, slot % 2);
                     result = Tower.Label(kind) + "   ·   " + Plan(slot);
@@ -428,12 +484,22 @@ namespace Floor.Host
             stageTop = split ? 0 : head;
             stageH = split ? H : panelY - head;
             unit = Math.Min(Math.Min((stageW - 44) / 440, stageH / 202), 1.45f);
+            float plaza = Math.Min(70, stageH * .15f);
+            if (FitTower && Tower.Top >= 0)
+            {
+                // Both the solar roof and the construction guide must fit.
+                // Keep the entire skyline stable when the player opens a panel.
+                plaza = Math.Max(54, plaza);
+                float above = Tower.Top < Tower.FloorLimit ? 77 : 40;
+                unit = Math.Min(unit, Math.Min((stageH - plaza - 9) / ((Tower.Top + 1) * 77 + above),
+                    (stageW - 104) / 440));
+            }
             left = (stageW - unit * 440) * .5f;
             level = 77 * unit;
-            float plaza = Math.Min(70, stageH * .15f);
             int highest = slot >= 2 ? Math.Max(Tower.Top, slot / 2) : Tower.Top;
             maxScroll = Math.Max(0, (highest + 1.5f) * level + plaza + 29 - stageH);
-            if (follow)
+            if (FitTower) scroll = maxScroll = 0;
+            else if (follow)
             {
                 if (tab == 0 && slot < 2 && room < 2) scroll = maxScroll;
                 else if (tab == 0)

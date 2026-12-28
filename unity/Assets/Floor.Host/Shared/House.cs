@@ -53,9 +53,12 @@ namespace Floor.Host
                     Stairs(167);
                     Stairs(255);
                 }
-                float lx=Math.Max(11,left-14*unit);
-                R(lx-10,sy+level*.5f-10,20,20,Ink,6,.94f);
-                Center(i==0?"G":i.ToString(),lx,sy+level*.5f,12,Paper);
+                if (level >= 23 || i == 0 || i == Tower.Top || i % 3 == 0 && Tower.Top - i >= 2)
+                {
+                    float lx=Math.Max(11,left-Math.Max(13,14*unit));
+                    R(lx-10,sy+level*.5f-10,20,20,Ink,6,.94f);
+                    Center(i==0?"G":i.ToString(),lx,sy+level*.5f,12,Paper);
+                }
             }
             wx=left; wy=roof;
             Block(-4,-5,448,6,Frame,1);
@@ -114,7 +117,14 @@ namespace Floor.Host
                 wy=ground-level*p.Y-6*unit;
                 if (!Onscreen(wy-48*unit,48*unit)) continue;
                 bool selected=tab==2 && person==i;
-                Figure(p,selected);
+                if (p.State == Activity.Sleeping && !selected) continue;
+                if (unit < .42f && !selected)
+                {
+                    Block(-4,-21,8,19,Shirts[p.Id%Shirts.Length],2);
+                    Disc(0,-26,5,Skin[p.Id%Skin.Length]);
+                    if (p.Wait > 7) Disc(0,-39,5,Gold);
+                }
+                else Figure(p,selected);
                 peopleAt.Add((wx,wy-16*unit,i));
             }
         }
@@ -185,9 +195,16 @@ namespace Floor.Host
                     Block(x+5,22,28,49,0x413744,1);
                     Block(x+18,22,1.5f,49,0x735F5E);
                 }
-                bool serviced=built && (!Tower.Express || floor==0 || (floor<4)==(j==0));
+                bool serviced=built && (!Tower.Express || floor==0 || (floor<Tower.Junction)==(j==0) ||
+                    Tower.SkyLobby && floor==Tower.Junction);
                 Block(x+10,4,18,11,serviced?Gold:Frame,2);
                 Mark(j==0?"A":"B",x+19,9.5f,10,serviced?Dark:0xB3A098);
+            }
+            if (Tower.SkyLobby && floor == Tower.Junction)
+            {
+                Block(176,0,88,15,Pine);
+                Mark("SKY LOBBY",220,8,11,Paper);
+                Block(176,71,88,3,Gold);
             }
         }
 
@@ -235,6 +252,7 @@ namespace Floor.Host
                 RoomKind.Home=>id%3==0 ? 0xD29D87 : 0xE2B786,
                 RoomKind.Office=>0x87B2B1, RoomKind.Shop=>0xDB9073,
                 RoomKind.Garden=>0x91B4A1, RoomKind.Cafe=>0xDFA669,
+                RoomKind.Hotel=>0xCA9487, RoomKind.Library=>0xD2B787,
                 _=>0xECD2A1
             };
             Block(0,0,168,68,wall);
@@ -328,6 +346,32 @@ namespace Floor.Host
                         Block(x+7,42,5,5,Paper,1);
                         Pendant(x+17,18,lit);
                     }
+                    break;
+                case RoomKind.Hotel:
+                    Window(47,6,69,32);
+                    for (int j=0;j<2;j++)
+                    {
+                        int dx = 7+87*j;
+                        Block(dx,28,12,34,Wood,3);
+                        Block(dx+4,42,63,14,Paper,3);
+                        Block(dx+5,37,18,8,White,3);
+                        Block(dx+23,40,44,16,0x356A75,3);
+                        Block(dx+48,40,9,16,Gold,1);
+                        Block(dx+4,56,63,6,Wood,2);
+                        Pendant(dx+17,19,lit);
+                    }
+                    if (busy) { Block(69,49,21,15,0xB86C37,2); Block(77,46,7,3,Ink,1); }
+                    break;
+                case RoomKind.Library:
+                    for (int row=0; row<4; row++)
+                    {
+                        Shelf(6,7+row*12,43,row);
+                        Shelf(119,7+row*12,43,row+2);
+                    }
+                    Window(54,5,60,37);
+                    Sofa(56,44,0x995349);
+                    Plant(20,66,.68f);
+                    Pendant(84,17,lit);
                     break;
                 case RoomKind.Garden:
                     for(int j=0;j<3;j++) Window(4+j*54,4,52,49);

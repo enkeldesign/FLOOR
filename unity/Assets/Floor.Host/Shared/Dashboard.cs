@@ -57,8 +57,14 @@ namespace Floor.Host
         }
         void Navigation()
         {
-            if (maxScroll < 1) return;
-            float x = stageW - 43, y = stageTop + (stageH - 90) * .5f;
+            if (Tower.Top < 0) return;
+            bool canScroll = maxScroll >= 1;
+            float x = stageW - 45, y = stageTop + (stageH - (canScroll ? 139 : 44)) * .5f;
+            R(x+1,y,40,42,FitTower ? Gold : Dark,13,.98f);
+            Center(FitTower ? "+" : "Fit", x+21, y+21, FitTower ? 22 : 14, FitTower ? Dark : White);
+            Target("fit",FitTower ? "Zoom in to detailed view" : "Fit whole tower",x,y,45,44,FitTower);
+            if (!canScroll) return;
+            y += 49;
             R(x+2, y, 35, 90, Dark, 15, .95f);
             Chevron(x+19,y+23,0,-1,scroll >= maxScroll-1 ? 0x85A09D : White);
             Chevron(x+19,y+67,0,1,scroll <= 1 ? 0x85A09D : White);
@@ -143,6 +149,8 @@ namespace Floor.Host
                         L(cx+10,panelY+8,cx+16.5f,panelY+13,1.3f,Paper);
                         L(cx+16.5f,panelY+13,cx+23,panelY+8,1.3f,Paper);
                     }
+                    else if (i==4 && Tower.Pending)
+                    { Dot(cx+14,panelY+13,8,Rust); Center("!",cx+14,panelY+13,12,White); }
                     else if (i==4 && Tower.RecommendedCard!=0) Dot(cx+15,panelY+13,4,Rust);
                     Target("tab-"+i,Titles[i],leftX,panelY,tw,48,i==tab);
                 }
@@ -168,6 +176,7 @@ namespace Floor.Host
             else if (tab==1) LiftPanel(px,py,pw,ph);
             else if (tab==2) PersonPanel(px,py,pw,ph);
             else if (tab==3) MoneyPanel(px,py,pw,ph);
+            else if (tab==5) PlanPanel(px,py,pw,ph);
             else
             {
                 var page = ActiveCard;
@@ -175,12 +184,14 @@ namespace Floor.Host
                 Wrap(page.Text,px,py+64,pw,14,4,Ink);
                 if (page.Alternative != "")
                 {
-                    float half = (pw - 8) * .5f;
+                    bool ask = CanNarrate && DirectorScene;
+                    float half = (pw - (ask ? 94 : 8)) * .5f;
+                    if (ask) Button("voice","Gemma",px+pw-80,py+ph-58,80,46,Gold,Dark);
                     void Vote(string id, string label, float x0, bool primary)
                     {
                         float sy = py+ph-58;
                         R(x0,sy,half,46,primary ? Pine : Cream,10);
-                        Center(label,x0+half/2,sy+23,half<165?13:14,primary ? White : Dark);
+                        Center(label,x0+half/2,sy+23,half<130?12:half<165?13:14,primary ? White : Dark);
                         Target(id,label,x0,sy,half,46);
                     }
                     Vote(page.Action,page.Label,px,false);
@@ -224,6 +235,11 @@ namespace Floor.Host
             if (id==0)
             {
                 L(x-7,y,x+7,y,2.2f,c); L(x,y-7,x,y+7,2.2f,c);
+            }
+            else if(id==5)
+            {
+                L(x-7,y+6,x+7,y-6,2,c); L(x-7,y-6,x-7,y+6,2,c);
+                Dot(x-7,y-6,3,c); Dot(x+7,y-6,3,c); Dot(x-7,y+6,3,c);
             }
             else if(id==1)
             {
@@ -275,7 +291,12 @@ namespace Floor.Host
                 }
                 T("Income today",x,y+58,14); T(Num(r.Revenue)+" kr",x+w,y+58,15,Pine,true,1);
                 T("Daily upkeep",x,y+80,14); T(Num(r.Cost)+" kr",x+w,y+80,15,Ink,true,1);
-                T("Visits today",x,y+102,14); T(r.Visits.ToString(),x+w,y+102,15,Ink,true,1);
+                if (r.Kind == RoomKind.Hotel)
+                {
+                    T(r.Ready ? "Check-ins today" : "Awaiting housekeeping",x,y+102,14);
+                    T(r.Visits+" of "+Tower.Beds,x+w,y+102,15,Ink,true,1);
+                }
+                else { T("Visits today",x,y+102,14); T(r.Visits.ToString(),x+w,y+102,15,Ink,true,1); }
                 Button("back","Back",x,y+h-62,79,48);
                 if (r.Kind==RoomKind.Office)
                     Button("convert","Home · "+Num(Tower.ConversionPrice)+" kr",x+85,y+h-62,w-169,48,Pine,White);
@@ -290,20 +311,30 @@ namespace Floor.Host
                 return;
             }
             Picker(x,y,w,Plan(slot),"vacant room");
-            float by = y + 53, bh = Clamp(h-99,76,108), bw = (w-20)/5;
-            for (int i=0;i<5;i++)
+            bool more = Tower.Learned(PlanKind.Hotel) || Tower.Learned(PlanKind.Library);
+            int count = catalogue && more ? 2 : 5;
+            float by = y + 53, bh = Clamp(h-(more?110:99),76,108), bw = (w-(count-1)*5)/count;
+            for (int i=0;i<count;i++)
             {
-                RoomKind kind = (RoomKind)(i+2);
+                RoomKind kind = (RoomKind)(i+(count==2?7:2));
                 float bx = x + i * (bw+5), cx=bx+bw/2;
                 R(bx,by,bw,bh,Cream,9);
-                TileIcon(i,cx,by+(bh-40)/2);
+                TileIcon((int)kind-2,cx,by+(bh-40)/2);
+                if (count == 2 && !Tower.Learned(i == 0 ? PlanKind.Hotel : PlanKind.Library))
+                {
+                    Center(Tower.Label(kind),cx,by+bh-32,14);
+                    Center("See Plans",cx,by+bh-14,13,Soft);
+                    Target("tab-plans","Unlock "+Tower.Label(kind)+" in Plans",bx,by,bw,bh);
+                    continue;
+                }
                 string label = kind==RoomKind.Garden?"Garden":Tower.Label(kind);
                 int price=Tower.Price(kind);
                 Center(label,cx,by+bh-32,bw<62?13:14);
                 Center(Num(price),cx,by+bh-14,13,price<=Tower.Cash?Pine:Rust);
-                Target("build-"+(i+2),"Build "+Tower.Label(kind)+", "+price+" kronor. "+Plan(slot),bx,by,bw,bh);
+                Target("build-"+(int)kind,"Build "+Tower.Label(kind)+", "+price+" kronor. "+Plan(slot),bx,by,bw,bh);
             }
-            Wrap(Tower.Hint,x,by+bh+15,w,13,2);
+            if (more) Button("catalogue",catalogue ? "Standard rooms" : "Hotel & library",x,y+h-51,w,43,Ink2,White);
+            else Wrap(Tower.Hint,x,by+bh+15,w,13,2);
         }
 
         void TileIcon(int id,float x,float y)
@@ -331,6 +362,17 @@ namespace Floor.Host
                 R(x-11,y-4,17,12,c,4); R(x-12,y+9,22,2,c,1);
                 L(x-5,y-8,x-3,y-12,2,c); L(x,y-8,x+2,y-12,2,c);
             }
+            else if (id==5)
+            {
+                R(x-13,y-8,3,18,Ink,1); R(x-10,y-1,24,8,Rust,2);
+                R(x+11,y+3,3,7,Ink,1); R(x-9,y-5,8,4,Pine,2);
+                Dot(x+7,y-9,5,0xDFA334);
+            }
+            else if (id==6)
+            {
+                for (int i=0;i<4;i++) R(x-11+i*6,y-9+i%2*4,5,18-i%2*4,i%2==0?Pine:Rust,1);
+                R(x-14,y+9,28,3,Ink,1);
+            }
             else
             {
                 R(x-2,y-3,4,14,0x76513A); Dot(x-4,y-2,7,c); Dot(x+4,y-2,7,c); Dot(x,y-7,6,c);
@@ -354,12 +396,12 @@ namespace Floor.Host
             Choice(0,Tower.Upgraded?"":"upgrade","Faster lifts",Tower.Transit==TransitPlan.Stairs ? Tower.StairTrips+" stair trips today" : "Twice as fast, 3 more places",Tower.Upgraded?"Done":Num(Tower.UpgradePrice)+" kr",Tower.Upgraded);
             bool second=Tower.Lifts.Count>1;
             Choice(1,second?"":"lift","Lift B","Open the second shaft",second?"Done":Num(Tower.LiftPrice)+" kr",second);
-            Choice(2,"express","Express zones","A serves 1–3, B serves 4–"+Tower.FloorLimit,Tower.Express?"Turn off":"Turn on",Tower.Express);
+            Choice(2,"express","Express zones",Tower.SkyLobby ? "Floor 4 · "+Tower.Transfers+" changes today" : "A serves 1–3, B serves 4–"+Tower.FloorLimit,Tower.Express?"Turn off":"Turn on",Tower.Express);
         }
 
         static string Does(Activity a) => a switch
         {
-            Activity.Stairs=>"On the stairs", Activity.Away=>"Out in town", Activity.Walking=>"On the way", Activity.Riding=>"In the lift",
+            Activity.Sleeping=>"Staying overnight", Activity.Stairs=>"On the stairs", Activity.Away=>"Out in town", Activity.Walking=>"On the way", Activity.Riding=>"In the lift",
             Activity.Waiting=>"Waiting for a lift", Activity.Shopping=>"Shopping", Activity.Working=>"Working",
             Activity.Eating=>"Coffee break", Activity.Home=>"At home", _=>"Taking a break"
         };

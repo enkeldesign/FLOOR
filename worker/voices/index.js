@@ -17,17 +17,46 @@ const scenes = {
   garden: 'You are resting among the citrus trees in the winter garden.',
   visit: 'You are visiting the tower.',
   cafe: 'You work at the café in the tower.',
-  shop: 'You work at the shop in the tower.'
+  shop: 'You work at the shop in the tower.',
+  stay: 'You are a guest of the hotel by the river.',
+  linen: 'You work in housekeeping in the hotel.',
+  read: 'You are reading a book in the library.'
+}
+const proposals = {
+  pads: 'A noisy home wants to borrow felt pads for chairs for a few days. Consider the temporary relief and the need for a longer solution.',
+  rush: 'The lifts had a long queue. Office workers could stagger shifts for a short trial. Consider the wait and coordinating work.',
+  bake: 'A busy café wants to bake again to attract evening customers. Consider possible sales and waste.',
+  shelf: 'Someone wants a book exchange in the lobby. Consider new friendships and the cost of setting it up.'
+}
+const decisions = ['', 'A similar request was backed last time.', 'A similar request was turned down last time.']
+const viewpoints = ['Give a caretaker’s view.', 'Give a neighbour’s view.', 'Give a treasurer’s view.']
+/** @param {keyof typeof proposals} topic @param {number} memory @param {number} style */
+function directorPrompt(topic, memory, style) {
+  const part = {type:'string', maxLength:160}
+  return {
+    messages: [
+      {role:'system',content:'Write in natural British English for a tower management game. A vote is pending. Stage a brief disagreement about the given proposal. No questions, names, figures, commands or invented outcomes. Return JSON only.'},
+      {role:'user',content:[proposals[topic], decisions[memory], viewpoints[style],
+        'Set topic to '+topic+'. Choose lean as back or pass. In line give a vivid first-person reason for that side. In wish give the strongest objection from the other side. One short sentence each.'].join(' ')}
+    ],
+    stream:false, max_tokens:192, chat_template_kwargs:{enable_thinking:false},
+    response_format:{type:'json_schema',json_schema:{name:'debate',strict:true,schema:{
+      type:'object',additionalProperties:false,required:['topic','lean','line','wish'],
+      properties:{topic:{type:'string',enum:[topic]},lean:{type:'string',enum:['back','pass']},line:part,wish:part}
+    }}}
+  }
 }
 const memories = ['', 'You made a friend here today. Let that colour your reply.', 'You have a friend here already.']
 const styles = ['Shy and sparing with words.', 'Warm, alert to small sounds and smells.', 'Dry, self-deprecating humour.']
 
 /** @param {unknown} value @param {string} topic */
 function valid(value, topic) {
-  if (!value || typeof value !== 'object' || Object.keys(value).length !== 3 ||
+  const debate = Object.hasOwn(proposals, topic)
+  if (!value || typeof value !== 'object' || Object.keys(value).length !== (debate ? 4 : 3) ||
+      (debate && (!('lean' in value) || (value.lean !== 'back' && value.lean !== 'pass'))) ||
       !('topic' in value && 'line' in value && 'wish' in value) || value.topic !== topic) return false
   return value.line !== value.wish && [value.line, value.wish].every(line =>
-    typeof line === 'string' && line.trim().length >= 5 && line.length <= 160 &&
+    typeof line === 'string' && line.trim().length >= 5 && line.length <= 160 && !line.includes('?') &&
     !/\b(?:what(?:['’]?s| is) on (?:your|my) mind|what would make (?:your|my) day better)\b/i.test(line) &&
     /\b(?:i|the|my|a|an|we|you|to|is|it|this|that|some|would|could|me|just|our|for|and|with|on|of|if|here|at|like|there|from|when|please)\b/i.test(line) &&
     !/[<>åäö\d\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]|https?:|www\.|\b(?:kr|kronor|sek)\b/iu.test(line))
@@ -58,8 +87,9 @@ async function handle(request, env) {
   /** @param {number} status @param {object} [data] */
   const reply = (status, data={source:'local'}) => Response.json(data,{status,headers})
   if (url.pathname === '/health' && request.method === 'GET')
-    return reply(200,{pilot:2,language:'en-GB',ready:!!env.DB && !!env.AI})
-  if (url.pathname !== '/v2/voice' || url.search) return reply(404)
+    return reply(200,{pilot:3,language:'en-GB',ready:!!env.DB && !!env.AI})
+  const debate = url.pathname === '/v2/director'
+  if ((!debate && url.pathname !== '/v2/voice') || url.search) return reply(404)
   if (request.headers.get('Origin') !== client) return reply(403)
   if (request.method !== 'POST' || request.headers.get('Content-Type')?.split(';')[0] !== 'text/plain') return reply(415)
   if (!env.DB || !env.AI) return reply(503)
@@ -67,12 +97,15 @@ async function handle(request, env) {
   if (!Number.isInteger(length) || length < 5 || length > 24) return reply(400)
   const scene = await request.text()
   const match = /^([a-z]+):([0-2]):([0-2])$/.exec(scene)
-  if (!match || !Object.hasOwn(scenes,match[1])) return reply(400)
-  const topic = /** @type {keyof typeof scenes} */ (match[1])
-  const inputs = prompt(topic,Number(match[2]),Number(match[3]))
+  if (!match || !Object.hasOwn(debate ? proposals : scenes,match[1])) return reply(400)
+  const topic = match[1]
+  const memory = Number(match[2]), style = Number(match[3])
+  const inputs = debate
+    ? directorPrompt(/** @type {keyof typeof proposals} */ (topic), memory, style)
+    : prompt(/** @type {keyof typeof scenes} */ (topic), memory, style)
   // The account allowance and the rate limit include all earlier scenes.
   // Keep prior reservations while retiring the prompt that echoed questions.
-  const key = 'en:2:' + scene
+  const key = (debate ? 'gm:1:' : 'en:2:') + scene
   const db = env.DB
   const now = Math.floor(Date.now()/1000), day = Math.floor(now/86400)
   const previous = await db.prepare('SELECT answer FROM floor_voice_v1 WHERE day=? AND scene=?')

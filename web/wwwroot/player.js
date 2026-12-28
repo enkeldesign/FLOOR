@@ -7,9 +7,10 @@ const stage = document.querySelector('#stage')
 const canvas = document.querySelector('#city')
 const shortcuts = document.querySelector('#shortcuts')
 // Keep earlier versions intact for cached clients during the upgrade.
-const storageKey = 'floor-stories.tower.v4'
+const storageKey = 'floor-stories.tower.v5'
+const fitKey = 'floor-stories.fit'
 const readTower = (suffix = '') => load(storageKey + suffix) ??
-  load('floor-stories.tower.v3' + suffix) ?? load('floor-stories.tower.v1' + suffix)
+  load('floor-stories.tower.v4' + suffix) ?? load('floor-stories.tower.v3' + suffix) ?? load('floor-stories.tower.v1' + suffix)
 const viewKey = 'floor-stories.mode'
 const keysKey = 'floor-stories.shortcuts'
 const pilot = new URL('.', location.href).pathname.endsWith('/gemma/')
@@ -49,6 +50,7 @@ function run(player) {
   const savedMode = load(viewKey)
   let textMode = savedMode === 'text' || (!savedMode && matchMedia('(forced-colors: active)').matches)
   let snapshot = readTower()
+  let fit = load(fitKey) === 'on'
   let width, height, lastFrame = 0, lastSummary = 0, gesture
   let conflict = false
 
@@ -66,6 +68,10 @@ function run(player) {
 
   function draw(dt = 0) {
     if (player.Render(dt, width, height, !textMode)) save()
+    if (!dt && player.Fits() !== fit) {
+      fit = player.Fits()
+      store(fitKey, fit ? 'on' : 'off')
+    }
     if (textMode && (dt === 0 || performance.now() - lastSummary > 950)) {
       describe(player.Describe())
       lastSummary = performance.now()
@@ -93,6 +99,7 @@ function run(player) {
   const quiet = matchMedia('(prefers-reduced-motion: reduce)').matches
   function start(value) {
     player.Start(value, quiet)
+    player.SetFit(fit)
     if (pilot) player.EnableVoices(demo)
   }
   start(snapshot || '')
@@ -159,10 +166,10 @@ function run(player) {
     if (event.target.matches('input, summary') || event.defaultPrevented) return
     const key = event.key
     if (!shortcuts.checked && key !== 'Escape') return
-    const camera = ['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(key)
+    const camera = ['ArrowUp', 'ArrowDown', 'Home', 'End', 'z', 'Z'].includes(key)
     const pause = key === ' ' && event.target === document.body && !textMode
     if (!pause && !(camera && !textMode) &&
-        !['p', 'P', '1', '2', '3', '4', '5', '+', '=', '-', 'ArrowLeft', 'ArrowRight', 'Escape'].includes(key)) return
+        !['p', 'P', '1', '2', '3', '4', '5', '6', '+', '=', '-', 'ArrowLeft', 'ArrowRight', 'Escape'].includes(key)) return
     event.preventDefault()
     if (event.repeat && !key.startsWith('Arrow')) return
     player.Key(key)

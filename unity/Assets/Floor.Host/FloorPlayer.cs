@@ -10,7 +10,7 @@ namespace Floor.Host
     [DisallowMultipleComponent]
     public sealed class FloorPlayer : MonoBehaviour, ISurface
     {
-        const string SaveKey = "enkel.floor.local.4";
+        const string SaveKey = "enkel.floor.local.5";
         GameView game;
         Texture2D circle;
         readonly GUIContent label = new GUIContent();
@@ -48,7 +48,9 @@ namespace Floor.Host
 #if UNITY_WEBGL && !UNITY_EDITOR
             reducedMotion = FloorReducedMotion() == 1;
 #endif
-            game = new GameView(PlayerPrefs.GetString(SaveKey, PlayerPrefs.GetString("enkel.floor.local.1", "")), reducedMotion);
+            game = new GameView(PlayerPrefs.GetString(SaveKey, PlayerPrefs.GetString("enkel.floor.local.4",
+                PlayerPrefs.GetString("enkel.floor.local.1", ""))), reducedMotion);
+            game.FitTower = PlayerPrefs.GetInt("enkel.floor.fit", 0) == 1;
             // Alpha-only artwork keeps oval lights, faces and shadows smooth at
             // different display densities. The same texture is reused each frame.
             circle = new Texture2D(96,96,TextureFormat.RGBA32,false);
@@ -68,6 +70,7 @@ namespace Floor.Host
         {
             if (game==null) return;
             PlayerPrefs.SetString(SaveKey, game.Save());
+            PlayerPrefs.SetInt("enkel.floor.fit", game.FitTower ? 1 : 0);
             PlayerPrefs.Save();
         }
 
@@ -164,6 +167,9 @@ namespace Floor.Host
             if (k.digit2Key.wasPressedThisFrame) game.Key("2");
             if (k.digit3Key.wasPressedThisFrame) game.Key("3");
             if (k.digit4Key.wasPressedThisFrame) game.Key("4");
+            if (k.digit5Key.wasPressedThisFrame) game.Key("5");
+            if (k.digit6Key.wasPressedThisFrame) game.Key("6");
+            if (k.zKey.wasPressedThisFrame) game.Key("z");
             if (k.equalsKey.wasPressedThisFrame || k.numpadPlusKey.wasPressedThisFrame) game.Key("+");
             if (k.minusKey.wasPressedThisFrame || k.numpadMinusKey.wasPressedThisFrame) game.Key("-");
             if (k.upArrowKey.wasPressedThisFrame) game.Key("ArrowUp");
@@ -185,6 +191,9 @@ namespace Floor.Host
             if (Input.GetKeyDown(KeyCode.Alpha2)) game.Key("2");
             if (Input.GetKeyDown(KeyCode.Alpha3)) game.Key("3");
             if (Input.GetKeyDown(KeyCode.Alpha4)) game.Key("4");
+            if (Input.GetKeyDown(KeyCode.Alpha5)) game.Key("5");
+            if (Input.GetKeyDown(KeyCode.Alpha6)) game.Key("6");
+            if (Input.GetKeyDown(KeyCode.Z)) game.Key("z");
             if (Input.GetKeyDown(KeyCode.Equals)||Input.GetKeyDown(KeyCode.KeypadPlus)) game.Key("+");
             if (Input.GetKeyDown(KeyCode.Minus)||Input.GetKeyDown(KeyCode.KeypadMinus)) game.Key("-");
             if (Input.GetKeyDown(KeyCode.UpArrow)) game.Key("ArrowUp");
