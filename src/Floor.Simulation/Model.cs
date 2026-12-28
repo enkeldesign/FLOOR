@@ -3,8 +3,8 @@ using System.Collections.Generic;
 
 namespace Floor.Simulation
 {
-    public enum RoomKind { Empty, Lobby, Home, Office, Shop, Cafe, Garden }
-    public enum Activity { Away, Walking, Waiting, Riding, Home, Working, Shopping, Eating, Resting, Stairs }
+    public enum RoomKind { Empty, Lobby, Home, Office, Shop, Cafe, Garden, Hotel, Library }
+    public enum Activity { Away, Walking, Waiting, Riding, Home, Working, Shopping, Eating, Resting, Stairs, Sleeping }
 
     public sealed class Person
     {
@@ -59,6 +59,7 @@ namespace Floor.Simulation
         public int Revenue { get; internal set; }
         public int LastRevenue { get; internal set; }
         public int Visits { get; internal set; }
+        public bool Ready { get; internal set; }
         public bool Lined { get; internal set; }
         public int Noise { get; internal set; }
         public int Cost => Tower.Upkeep(Kind);
@@ -110,6 +111,7 @@ namespace Floor.Simulation
             RoomKind.Lobby => "Lobby", RoomKind.Home => "Home",
             RoomKind.Office => "Office", RoomKind.Shop => "Shop",
             RoomKind.Cafe => "Café", RoomKind.Garden => "Winter garden",
+            RoomKind.Hotel => "Hotel", RoomKind.Library => "Library",
             _ => "Vacant"
         };
 
@@ -117,14 +119,16 @@ namespace Floor.Simulation
         {
             RoomKind.Lobby => 1600, RoomKind.Home => 1800,
             RoomKind.Office => 2200, RoomKind.Shop => 1500,
-            RoomKind.Cafe => 1400, RoomKind.Garden => 1100, _ => 0
+            RoomKind.Cafe => 1400, RoomKind.Garden => 1100,
+            RoomKind.Hotel => 2600, RoomKind.Library => 1300, _ => 0
         };
 
         public static int Upkeep(RoomKind kind) => kind switch
         {
             RoomKind.Lobby => 110, RoomKind.Home => 60,
             RoomKind.Office => 130, RoomKind.Shop => 70,
-            RoomKind.Cafe => 60, RoomKind.Garden => 40, _ => 0
+            RoomKind.Cafe => 60, RoomKind.Garden => 40,
+            RoomKind.Hotel => 180, RoomKind.Library => 55, _ => 0
         };
     }
 }

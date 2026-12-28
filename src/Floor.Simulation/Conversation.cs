@@ -35,7 +35,7 @@ namespace Floor.Simulation
                 return friend;
             }
             if (speaker.Visitor) return null;
-            var votes = new int[(int)RoomKind.Garden];
+            var votes = new int[(int)RoomKind.Library + 1];
             foreach (var other in people)
             {
                 if (other.Visitor || other.FriendId == 0 || other.Role != speaker.Role) continue;
@@ -72,6 +72,10 @@ namespace Floor.Simulation
             var other = Suggest(p, out string reason);
             var room = rooms[p.Origin];
             var (topic, line, detail) = Voice(p, room);
+            string followUp = Reflection(p);
+            if (followUp != "") line = followUp;
+            else if (p.FriendId != 0 && p.MetDay == Day && topic != "noise" && topic != "quiet" && topic != "queue")
+                line = $"I met {NameFor(p.FriendId)} today. It feels different coming in when someone knows your name.";
             return new Conversation(p, topic, line, detail, other, reason);
         }
 
@@ -99,6 +103,16 @@ namespace Floor.Simulation
                 return ("quiet", Variant("I can hear the clock on the wall again. I honestly thought it had stopped.",
                     "I’ve started opening the window in the evening. Now I get to choose what I hear."),
                     "The flat has been soundproofed.");
+            if (p.Role == RoomKind.Hotel)
+            {
+                if (!p.Visitor)
+                    return ("linen", room.Ready ? "The corners of those sheets could cut paper. I’m rather proud of them." :
+                        "It’s a race up here between the last suitcase going out and the first one coming in.", $"Housekeeping on floor {p.Floor}.");
+                return ("stay", p.State == Activity.Sleeping ? "I left the curtains open a crack. I want to wake up with the river." :
+                    "I always unpack, even for one night. Otherwise the room never feels like mine.", $"Hotel guest on floor {p.Floor}.");
+            }
+            if (p.State == Activity.Resting && rooms[p.Target].Kind == RoomKind.Library)
+                return ("read", "I meant to read one page. There’s a bookmark in here from someone who stopped at the very same line.", "Taking a break in the library.");
             if (p.State == Activity.Resting)
                 return ("garden", "If I sit very still among the leaves, I almost forget which floor I’m on.", "Taking a break in the winter garden.");
             if (p.State == Activity.Stairs)

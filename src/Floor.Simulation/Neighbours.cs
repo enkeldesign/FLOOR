@@ -20,14 +20,14 @@ namespace Floor.Simulation
             int size = kind switch
             {
                 RoomKind.Home => 3, RoomKind.Office => 7,
-                RoomKind.Shop => 6, RoomKind.Cafe => 6, _ => 0
+                RoomKind.Shop => 6, RoomKind.Cafe => 6, RoomKind.Hotel => 5, _ => 0
             };
             for (int i = 0; i < size; i++)
             {
                 var p = new Person
                 {
                     Id = nextId, Name = NameFor(nextId++), Floor = floor, Wing = wing, Role = kind,
-                    Visitor = i > 0 && Sale(kind) > 0
+                    Visitor = i > 0 && (Sale(kind) > 0 || kind == RoomKind.Hotel)
                 };
                 if (p.Resident)
                 {
@@ -37,6 +37,7 @@ namespace Floor.Simulation
                     p.State = p.Purpose = Activity.Home;
                     p.Story = "Just moved in on floor " + floor + ".";
                 }
+                else if (kind == RoomKind.Hotel) p.Story = p.Visitor ? "Booked a night by the river." : "Joined the housekeeping team.";
                 else p.Story = p.Visitor ? "Heard about the new place." : "Started work on floor " + floor + ".";
                 if (!p.Visitor) p.Remember(Day, p.Story);
                 people.Add(p);
@@ -87,6 +88,7 @@ namespace Floor.Simulation
             foreach (Lift car in lifts) Move(car);
             CountQueue();
             if (Minute % 30 == 0) RefreshRents();
+            Observe();
         }
 
         // Occupants remember one neighbour they met in the queue.
@@ -161,6 +163,7 @@ namespace Floor.Simulation
                     int price = Sale(room.Kind);
                     if (p.Savings >= price && IsStaffed(p.Target))
                     {
+                        if (p.Visitor && p.Step == 3 && ExtraBatch(p)) sales++;
                         p.Savings -= price;
                         room.Sales += price;
                         room.Revenue += price;
@@ -174,8 +177,20 @@ namespace Floor.Simulation
                         p.Story = p.Savings < price ? "Saving up for another day." : "Nobody at the counter yet.";
                     }
                     break;
+                case Activity.Sleeping:
+                    CheckIn(p, room);
+                    break;
                 case Activity.Resting:
                     room.Visits++;
+                    if (room.Kind == RoomKind.Library)
+                    {
+                        p.Happiness = Math.Min(100, p.Happiness + 10);
+                        room.Sales += 15;
+                        room.Revenue += 15;
+                        p.Until = Now + 22;
+                        p.Story = "Found the next book in the series at the library.";
+                        break;
+                    }
                     p.Happiness = Math.Min(100, p.Happiness + 6);
                     p.Until = Now + 22;
                     p.Story = "Taking a break among the citrus trees.";
@@ -211,8 +226,9 @@ namespace Floor.Simulation
 
         private void Routine(Person p)
         {
-            if (p.ScheduleDay != Day) { p.ScheduleDay = Day; p.Step = 0; p.FlexToday = Flex; }
+            if (p.ScheduleDay != Day) { p.ScheduleDay = Day; p.Step = 0; p.FlexToday = Flex || TrialShifts; }
             int time = Minute;
+            if (p.Role == RoomKind.Hotel) { HotelDay(p); return; }
             // Redirect late arrivals only once they reach their stop. No teleportation at midnight.
             if (time < 330 || time >= 1320)
             {
@@ -226,6 +242,12 @@ namespace Floor.Simulation
                 if (p.State != Activity.Away)
                 {
                     if (Now >= p.Until) Depart(p, 0, Activity.Away);
+                    return;
+                }
+                if (p.Role == RoomKind.Cafe && p.Step == 2 && time >= 1110 + p.Id % 25 && time < 1180 && ExtraBatch(p))
+                {
+                    p.Step = 3;
+                    Depart(p, p.Origin, Activity.Eating);
                     return;
                 }
                 if (time >= 1180) return;
@@ -285,8 +307,9 @@ namespace Floor.Simulation
             else if (time >= 695 + shift && time < 810 && p.Step == 0)
             {
                 p.Step = 1;
+                if ((p.Id + Day) % 3 == 0 && Visit(p, RoomKind.Library)) return;
                 if ((p.Id + Day) % 4 == 0 && Visit(p, RoomKind.Garden)) return;
-                if (!Visit(p, RoomKind.Cafe)) Visit(p, RoomKind.Garden);
+                if (!Visit(p, RoomKind.Cafe) && !Visit(p, RoomKind.Garden)) Visit(p, RoomKind.Library);
             }
         }
     }

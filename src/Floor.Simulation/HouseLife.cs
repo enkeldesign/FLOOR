@@ -16,7 +16,7 @@ namespace Floor.Simulation
     public sealed partial class Tower
     {
         public const int LiningPrice = 650, ControlsPrice = 1250, FlexCost = 45;
-        public const int CardCount = 5;
+        public const int CardCount = 6;
         public bool Flex { get; private set; }
         public bool Controls { get; private set; }
         public int EnergyToday => energyMinutes / 60;
@@ -76,6 +76,7 @@ namespace Floor.Simulation
                 : LastPeak >= 12 ? $"One neighbour waited {LastPeak} minutes for a lift."
                 : visits > 0 ? $"The shop and café doorbells rang {visits} times."
                 : people.Count == 0 ? "The letterboxes are still empty." : $"The lifts made {Trips} trips today.";
+            if (FollowUp != "") caption = FollowUp;
             if (EveningDay == Day) caption = EveningReport;
             Paper = $"Day {Day} · {caption} Net {LastNet} kr. Energy {LastEnergy} kWh.";
             energyMinutes = savedMinutes = flexMinutes = 0;
@@ -93,7 +94,7 @@ namespace Floor.Simulation
             return best;
         }
 
-        public int RecommendedCard => Mail != Letter.None ? PostCard : UnlinedHome() >= 0 ? 1 :
+        public int RecommendedCard => Mail != Letter.None ? PostCard : Pending ? CaseCard : UnlinedHome() >= 0 ? 1 :
             !Flex && Math.Max(LastPeak, MaxWait) >= 8 && OfficeCount > 0 ? 2 : 0;
 
         public HouseCard House(int index)
@@ -101,6 +102,7 @@ namespace Floor.Simulation
             switch (index)
             {
                 case PostCard: return LetterCard();
+                case CaseCard: return CurrentCase();
                 case 1:
                     int id = UnlinedHome();
                     if (id < 0) return new HouseCard("Noise", LoudHome
@@ -133,6 +135,7 @@ namespace Floor.Simulation
         public string Decide(string action)
         {
             if (string.IsNullOrEmpty(action)) return "Choose an action.";
+            if (action.StartsWith("case-", StringComparison.Ordinal)) return Resolve(action);
             if (action.StartsWith("post-", StringComparison.Ordinal)) return Reply(action);
             if (action == "controls" && House(3).Action == action)
             {
@@ -146,6 +149,7 @@ namespace Floor.Simulation
             if ((action == "flex-on" || action == "flex-off") && House(2).Action == action)
             {
                 Flex = !Flex;
+                Revisit();
                 Note(Flex ? "Offices adopt flexible hours." : "Offices return to fixed hours.");
                 return "";
             }

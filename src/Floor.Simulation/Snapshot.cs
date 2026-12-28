@@ -9,7 +9,8 @@ namespace Floor.Simulation
         // Canonical little-endian save. V3 extends the room array and stores the director decisions. Bounded by building capacity, never by play time.
         // Store passenger order, pending journeys, per-room balances and daily counters.
         // V4 has the same layout as V3 and stores history in English.
-        private const int Version = 4;
+        // V5 appends research, hotel readiness and one current and past decision.
+        private const int Version = 5;
         private const int MaxBytes = 65536;
 
         public string Save()
@@ -57,6 +58,10 @@ namespace Floor.Simulation
             w.Write((int)Transit); w.Write((int)Roof); w.Write(permitDay);
             w.Write((int)Evening); w.Write(EveningDay); w.Write(EveningCount);
             w.Write(evenings); w.Write(StairTrips);
+            w.Write(Ideas); w.Write(plans); w.Write(Transfers);
+            foreach (Room room in rooms) w.Write(room.Ready);
+            w.Write((int)Case); w.Write(caseDay); w.Write(speaker); w.Write(evidence); w.Write(nextCaseDay);
+            w.Write((int)lastCase); w.Write(lastSpeaker); w.Write(answerDay); w.Write(backed); w.Write(sales);
             w.Flush();
             if (stream.Length + 4 > MaxBytes) throw new FormatException("The tower is too large to save.");
             w.Write(Checksum(stream.GetBuffer(), (int)stream.Length));
@@ -130,7 +135,7 @@ namespace Floor.Simulation
             for (int i = 0; i < roomCount; i++)
             {
                 Room room = rooms[i];
-                room.Kind = (RoomKind)Number(0, (int)RoomKind.Garden);
+                room.Kind = (RoomKind)Number(0, (int)(version < 5 ? RoomKind.Garden : RoomKind.Library));
                 room.Revenue = Number(); room.LastRevenue = Number();
                 room.Visits = Number(); room.Noise = Number(); room.Sales = Number();
                 room.Start = Number(0, Minute); room.Balance = Number();
@@ -145,16 +150,19 @@ namespace Floor.Simulation
                 var p = new Person
                 {
                     Id = id, Name = NameFor(id), Floor = Number(1, Top), Wing = Number(0, 1),
-                    Role = (RoomKind)Number((int)RoomKind.Home, (int)RoomKind.Cafe),
+                    Role = (RoomKind)Number((int)RoomKind.Home, (int)(version < 5 ? RoomKind.Cafe : RoomKind.Hotel)),
                     Visitor = reader.ReadBoolean(), Position = Number(0, 1000), Height = Number(0, Top * 4),
-                    State = (Activity)Number(0, (int)(version < 3 ? Activity.Resting : Activity.Stairs)),
-                    Purpose = (Activity)Number(0, (int)Activity.Resting),
-                    Target = Number(0, Top * 2 + 1), QueueTime = Number(0, Now), Step = Number(0, 2),
+                    State = (Activity)Number(0, (int)(version < 3 ? Activity.Resting : version < 5 ? Activity.Stairs : Activity.Sleeping)),
+                    Purpose = (Activity)Number(0, (int)(version < 5 ? Activity.Resting : Activity.Sleeping)),
+                    Target = Number(0, Top * 2 + 1), QueueTime = Number(0, Now), Step = Number(0, version < 5 ? 2 : 3),
                     Until = Number(), Leg = Number(0, Top), ScheduleDay = Number(0, Day),
                     Wait = Number(), Happiness = Number(0, 100), Savings = Number(0, 9999),
                     FriendId = Number(0, nextId - 1), Story = History(128)
                 };
-                Check(p.Role == rooms[p.Origin].Kind);
+                Check(p.Role == rooms[p.Origin].Kind && p.Role != RoomKind.Garden);
+                Check(p.Purpose != Activity.Stairs);
+                if (p.State == Activity.Sleeping || p.Purpose == Activity.Sleeping)
+                    Check(p.Visitor && p.Role == RoomKind.Hotel && p.Target == p.Origin);
                 Check(p.State == Activity.Riding || p.State == Activity.Stairs || p.Height % 4 == 0);
                 if (p.State == Activity.Waiting) Check(p.Height != p.Destination * 4);
                 people.Add(p);
@@ -227,6 +235,31 @@ namespace Floor.Simulation
                 Check(!people.Exists(p => p.State == Activity.Stairs &&
                     (Transit != TransitPlan.Stairs || Math.Abs(p.Height - p.Leg * 4) > 8)));
             }
+            if (version >= 5)
+            {
+                Ideas = Number(0, 9); plans = Number(0, (1 << PlanCount) - 1); Transfers = Number();
+                for (int i = 0; i < PlanCount; i++)
+                    if (Learned((PlanKind)i))
+                        Check(Stars >= StarCost((PlanKind)i) && (i % 2 == 0 || Learned((PlanKind)(i - 1))));
+                foreach (var room in rooms)
+                {
+                    room.Ready = reader.ReadBoolean();
+                    Check(!room.Ready || room.Kind == RoomKind.Hotel);
+                    if (room.Kind == RoomKind.Hotel) Check(Learned(PlanKind.Hotel) && room.Visits <= Beds);
+                    if (room.Kind == RoomKind.Library) Check(Learned(PlanKind.Library));
+                }
+                Case = (CaseKind)Number(0, (int)CaseKind.Shelf);
+                caseDay = Number(0, Day); speaker = Number(0, nextId - 1);
+                evidence = Number(); nextCaseDay = Number(0, Day + 3);
+                lastCase = (CaseKind)Number(0, (int)CaseKind.Shelf);
+                lastSpeaker = Number(0, nextId - 1); answerDay = Number(0, Day);
+                backed = reader.ReadBoolean(); sales = Number(0, 10);
+                Check(Pending ? caseDay > 0 && caseDay >= nextCaseDay && StillRelevant(Author) : speaker == 0 && evidence == 0);
+                Check(lastCase == CaseKind.None ? answerDay == 0 && lastSpeaker == 0 && !backed :
+                    lastSpeaker > 0 && answerDay > 0 && answerDay <= caseDay);
+                Check(sales == 0 || backed && lastCase == CaseKind.Baking);
+            }
+            else Ideas = Math.Min(Stars, Day - 1);
             CountQueue();
         }
     }
