@@ -42,9 +42,10 @@ namespace Floor.Simulation
             {
                 if (Top == -1) return "Börja på markplan. Bygg en lobby med hiss.";
                 if (Top == 0) return "Bygg en bostad eller ett kontor på plan 1 för hyresintäkter.";
+                if (Mail != Letter.None) return PostStatus;
                 if (Waiting >= 4 || MeanWait > 7)
                 {
-                    if (!Upgraded) return "Hisskö! Uppgradera till sex platser och dubbel fart.";
+                    if (!Upgraded) return "Hisskö! Uppgradera för tre platser till och dubbel fart.";
                     if (lifts.Count == 1) return "Köerna växer. En andra hiss kan avlasta rusningen.";
                     if (Top >= 4) return Express
                         ? "Ojämna köer? Låt båda hissarna stanna på alla plan."
@@ -79,8 +80,8 @@ namespace Floor.Simulation
         {
             int price = Price(kind);
             if (price == 0) return "Välj vad du vill bygga.";
-            if (floor < 0 || floor > MaxFloor || wing < 0 || wing > 1)
-                return "Välj en plats mellan markplan och plan " + MaxFloor + ".";
+            if (floor < 0 || floor > FloorLimit || wing < 0 || wing > 1)
+                return "Välj en plats mellan markplan och plan " + FloorLimit + ".";
             if (Top == -1 && kind != RoomKind.Lobby) return "Bygg först en lobby på markplan.";
             if ((floor == 0) != (kind == RoomKind.Lobby)) return "Markplan är avsett för lobbyn.";
             if (floor > Top + 1) return "Bygg på plan " + (Top + 1) + " först.";
@@ -103,12 +104,12 @@ namespace Floor.Simulation
         public string UpgradeLift()
         {
             if (Top < 0) return "Bygg först en lobby med hiss.";
-            if (Upgraded) return "Hissarna har redan sex platser.";
+            if (Upgraded) return $"Hissarna har redan {Capacity} platser.";
             string error = CheckFunds(UpgradePrice);
             if (error.Length != 0) return error;
             Cash -= UpgradePrice;
             Upgraded = true;
-            Note("Nya hissmotorer och plats för sex per korg.");
+            Note($"Nya hissmotorer och plats för {Capacity} per korg.");
             return "";
         }
 
@@ -193,7 +194,7 @@ namespace Floor.Simulation
                 p.Target = p.Origin;
                 p.Purpose = p.Resident ? Activity.Home : Activity.Working;
                 p.Wait = 0;
-                if (p.State != Activity.Riding) p.State = Activity.Walking;
+                if (p.State != Activity.Riding && p.State != Activity.Stairs) p.State = Activity.Walking;
                 p.Story = "Fick vända om när lokalen stängde.";
             }
             CountQueue();
@@ -258,7 +259,7 @@ namespace Floor.Simulation
                 int earned = 2;
                 if (types >= 3 && MeanWait <= 12) earned = 3;
                 if (types == 4 && Top >= 5 && LastNet >= 1200 && MeanWait <= 8) earned = 4;
-                if (types == 4 && garden && Top == 8 && LastNet >= 1600 && MeanWait <= 6) earned = 5;
+                if (types == 4 && garden && Top >= 8 && LastNet >= 1600 && MeanWait <= 6) earned = 5;
                 Stars = Math.Max(Stars, earned);
             }
             Publish();
@@ -266,7 +267,7 @@ namespace Floor.Simulation
             Minute = 0;
             Note("Dagens netto " + (LastNet >= 0 ? "+" : "") + LastNet + " kr. Medelkö " + MeanWait + " min.");
             if (Stars != before) Note("Tornet får " + Stars + " stjärnor!");
-            totalWait = Trips = MaxWait = 0;
+            totalWait = Trips = MaxWait = StairTrips = 0;
             foreach (Room room in rooms)
             {
                 room.LastRevenue = room.Revenue;
@@ -276,7 +277,8 @@ namespace Floor.Simulation
             {
                 p.Savings = Math.Min(9999, p.Savings + (p.Visitor ? 52 : 75));
                 int noise = p.Resident ? rooms[p.Origin].Noise / 3 : 0;
-                p.Happiness = Math.Clamp(p.Happiness + 3 - noise, 0, 100);
+                int glasshouseBonus = Roof == RoofPlan.Glasshouse && !p.Visitor ? 5 : 0;
+                p.Happiness = Math.Clamp(p.Happiness + 3 + glasshouseBonus - noise, 0, 100);
             }
             RefreshRents();
         }

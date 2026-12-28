@@ -1,13 +1,20 @@
 import { transfer } from './transfer.js'
 import { paint, sizeCanvas } from './painting.js'
 import { announce, changeMode, controls, describe, focusActions } from './controls.js'
+import { voices } from './voices.js'
 
 const stage = document.querySelector('#stage')
 const canvas = document.querySelector('#city')
 const shortcuts = document.querySelector('#shortcuts')
-const storageKey = 'floor-stories.tower.v1'
+// Old offline installations cannot read v3. Leave their original key intact.
+const storageKey = 'floor-stories.tower.v3'
+const legacyKey = 'floor-stories.tower.v1'
+const readTower = () => load(storageKey) ?? load(legacyKey)
 const viewKey = 'floor-stories.mode'
 const keysKey = 'floor-stories.shortcuts'
+const pilot = new URL('.', location.href).pathname.endsWith('/gemma/')
+const demo = pilot && new URLSearchParams(location.search).get('torn') !== '1'
+const temporary = new Map()
 
 function warn(message) {
   const box = document.querySelector('#warning')
@@ -16,6 +23,7 @@ function warn(message) {
 }
 
 function load(key) {
+  if (demo) return temporary.get(key) ?? null
   try {
     return localStorage.getItem(key)
   } catch {
@@ -25,6 +33,7 @@ function load(key) {
 }
 
 function store(key, value) {
+  if (demo) { temporary.set(key, value); return true }
   try {
     localStorage.setItem(key, value)
     return true
@@ -37,13 +46,13 @@ function store(key, value) {
 function run(player) {
   const savedMode = load(viewKey)
   let textMode = savedMode === 'text' || (!savedMode && matchMedia('(forced-colors: active)').matches)
-  let snapshot = load(storageKey)
+  let snapshot = readTower()
   let width, height, lastFrame = 0, lastSummary = 0, gesture
   let conflict = false
 
   function save() {
     // A backgrounded tab must not overwrite progress made in another one.
-    if (load(storageKey) !== snapshot) {
+    if (readTower() !== snapshot) {
       if (conflict) return
       conflict = true
       warn('Tornet har ändrats i en annan flik. Ladda om sidan för att använda den sparningen.')
@@ -80,16 +89,38 @@ function run(player) {
   }
 
   const quiet = matchMedia('(prefers-reduced-motion: reduce)').matches
-  player.Start(snapshot || '', quiet)
+  function start(value) {
+    player.Start(value, quiet)
+    if (pilot) player.EnableVoices()
+  }
+  start(snapshot || '')
+  const dialogue = document.querySelector('#dialogue')
+  const openVoice = pilot && voices(player, dialogue, demo)
+  if (demo) {
+    document.querySelector('#transfer').hidden = true
+    document.querySelector('#save-help').hidden = true
+    const banner = document.querySelector('#demo')
+    banner.hidden = false
+    document.querySelector('#line-home').onclick = () => {
+      if (!dialogue.open || !player.LiningLabel()) return
+      player.Invoke('line-home')
+      draw()
+      openVoice()
+    }
+    const measure = () => stage.style.setProperty('--demo', banner.offsetHeight + 'px')
+    measure()
+    new ResizeObserver(measure).observe(banner)
+    for (const id of ['lobby', 'build-2', 'build-5', 'tab-2', 'talk']) player.Invoke(id)
+  }
   // Keep one last copy if the current version could not use the stored snapshot.
   if (snapshot && snapshot !== player.Save()) store(storageKey + '.recovery', snapshot)
   // A file can replace local progress only after confirmation and backup.
   const backupKey = storageKey + '.previous'
-  transfer(player, () => load(backupKey), candidate => {
-    if (conflict || load(storageKey) !== snapshot) return false
+  if (!demo) transfer(player, () => load(backupKey) ?? load(legacyKey + '.previous'), candidate => {
+    if (conflict || readTower() !== snapshot) return false
     const before = player.Save()
     if (!store(backupKey, before) || !store(storageKey, candidate)) return false
-    player.Start(candidate, quiet)
+    start(candidate)
     snapshot = candidate
     lastFrame = 0
     draw()
@@ -101,11 +132,13 @@ function run(player) {
   stage.hidden = false
   changeMode(textMode)
   resize()
+  if (demo) openVoice()
 
   stage.addEventListener('click', event => {
     const button = event.target.closest('button')
     if (!button || button.closest('#transfer')) return
     const { action, room } = button.dataset
+    if (action === 'voice' && pilot) { openVoice(); return }
     if (action === 'access') {
       textMode = !textMode
       changeMode(textMode)
@@ -119,6 +152,7 @@ function run(player) {
   })
 
   addEventListener('keydown', event => {
+    if (dialogue.open) return
     if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey && event.key !== '+') return
     if (event.target.matches('input, summary') || event.defaultPrevented) return
     const key = event.key

@@ -16,7 +16,7 @@ The initial FLOOR repository held a one-paragraph README. The reference [ELEVEN]
 
 ## The playable loop
 
-The lobby opens at 06.30 with 12,000 kr before construction. A house has two bays per upper floor. Filling both is optional. No construction timer, adverts, random stock or check-in reward. Cash is paid immediately for work. Income and running costs settle at midnight. The first affordable tenant can be financed if rebuilding has left the player short of cash.
+The lobby opens at 06.30 with 12,000 kr before construction. A house has two bays per upper floor. Players can leave bays empty. Filling both on every floor unlocks expansion votes. No construction timer, adverts, random stock or check-in reward. Cash is paid immediately for work. Income and running costs settle at midnight. The first affordable tenant can be financed if rebuilding has left the player short of cash.
 
 | Room | Build | Base rent per day | Upkeep | Reason to place it |
 | --- | ---: | ---: | ---: | --- |
@@ -27,7 +27,7 @@ The lobby opens at 06.30 with 12,000 kr before construction. A house has two bay
 | Café | 1,400 | 100 | 60 | 21 kr per staffed sale, seats and lunchtime traffic |
 | Winter garden | 1,100 | 0 | 40 | Breaks, sound buffer and the final rating |
 
-Construction timing, noise, location, staffing, customer savings and actual visits affect returns. See [building economics](../src/Floor.Simulation/Building.cs) and [daily routines](../src/Floor.Simulation/Neighbours.cs). One tick advances one game minute. A lift holds three or six people. A second shaft can skip the bottom three upper floors once there are four. Keep a local service. Test the morning and evening separately. A poor express split can make a short journey take longer.
+Construction timing, noise, location, staffing, customer savings and actual visits affect returns. See [building economics](../src/Floor.Simulation/Building.cs) and [daily routines](../src/Floor.Simulation/Neighbours.cs). One tick advances one game minute. A lift holds three or six people, plus two if the house chooses wider cars. A second shaft can skip the bottom three upper floors once there are four. Keep a local service. Test the morning and evening separately. A poor express split can make a short journey take longer.
 
 Stars record the best result at a daily close. Two leased rooms and a surplus earn two. Three tenant types with mean wait at most 12 minutes earn three. All four types, five floors, at least 1,200 kr net and at most eight minutes mean wait earn four. For five, reach eight floors with all types, a winter garden, at least 1,600 kr net and no more than six minutes mean wait.
 
@@ -39,6 +39,12 @@ Stars record the best result at a daily close. Two leased rooms and a surplus ea
 4. **Flex and night controls.** Stagger office starts and finishes for 45 kr per full day. Shift changes apply on the next schedule. Spend 1,250 kr on controls to save up to 18 kr per business per full night. Compare actual daily energy and peak wait. Numbers are game abstractions.
 5. **Kajbladet.** The midnight issue selects a real friendship, lift incident, sale count or journey total and prints the actual result and energy. The issue survives a restart. Optional future prose follows the [story contract](stories.md).
 
+## Neighbours and growth
+
+**Prata** pauses the simulation and selects a topic from the selected person's current activity, housing conditions and social history. **Grannar** suggests one eligible neighbour. Proximity, roles and the existing pairs in this tower influence the suggestion. Each person can have one reciprocal friend. An introduction rechecks the pair and day, creates two memories and can make tomorrow’s paper. Leaving ends the active link. The [optional dialogue pilot](stories.md) can write the two lines a player hears.
+
+When all bays on floors 1–8 are occupied, **Husposten** offers wider lifts or stairs for trips of one or two floors. The choice unlocks floors 9–10. Fill those to choose between rooftop citrus trees and solar generation, unlocking floors 11–12. A preview of the terms precedes each commitment. Friends can then invite the house to a lantern evening or exchange postcards at 19.00. The evening appears in the next issue. These decisions, including their costs and outcomes, work offline.
+
 ## Technical ownership
 
 | Component | Owner and invariant |
@@ -46,7 +52,7 @@ Stars record the best result at a daily close. Two leased rooms and a surplus ea
 | World | [Floor.Simulation](../src/Floor.Simulation) owns position in thousandths of width and quarter floors, movement, money and decisions. No scene objects, network clock or model calls. |
 | View | [Shared](../unity/Assets/Floor.Host/Shared) maps the same IDs to taps, native button targets and keyboard commands. Time, camera and focus are local presentation state. |
 | Platforms | [Unity](../unity/Assets/Floor.Host/FloorPlayer.cs) draws through IMGUI. [Web](../web/Player.cs) sends one batched command buffer per frame, updates native controls and exposes an on-demand text overview. |
-| Save | [Snapshot](../src/Floor.Simulation/Snapshot.cs) persists lift occupancy and passenger order, journeys, daily ledgers and history. V2 loads v1. A checksum catches damage. A save is never proof of authority. |
+| Save | [Snapshot](../src/Floor.Simulation/Snapshot.cs) persists lift occupancy and passenger order, journeys, daily ledgers and history. V3 reads v1 and v2. Both current web paths use a new save key, leaving the last original snapshot readable by older cached clients. A checksum catches damage. A save is never proof of authority. |
 | Transfer | [TowerTransfer](../unity/Assets/Floor.Network/TowerTransfer.cs) reopens a candidate, checks the summary against actual state and replays at most 120 minutes on a remote resume. File transfers have no authority over a remote revision. |
 | Network | [TowerClient](../unity/Assets/Floor.Network/TowerClient.cs) supplies typed HTTPS fetch/save coroutines for Unity. [Worker](../worker/src/index.ts) controls access, versions, alarms and hibernating watch sockets. The public browser game uses local saves only. |
 

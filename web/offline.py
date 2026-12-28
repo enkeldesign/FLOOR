@@ -1,6 +1,7 @@
 """Generate a scope-local, versioned offline cache from published WebAssembly files."""
 import hashlib
 import json
+import shutil
 from pathlib import Path
 import sys
 
@@ -25,6 +26,13 @@ def package(root):
     version = digest.hexdigest()[:20]
     (root / "sw.js").write_text(template.replace("__VERSION__", version)
                                .replace("__ENTRIES__", json.dumps(entries, indent=2)))
+    # Give the opt-in pilot its own scope. An old cache-first installation at
+    # the parent URL must never open the saved game when following a demo link.
+    # Neither service worker preloads the other copy.
+    for name in entries + ["sw.js"]:
+        target = root / "gemma" / name
+        target.parent.mkdir(exist_ok=True, parents=True)
+        shutil.copyfile(root / name, target)
     print("Offline build", version, "has", len(entries), "assets")
 
 

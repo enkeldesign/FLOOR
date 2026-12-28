@@ -330,6 +330,126 @@ static void Transfer()
     Require(Rejected(() => TowerTransfer.OpenFile(TowerTransfer.Capture(t, 1))), "File cannot select cloud revision");
 }
 
+static Tower AtCapacity()
+{
+    var t = Build(Shop, Cafe, Home, Office);
+    for (int i = 0; i < 1440 * 70; i++) t.Tick();
+    Ok(t.AddLift()); Ok(t.UpgradeLift());
+    for (int floor = 3; floor <= 8; floor++)
+    {
+        Ok(t.Build(Home, floor));
+        Require(t.Mail == Letter.None, "Wait until the last room is built");
+        Ok(t.Build(Office, floor, 1));
+    }
+    return t;
+}
+
+static void Letters()
+{
+    var t = AtCapacity();
+    int cash = t.Cash;
+    var proposal = t.House(Tower.PostCard);
+    Require(t.Mail == Letter.Transit && t.RecommendedCard == Tower.PostCard, "Offer expansion on a full floor eight");
+    var wide = Tower.Load(t.Save());
+    Ok(wide.Decide(proposal.Action));
+    Require(wide.Cash == cash - 6400 && wide.Capacity == 8 && wide.FloorLimit == 10, "Larger cabins");
+    NoOp(wide, () => wide.Decide(proposal.Alternative));
+    for (int i = 0; i < 600; i++)
+    {
+        wide.Tick();
+        if (i % 7 == 0) wide = Tower.Load(wide.Save());
+        CheckTransit(wide);
+    }
+    Ok(t.Decide(proposal.Alternative));
+    Require(t.Cash == cash - 3800 && t.Capacity == 6 && t.FloorLimit == 10, "Install stairs");
+    NoOp(t, () => t.Decide(proposal.Action));
+    bool walking = false;
+    for (int i = 0; i < 1440; i++)
+    {
+        t.Tick();
+        if (!walking && t.StairTrips > 0 && t.People.Any(p => p.State == Activity.Stairs && p.Y % 1 != 0))
+        {
+            walking = true;
+            t = Tower.Load(t.Save());
+        }
+        CheckTransit(t);
+    }
+    Require(walking, "Short journeys by foot");
+    for (int f = 9; f <= 10; f++) { Ok(t.Build(Home, f)); Ok(t.Build(Office, f, 1)); }
+    Require(t.Mail == Letter.Roof, "Second letter");
+    NoOp(t, () => t.Build(Garden, 11));
+    var roof = t.House(Tower.PostCard);
+    var sun = Tower.Load(t.Save());
+    Ok(t.Decide(roof.Action)); Ok(sun.Decide(roof.Alternative));
+    Require(t.Roof == RoofPlan.Glasshouse && sun.Roof == RoofPlan.Solar && t.Cash == sun.Cash + 1600, "Roof choice");
+    Until(t, 0); Until(sun, 0);
+    for (int i = 0; i < 1440; i++) { t.Tick(); sun.Tick(); }
+    Require(t.LastEnergy - sun.LastEnergy == 64 && sun.LastSaving == 64, "Only daylight hours produce power");
+    for (int f = 11; f <= 12; f++) { Ok(t.Build(Garden, f)); Ok(t.Build(Office, f, 1)); }
+    NoOp(t, () => t.Build(Home, 13));
+    Require(t.Mail == Letter.Neighbours && t.Top == 12, "Friends write again");
+    var invitation = t.House(Tower.PostCard);
+    var cards = Tower.Load(t.Save());
+    cash = cards.Cash;
+    Ok(cards.Decide(invitation.Alternative));
+    Require(cards.Cash == cash, "Free postcards");
+    Until(cards, 1140);
+    Require(!cards.IsLit && cards.EveningCount > 0 && cards.People.Any(p => p.Memories.Any(s => s.Contains("vykort"))),
+        "Friends receive postcards");
+    Until(t, 1140);
+    Ok(t.Decide(t.House(Tower.PostCard).Action));
+    Require(t.EveningDay == t.Day + 1 && !t.IsLit, "Too late for tonight");
+    Until(t, 1139);
+    var clone = Tower.Load(t.Save());
+    t.Tick(); clone.Tick();
+    Require(t.IsLit && t.EveningCount > 0 && clone.Save() == t.Save(), "One celebration after restoring");
+    Until(t, 0);
+    Require(!t.IsLit && t.Paper.Contains("Lyktkväll") && t.Mail == Letter.None, "Evening paper and cooldown");
+    for (int i = 0; i < 1440 * 3; i++) t.Tick();
+    Require(t.Mail == Letter.Neighbours, "Another invitation");
+    NoOp(t, () => t.Decide(invitation.Action));
+    Require(TowerTransfer.OpenFile(TowerTransfer.Capture(t)).Save() == t.Save(), "Full-size tower file");
+}
+
+static void Conversation()
+{
+    // Generated with bcc69c2's published WebAssembly on a clean synthetic tower.
+    var old = Tower.Load(System.IO.File.ReadAllText(System.IO.Path.Combine(AppContext.BaseDirectory, "tower-v2.txt")).Trim());
+    Require(old.Day == 17 && old.People.Count == 22 && old.Talk(1)!.Topic == "quiet" &&
+        TowerTransfer.OpenFile(TowerTransfer.Capture(old)).Save() == old.Save(), "V2 residents and insulation survive V3");
+
+    var t = Build(Home);
+    Require(t.Talk(1)!.Other == null, "Don't introduce flatmates");
+    Ok(t.Build(Office, 1, 1));
+    var before = t.Save();
+    var talk = t.Talk(1)!;
+    Require(talk.CanIntroduce && talk.Other!.Id == 4 && t.Save() == before, "Read without changing the world");
+    NoOp(t, () => t.Introduce(1, 2, t.Day));
+    NoOp(t, () => t.Introduce(1, 4, t.Day - 1));
+    Ok(t.Introduce(1, 4, t.Day));
+    Require(t.NewFriendshipToday && t.Talk(4)!.Other!.Id == 1, "Introductions are mutual");
+    NoOp(t, () => t.Introduce(1, 4, t.Day));
+    NoOp(t, () => t.Introduce(2, 4, t.Day));
+    t = TowerTransfer.OpenFile(TowerTransfer.Capture(t));
+    Require(t.Talk(1)!.Speaker.Memories[0].Contains(t.Talk(4)!.Speaker.Name), "Remember the other person after import");
+    Require(t.Talk(2)!.Reason.Contains("kompispar"), "An existing pair informs the next suggestion");
+    Ok(t.Remove(1, 1));
+    NoOp(t, () => t.Introduce(2, 5, t.Day));
+    Require(t.Talk(1)!.Other == null && t.Talk(4) == null, "Leaving friends cannot be followed");
+    Ok(t.Build(Cafe, 1, 1));
+    Require(t.Talk(1)!.Topic == "noise" && t.Talk(12)!.Topic == "visit" && !t.Talk(12)!.CanIntroduce, "Real conditions, no visitor proposals");
+    Ok(t.Decide("line-2"));
+    Require(t.Talk(1)!.Topic == "quiet", "The resident responds to soundproofing");
+    var full = AtCapacity();
+    int balance = full.Cash;
+    foreach (var p in full.People)
+    {
+        var c = full.Talk(p.Id)!;
+        if (c.CanIntroduce) Ok(full.Introduce(p.Id, c.Other!.Id, full.Day));
+    }
+    Require(full.Cash == balance && Tower.Load(full.Save()).Save() == full.Save(), "Safe full-tower conversations");
+}
+
 static void Stress()
 {
     var t = Build(Office, Cafe, Home, Shop);
@@ -368,7 +488,7 @@ static void Stress()
 
 var tests = new (string Name, Action Run)[]
 {
-    (nameof(Transfer), Transfer), (nameof(Construction), Construction), (nameof(Economy), Economy),
+    (nameof(Conversation), Conversation), (nameof(Letters), Letters), (nameof(Transfer), Transfer), (nameof(Construction), Construction), (nameof(Economy), Economy),
     (nameof(Snapshots), Snapshots), (nameof(Rush), Rush),
     (nameof(Conversion), Conversion), (nameof(FullTower), FullTower),
     (nameof(Grow), Grow), (nameof(Rebuild), Rebuild), (nameof(HouseLife), HouseLife), (nameof(Stress), Stress)

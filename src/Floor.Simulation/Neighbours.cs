@@ -54,10 +54,16 @@ namespace Floor.Simulation
             if (Top < 0) return;
             Measure();
             if (++Minute == 1440) CloseBooks();
+            Gather();
             foreach (Person p in people)
             {
                 switch (p.State)
                 {
+                    case Activity.Stairs:
+                        // Finish the flight even when the destination closes mid-trip.
+                        p.Height += Math.Sign(p.Leg * 4 - p.Height);
+                        if (p.Height == p.Leg * 4) p.State = Activity.Walking;
+                        break;
                     case Activity.Walking:
                         Walk(p);
                         break;
@@ -130,6 +136,15 @@ namespace Floor.Simulation
             if (p.Position != goal) return;
             if (needsLift)
             {
+                if (Transit == TransitPlan.Stairs && p.Id % 4 != 0 &&
+                    Math.Abs(p.Height - p.Destination * 4) <= 8)
+                {
+                    p.Leg = p.Destination;
+                    p.State = Activity.Stairs;
+                    p.Story = "Tar trappan till " + (p.Leg == 0 ? "lobbyn." : $"plan {p.Leg}.");
+                    StairTrips++;
+                    return;
+                }
                 p.QueueTime = Now;
                 p.Wait = 0;
                 p.State = Activity.Waiting;

@@ -6,9 +6,9 @@ namespace Floor.Simulation
 {
     public sealed partial class Tower
     {
-        // Canonical little-endian save. V2 appends house life to the v1 layout. Bounded by building capacity, never by play time.
+        // Canonical little-endian save. V3 extends the room array and stores the director decisions. Bounded by building capacity, never by play time.
         // Store passenger order, pending journeys, per-room balances and daily counters.
-        private const int Version = 2;
+        private const int Version = 3;
         private const int MaxBytes = 65536;
 
         public string Save()
@@ -53,6 +53,9 @@ namespace Floor.Simulation
                 w.Write(p.memories.Count);
                 foreach (string entry in p.memories) w.Write(entry);
             }
+            w.Write((int)Transit); w.Write((int)Roof); w.Write(permitDay);
+            w.Write((int)Evening); w.Write(EveningDay); w.Write(EveningCount);
+            w.Write(evenings); w.Write(StairTrips);
             w.Flush();
             if (stream.Length + 4 > MaxBytes) throw new FormatException("Tornet är för stort.");
             w.Write(Checksum(stream.GetBuffer(), (int)stream.Length));
@@ -86,7 +89,7 @@ namespace Floor.Simulation
                 Check(r.ReadUInt32() == Checksum(bytes, bytes.Length - 4));
                 stream.Position = 0;
                 int version = r.ReadInt32();
-                Check(version == 1 || version == Version);
+                Check(version >= 1 && version <= Version);
                 var result = new Tower();
                 result.Read(r, version);
                 Check(stream.Position == bytes.Length - 4);
@@ -107,13 +110,16 @@ namespace Floor.Simulation
                 return n;
             }
 
-            Top = Number(-1, MaxFloor); Cash = Number(int.MinValue);
+            int oldCeiling = version < 3 ? 8 : MaxFloor;
+            int roomCount = 2 * (oldCeiling + 1);
+            Top = Number(-1, oldCeiling); Cash = Number(int.MinValue);
             Day = Number(1, 1400000); Minute = Number(0, 1439); Stars = Number(1, 5);
             LastNet = Number(int.MinValue); LastIncome = Number(); LastExpenses = Number();
             Trips = Number(); totalWait = Number(); MaxWait = Number();
             Upgraded = reader.ReadBoolean(); Express = reader.ReadBoolean(); nextId = Number(1, 10000000);
-            foreach (Room room in rooms)
+            for (int i = 0; i < roomCount; i++)
             {
+                Room room = rooms[i];
                 room.Kind = (RoomKind)Number(0, (int)RoomKind.Garden);
                 room.Revenue = Number(); room.LastRevenue = Number();
                 room.Visits = Number(); room.Noise = Number(); room.Sales = Number();
@@ -122,7 +128,7 @@ namespace Floor.Simulation
             Check(rooms[0].Kind == (Top < 0 ? RoomKind.Empty : RoomKind.Lobby));
             for (int f = Math.Max(1, Top + 1); f <= MaxFloor; f++)
                 Check(KindAt(f, 0) == RoomKind.Empty && KindAt(f, 1) == RoomKind.Empty);
-            int count = Number(0, 14 * MaxFloor);
+            int count = Number(0, 14 * oldCeiling);
             for (int i = 0; i < count; i++)
             {
                 int id = Number(people.Count == 0 ? 1 : people[i - 1].Id + 1, nextId - 1);
@@ -131,7 +137,7 @@ namespace Floor.Simulation
                     Id = id, Name = NameFor(id), Floor = Number(1, Top), Wing = Number(0, 1),
                     Role = (RoomKind)Number((int)RoomKind.Home, (int)RoomKind.Cafe),
                     Visitor = reader.ReadBoolean(), Position = Number(0, 1000), Height = Number(0, Top * 4),
-                    State = (Activity)Number(0, (int)Activity.Resting),
+                    State = (Activity)Number(0, (int)(version < 3 ? Activity.Resting : Activity.Stairs)),
                     Purpose = (Activity)Number(0, (int)Activity.Resting),
                     Target = Number(0, Top * 2 + 1), QueueTime = Number(0, Now), Step = Number(0, 2),
                     Until = Number(), Leg = Number(0, Top), ScheduleDay = Number(0, Day),
@@ -139,7 +145,7 @@ namespace Floor.Simulation
                     FriendId = Number(0, nextId - 1), Story = reader.ReadString()
                 };
                 Check(p.Story.Length <= 128 && p.Role == rooms[p.Origin].Kind);
-                Check(p.State == Activity.Riding || p.Height % 4 == 0);
+                Check(p.State == Activity.Riding || p.State == Activity.Stairs || p.Height % 4 == 0);
                 if (p.State == Activity.Waiting) Check(p.Height != p.Destination * 4);
                 people.Add(p);
             }
@@ -153,7 +159,8 @@ namespace Floor.Simulation
                     Destination = Number(0, Top), Pickup = Number(0, nextId - 1),
                     Idle = Number(), Open = reader.ReadBoolean()
                 };
-                int seats = Number(0, Capacity);
+                // The wider-car decision is in the v3 extension. Check again after reading it.
+                int seats = Number(0, Capacity + (version >= 3 ? 2 : 0));
                 for (int j = 0; j < seats; j++)
                 {
                     int id = Number(1, nextId - 1);
@@ -176,16 +183,19 @@ namespace Floor.Simulation
             if (version >= 2)
             {
                 Flex = reader.ReadBoolean(); Controls = reader.ReadBoolean();
-                energyMinutes = Number(0, 68 * Minute);
-                savedMinutes = Number(0, 32 * Minute);
+                int maxPower = 4 + 8 * oldCeiling;
+                int maxSaving = 4 * oldCeiling;
+                energyMinutes = Number(0, maxPower * Minute);
+                savedMinutes = Number(0, maxSaving * Minute);
                 flexMinutes = Number(0, Minute);
-                LastEnergy = Number(0, 68 * 24);
-                LastSaving = Number(0, 32 * 24);
+                LastEnergy = Number(0, maxPower * 24);
+                LastSaving = Number(0, maxSaving * 24);
                 LastPeak = Number();
                 Paper = reader.ReadString();
                 Check(Paper.Length <= 192);
-                foreach (Room room in rooms)
+                for (int i = 0; i < roomCount; i++)
                 {
+                    Room room = rooms[i];
                     room.Lined = reader.ReadBoolean();
                     Check(!room.Lined || room.Kind == RoomKind.Home);
                 }
@@ -201,6 +211,20 @@ namespace Floor.Simulation
                         p.memories.Add(entry);
                     }
                 }
+            }
+            if (version >= 3)
+            {
+                Transit = (TransitPlan)Number(0, 2); Roof = (RoofPlan)Number(0, 2);
+                permitDay = Number(0, Day);
+                Evening = (Gathering)Number(0, 2);
+                EveningDay = Number(0, Day + 1); EveningCount = Number(0, 14 * MaxFloor);
+                evenings = Number(0, Day); StairTrips = Number();
+                Check(Top <= FloorLimit && (Roof == RoofPlan.None || Transit != TransitPlan.None));
+                Check((permitDay == 0) == (Transit == TransitPlan.None));
+                Check((EveningDay == 0) == (Evening == Gathering.None) && (evenings == 0) == (EveningDay == 0));
+                Check(!lifts.Exists(l => l.Load > Capacity));
+                Check(!people.Exists(p => p.State == Activity.Stairs &&
+                    (Transit != TransitPlan.Stairs || Math.Abs(p.Height - p.Leg * 4) > 8)));
             }
             CountQueue();
         }

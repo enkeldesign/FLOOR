@@ -48,6 +48,11 @@ namespace Floor.Host
                 }
                 wx=left; wy=sy;
                 Shafts(i);
+                if (Tower.Transit==TransitPlan.Stairs && i<Tower.Top)
+                {
+                    Stairs(167);
+                    Stairs(255);
+                }
                 float lx=Math.Max(11,left-14*unit);
                 R(lx-10,sy+level*.5f-10,20,20,Ink,6,.94f);
                 Center(i==0?"E":i.ToString(),lx,sy+level*.5f,12,Paper);
@@ -58,7 +63,12 @@ namespace Floor.Host
             Block(183,-17,74,12,0x635057,1);
             Block(180,-19,80,4,Copper,1);
             for (int i=0;i<6;i++) Block(192+i*9,-13,4,5,Frame);
-            if (Tower.Top<Tower.MaxFloor && tab==0 && room<0)
+            if (Tower.Roof!=RoofPlan.None && (tab!=0 || slot<2 || room>=2 || Tower.Top==Tower.FloorLimit))
+            {
+                Rooftop(16);
+                Rooftop(278);
+            }
+            if (Tower.Top<Tower.FloorLimit && tab==0 && room<0)
             {
                 for (int j=0;j<2;j++)
                 {
@@ -98,6 +108,7 @@ namespace Floor.Host
                     int at=queue[(int)p.Y*2+side]++;
                     px=(side==0?169:271)+(side==0?-1:1)*Math.Min(143,at*13);
                 }
+                if (p.State==Activity.Stairs) px+=(Math.Abs(p.Y*2%2-1)-.5f)*14;
                 if (p.State==Activity.Riding) px+=(p.Id%3-1)*9;
                 wx=left+px*unit;
                 wy=ground-level*p.Y-6*unit;
@@ -106,6 +117,50 @@ namespace Floor.Host
                 Figure(p,selected);
                 peopleAt.Add((wx,wy-16*unit,i));
             }
+        }
+
+        void Stairs(int x)
+        {
+            Block(x,-5,18,77,Frame,0,.84f);
+            for (int step=0;step<16;step++)
+            {
+                float dx=Math.Abs(step-8)*1.75f;
+                Block(x+dx,69-step*4.8f,5,2.4f,0xF5C38D);
+            }
+            Stroke(x+16,59,x+2,21,1.5f,Copper);
+            Stroke(x+2,21,x+13,-5,1.5f,Copper);
+        }
+
+        void Rooftop(int x)
+        {
+            if (Tower.Roof==RoofPlan.Solar)
+            {
+                for (int i=0;i<3;i++)
+                {
+                    int a=x+50*i;
+                    Block(a+20,-19,4,13,Frame);
+                    Stroke(a+2,-13,a+42,-28,13,Frame);
+                    Stroke(a+2,-13,a+42,-28,10,0x356288);
+                    Stroke(a,-16,a+40,-31,2,0x9CCBE9);
+                    for (int j=0;j<4;j++) Stroke(a+j*11,-17-j*4,a+4+j*11,-9-j*4,1,0x85AFCD);
+                }
+                return;
+            }
+            Block(x,-32,146,26,Mix(0xE2B777,0x9ED6CC,light),4);
+            for (int i=0;i<5;i++)
+            {
+                int a=x+15+i*29;
+                Block(a-2,-21,4,15,Wood);
+                Disc(a,-19,10,0x23564A);
+                Disc(a+4,-21,7,0x4D8560);
+                Disc(a-4,-23,2.6f,Gold);
+                Disc(a+6,-16,2.8f,0xFF942B);
+                Stroke(a-14,-32,a-14,-6,2,Frame);
+                Stroke(a-11,-18,a-5,-30,2,White,.45f);
+            }
+            Stroke(x+145,-32,x+145,-6,2,Frame);
+            Block(x-2,-34,150,4,Copper,2);
+            Block(x+12,-37,122,3,Frame,2);
         }
 
         void Shafts(int floor)
@@ -286,6 +341,19 @@ namespace Floor.Host
             float shade=lit?.04f:(.15f+(1-light)*.56f);
             Block(0,0,168,68,0x19254B,0,shade);
             if (lit) Block(0,0,168,68,Gold,0,(1-light)*.18f);
+            if (Tower.IsLit)
+            {
+                for (int i=0;i<3;i++)
+                {
+                    int x=22+60*i, y=10+(id+i)%3*4;
+                    Stroke(x,0,x,y,1.2f,Frame);
+                    Disc(x,y,16,Gold,.23f);
+                    Disc(x,y,10,Gold,.35f);
+                    Block(x-5,y-6,10,12,i==1?0xFF9765:Gold,4);
+                    Block(x-1,y-5,2,10,Paper,1);
+                    Block(x-3,y+6,6,2,Wood,1);
+                }
+            }
             if (room==id && tab==0)
             {
                 Block(0,0,168,3,Gold); Block(0,65,168,3,Gold);
@@ -356,7 +424,7 @@ namespace Floor.Host
         {
             int skin=Skin[p.Id%Skin.Length], shirt=Shirts[p.Id%Shirts.Length];
             int hair=p.Id%3==1?Frame:p.Id%3==0?0x91532E:0x633C31;
-            bool walk=p.State==Activity.Walking;
+            bool walk=p.State==Activity.Walking||p.State==Activity.Stairs;
             bool wait=p.State==Activity.Waiting;
             bool sit=p.State==Activity.Eating||p.State==Activity.Resting;
             float swing = walk?Sin(phase*14+p.Id)*4:0;

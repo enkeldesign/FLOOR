@@ -1,10 +1,25 @@
-# Operating the private pilot on Workers Free
+# Operating FLOOR STORIES on Workers Free
 
-The public [Solkajen build](https://enkeldesign.github.io/FLOOR/) needs no Cloudflare configuration. This guide is for the separate private backend. Review the [architecture](design.md) and [model policy](stories.md) before enabling any service.
+The public [Solkajen build](https://enkeldesign.github.io/FLOOR/) needs no Cloudflare configuration. The opt-in dialogue pilot and the separate private backend have different deployments. Review the [architecture](design.md) and [model policy](stories.md) before enabling any service.
 
 ## Deployment record
 
-At the 27 December 2026 check the account was on Workers Free. The dev database and jobs queue already existed. Both candidate models were visible. No FLOOR Worker, paid plan, custom domain, AI Gateway, model traffic or R2 bucket is required by the preview. The repository has an isolated configuration, local migration and tests. A successful dry run establishes that Wrangler can bundle the code. It establishes neither deployment nor cloud permissions.
+On 28 December 2026 we verified Workers Free and the Gemma and GLM catalogue entries. The dev database and jobs queue already existed. The only active game integration is the opt-in [Gemma visit](https://enkeldesign.github.io/FLOOR/gemma/) with the following resources.
+
+| Component | Configuration |
+| --- | --- |
+| [Dev Worker](../worker/voices/index.js) | `floor-stories-voices-dev`, [health check](https://floor-stories-voices-dev.erik-jansson-ux.workers.dev/health), separate workers.dev address |
+| Workers AI | Token-free `AI` binding. Gemma only. No account credentials in the client or GitHub. |
+| AI Gateway | `floor-stories-dev`, Standard billing on Workers Free, payload capture off, five-minute cache, one request per minute, no retries |
+| D1 | `DB` bound to `floor-stories-dev`. Only [floor_voice_v1](../worker/voices/ledger.sql) stores anonymous scene holds and validated replies. |
+
+**Release.** After checks, use Workers & Pages → floor-stories-voices-dev → Edit code. Replace the module with the exact checked-in source and verify both bindings before deploying. The Pages workflow does not update Cloudflare. Check `GET /health` for the two bindings. Verify a synthetic question, Gateway activity and the D1 ledger separately. To stop the pilot, remove its AI binding and deploy the change. The client will fall back locally. Review billing again before changing plans. No credits, paid plan, R2, DNS or private sync are needed.
+
+**Limits.** The endpoint takes fixed codes, enforces an origin check for the Pages site, and sends no credentials. It is public. CORS is not authentication. A visitor could exhaust the shared pilot quota. D1 admits a unique scene and reserves 64 units in a single serialized conditional insert. The UTC ceiling is 384, a separate slice deducted from the private meter. A successful answer uses the uncached token estimate plus margin, with a 16-unit minimum. Uncertain results retain their hold for the day. Successful entries are reused by all players for that UTC day. Successful writes prune days older than yesterday. There is no per-tick D1 activity. If the limit is reached, the follow-up remains usable and new scenes have local dialogue.
+
+## Separate private backend
+
+The following settings describe the private checkpoint service. It has not been deployed. All stages default to AI and archives off. The dev Gateway would be shared with the dialogue pilot, including its rate limit.
 
 | Stage | Worker, D1 and optional Gateway name | Queue | Optional private archive | Default exposure |
 | --- | --- | --- | --- | --- |
@@ -12,7 +27,7 @@ At the 27 December 2026 check the account was on Workers Free. The dev database 
 | staging | floor-stories-staging | floor-stories-staging-jobs | floor-stories-staging-history | No route |
 | production | floor-stories-production | floor-stories-production-jobs | floor-stories-production-history | No route |
 
-Per stage, `TOWERS` points to the SQLite `Tower` class, `BUDGET` to `DailyBudget`, `REGISTRY` to D1, and `JOBS` to the named producer/consumer queue. Each uses a separate namespace. Only the optional `ACCOUNT_BUDGET` binding is shared across stages. Its private script is `floor-stories-account-budget`. Inference uses Gateway REST only. `ARCHIVE` exists only in explicitly configured archive builds.
+Per stage, `TOWERS` points to the SQLite `Tower` class, `BUDGET` to `DailyBudget`, `REGISTRY` to D1, and `JOBS` to the named producer/consumer queue. Each uses a separate namespace. Only the optional `ACCOUNT_BUDGET` binding is shared across stages. Its private script is `floor-stories-account-budget`. Private queue consumers use Gateway REST. `ARCHIVE` exists only in explicitly configured archive builds.
 
 ## 1. Check locally without an account
 
@@ -92,9 +107,9 @@ For a Unity pilot, reference `Floor.Network` from the integrating assembly. Cons
 
 ## 4. Optional services remain off
 
-**AI Gateway.** The previous provisioning attempt stopped at a possible billing commitment. Neither prepaid credits nor a billable default is approved. Leave the feature off unless the account owner has verified the terms and explicitly approved any cost risk. Never use a direct inference request to bypass provisioning.
+**Private AI Gateway access.** Approval for the dev dialogue binding covers Workers Free only. A separate inference token, private deployment, paid plan or credits have not been approved. Keep the following optional steps off.
 
-1. Check **AI → Workers AI → Usage** and the model catalogue. Verify Free eligibility, current pricing, supported request settings and remaining usage across projects. In **AI → AI Gateway → Create Gateway**, enter the matching stage name. Review **Workers AI Billing** before saving. Stop if the available choices require a payment method, prepaid balance or unapproved metered billing. Verify the [current creation steps](https://developers.cloudflare.com/ai-gateway/get-started/creating-gateway/).
+1. Check **AI → Workers AI → Usage** and the model catalogue. Verify Free eligibility, current pricing, supported request settings and remaining usage across projects. Only for missing gateways, in **AI → AI Gateway → Create Gateway**, enter the matching stage name. Review **Workers AI Billing** before saving. Stop if the available choices require a payment method, prepaid balance or unapproved metered billing. Verify the [current creation steps](https://developers.cloudflare.com/ai-gateway/get-started/creating-gateway/).
 2. In the approved gateway, configure rate limiting starting at one request per minute for dev, caching with 300 s TTL, analytics and no prompt/response payload capture. Verify these controls on the chosen route. Use an account-scoped inference token with the minimum Workers AI run permission required by the current dashboard. Keep it separate from deployment access.
 3. Check `OTHER_PROJECT_NEURONS` in [the private meter](../wrangler.budget.jsonc), increasing it if other apps need more headroom. Deploy this script only once per account. Every stage must address the same script and the same actor name. Use `npx wrangler deploy --config wrangler.budget.jsonc`. It has no public hostname.
 4. Only after the AI-off dev Worker exists, use `npx wrangler secret put INFERENCE_TOKEN --config wrangler.local.jsonc --env dev` and enter the value at the private prompt. Set `CLOUDFLARE_ACCOUNT_ID` and `FLOOR_GATEWAY=1` locally. Regenerate the dev config, dry-run, inspect the account binding, then deploy dev only. `FLOOR_MODEL` can explicitly select one of the two allowed models. Validate a single marked synthetic case first. Inspect usage, logging and fallback before [comparison](stories.md).
@@ -112,9 +127,9 @@ Planning values checked on 27 December 2026. Recheck the linked limits and accou
 | --- | --- | --- |
 | [Workers](https://developers.cloudflare.com/workers/platform/limits/) | 100,000 requests/day, 10 ms CPU per HTTP request | 90,112-byte request ceiling, no per-frame traffic. Profile p95 and p99 CPU with full saves on dev before rollout. |
 | [SQLite Durable Objects](https://developers.cloudflare.com/durable-objects/platform/pricing/) | 100,000 requests, 13,000 GB-s, 5M rows read and 100,000 written per day, 5 GB total | Hibernating sockets, compact snapshot, indexed ledger and up to four alarms per uninterrupted idle period. |
-| [D1 pricing](https://developers.cloudflare.com/d1/platform/pricing/) and [limits](https://developers.cloudflare.com/d1/platform/limits/) | 5M reads, 100,000 writes per day, 10 databases, 500 MB each, 5 GB total | One indexed credential lookup per authenticated request. Writes only for enrolment and revocation. Keep well below the project's 50-query target. |
+| [D1 pricing](https://developers.cloudflare.com/d1/platform/pricing/) and [limits](https://developers.cloudflare.com/d1/platform/limits/) | 5M reads, 100,000 writes per day, 10 databases, 500 MB each, 5 GB total | One indexed credential lookup per authenticated request. Private writes cover enrolment and revocation. Dev dialogue uses its own small table. Keep well below the project's 50-query target. |
 | [Queues](https://developers.cloudflare.com/queues/platform/pricing/) and [retention](https://developers.cloudflare.com/queues/platform/limits/) | 10,000 operations/day, fixed 24-hour retention | Messages under 64 KB, four per batch, zero configured retries, idempotent reservations. |
-| [Workers AI](https://developers.cloudflare.com/workers-ai/platform/pricing/) | 10,000 neurons/day across the account | At most 5,000 allocated to FLOOR by default. Share one ledger. |
+| [Workers AI](https://developers.cloudflare.com/workers-ai/platform/pricing/) | 10,000 neurons/day across the account | Default split of 384 for the public dev pilot and 4,616 for all private stages combined. |
 | [R2 Standard](https://developers.cloudflare.com/r2/pricing/) | 10 GB-month, 1M Class A and 10M Class B operations per month | Off. At 100 active towers, seven 90 KB slots each would use about 63 MB and one daily write each about 3,100 writes in a 31-day month. |
 
 | Stage | Admitted requests/day | Per tower/day | Jobs/day | Neuron ceiling before shared limit |
@@ -127,6 +142,6 @@ Planning values checked on 27 December 2026. Recheck the linked limits and accou
 
 For a conservative worksheet, allocate 10 SQL row writes per admitted request plus 15 per background job and 2 per wake. This example gives 20,800 DO row writes per day or 208 per tower. At half the published daily write allowance the worksheet fits about 240 such towers. Production's request cap fits 123 at that activity level. A test counts every admitted request as a write, includes four alarm wakes per save on both sides of midnight and allows two days of queued jobs to land together. The projection is 82,200 row writes across all stages. These are planning estimates. Start small and stop increasing the cohort at half of any account allowance, including CPU, duration and SQL metrics. Compare actual daily rows written, actor time and read amplification with the estimates. Track failed authentication separately. Add edge abuse protection and measured admission control before public enrolment.
 
-**AI accounting.** At midnight UTC the shared SQLite ledger starts a new day. Reserve 4,000 neurons for unrelated products and 1,000 for uncertainty. Reserve 64 atomically per unique stage, tower, revision and flow. Close reflection admission at 40% of both applicable limits, dialogue at 80%, and leave director requests eligible through 100%. Suspend new work for the final 30 seconds. Without reconciliation this gives 78 reservations across all stages, at most seven in dev or fifteen in staging. Local stories cover the remaining towers.
+**AI accounting.** At midnight UTC the shared SQLite ledger starts a new day. Reserve 4,000 neurons for unrelated products and 1,000 for uncertainty. Reserve 64 atomically per unique stage, tower, revision and flow. Close reflection admission at 40% of both applicable limits, dialogue at 80%, and leave director requests eligible through 100%. Suspend new work for the final 30 seconds. Without reconciliation this gives 72 reservations across the private stages, at most seven in dev or fifteen in staging. Local stories cover the remaining towers.
 
 When the response includes valid token counts, [the meter](../worker/src/account.ts) estimates uncached usage at [the configured rates](../worker/src/models.ts), rounds up, adds one neuron and charges at least eight. Unknown usage keeps the full hold. Above-reservation cost blocks further requests that day. Only the Cloudflare dashboard measures account consumption. Other products do not report to this meter. Increase the outside reserve or disable AI if usage is unknown. No project-level counter can stop an unrelated Worker from using the account's quota.

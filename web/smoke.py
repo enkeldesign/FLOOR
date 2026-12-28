@@ -87,6 +87,22 @@ def play(browser, url):
     first = page.locator("#selection").inner_text()
     page.keyboard.press("ArrowRight")
     expect(page.locator("#selection")).not_to_have_text(first)
+    # The speech belongs to a real person. Reading freezes the clock without
+    # undoing a manual pause. A friendship travels with the existing save.
+    page.keyboard.press("ArrowLeft")
+    action("talk").focus()
+    page.keyboard.press("Enter")
+    expect(action("talk-back")).to_be_focused()
+    expect(page.locator("#selection")).to_contain_text("väggklockan")
+    action("connections").tap()
+    expect(page.locator("#selection")).to_contain_text("presentera oss")
+    page.locator('[data-action^="introduce-"]').tap()
+    expect(page.locator("#selection")).to_contain_text("blev vänner i dag")
+    page.locator('[data-action^="visit-"]').tap()
+    expect(page.locator("#selection")).to_contain_text("Alva Lind")
+    expect(button("Fortsätt")).to_be_visible()
+    page.keyboard.press("ArrowLeft")
+    page.keyboard.press("3")
     action("speed").tap()
     action("speed").tap()
     expect(page.locator("#numbers")).to_contain_text("Dag 2", timeout=50_000)
@@ -103,6 +119,8 @@ def play(browser, url):
 
     expect(page.locator("#paper")).to_contain_text("Dag 1")
     page.keyboard.press("3")
+    action("memory").tap()
+    expect(page.locator("#selection")).to_contain_text("presenterad")
     action("memory").tap()
     expect(page.locator("#selection")).to_contain_text("isolerade")
     if offline:
@@ -189,6 +207,113 @@ def play(browser, url):
     print("Tower, earnings, access, lifts, conversion, save/restore and reset passed.")
 
 
+def conversations(browser, url):
+    # Intercept every external request. CI never reaches Workers AI.
+    page = browser.new_page(viewport={"width": 320, "height": 590}, service_workers="block")
+    calls, errors = [], []
+    page.on("pageerror", lambda exc: errors.append(str(exc)))
+    endpoint = "https://floor-stories-voices-dev.erik-jansson-ux.workers.dev/v1/voice"
+
+    def respond(route):
+        req = route.request
+        calls.append((req.url, req.method, req.post_data, req.headers.get("referer"), req.headers.get("cookie")))
+        reply = dict(scene="noise:0:1", topic="noise", source="gateway",
+                     line="Jag känner igen varje stol.", wish="En mjuk matta i kaféet.")
+        if len(calls) >= 2:
+            reply.update(scene=req.post_data, topic="quiet", source="saved",
+                         line="Nu hör jag väggklockan.", wish="En kopp kaffe på balkongen.")
+        if len(calls) == 3:
+            reply.update(line="Oväntad replik", action="buy")
+        route.fulfill(json=reply, headers={"Access-Control-Allow-Origin": "*"})
+
+    page.route("https://**/*", respond)
+    action = lambda key: page.locator(f'[data-action="{key}"]')
+    page.goto(url)
+    action("lobby").click(timeout=20_000)
+    action("pause").click()
+    action("build-2").click()
+    action("access").click()
+    action("tab-2").click()
+    action("talk").click()
+    expect(action("voice")).to_have_count(0)
+    original = page.evaluate("JSON.stringify(localStorage)")
+    page.goto(url + "gemma/")
+    speaker = page.get_by_role("dialog", name="Alva Lind")
+    ask = page.locator("#ask")
+    expect(speaker).to_be_visible(timeout=20_000)
+    expect(ask).to_be_focused()
+    expect(page.locator("#situation")).to_contain_text("Ljudet")
+    assert not calls
+    assert speaker.evaluate("e => e.scrollWidth <= e.clientWidth")
+    page.keyboard.press("p")
+    page.keyboard.press("Enter")
+    expect(page.locator("#answer")).to_contain_text("varje stol")
+    expect(ask).to_contain_text("din dag")
+    page.keyboard.press("Enter")
+    expect(page.locator("#answer")).to_contain_text("mjuk matta")
+    page.keyboard.press("Escape")
+    expect(action("voice")).to_be_focused()
+    action("voice").click()
+    expect(page.locator("#source")).to_contain_text("sparat svar")
+    page.locator("#line-home").click()
+    expect(ask).to_be_focused()
+    expect(page.locator("#situation")).to_contain_text("ljudisolering")
+    expect(page.locator("#answer")).to_be_empty()
+    assert calls == [(endpoint, "POST", "noise:0:1", None, None)], calls
+    ask.click()
+    expect(page.locator("#answer")).to_contain_text("väggklockan")
+    expect(page.locator("#line-home")).to_be_hidden()
+    assert calls[1] == (endpoint, "POST", "quiet:0:1", None, None)
+    page.locator("#leave").click()
+
+    action("connections").click()
+    page.locator('[data-action^="introduce-"]').click()
+    action("talk-back").click()
+    action("voice").click()
+    ask.click()
+    expect(page.locator("#source")).to_contain_text("Lokalt svar")
+    expect(page.locator("#answer")).not_to_contain_text("Oväntad")
+    assert len(calls) == 3 and calls[2][2] == "quiet:1:1", calls
+    page.locator("#leave").click()
+    action("access").click()
+    expect(page.locator("#transfer")).to_be_hidden()
+    assert page.evaluate("JSON.stringify(localStorage)") == original
+
+    page.locator("#demo a").click()
+    expect(page.locator("#rooms li")).to_have_count(2, timeout=20_000)
+    expect(page.locator("#people li")).to_have_count(3)
+    expect(page.locator("#demo")).to_be_hidden()
+    action("tab-2").click()
+    action("talk").click()
+    action("voice").click()
+    page.context.set_offline(True)
+    ask.click()
+    expect(page.locator("#source")).to_contain_text("Lokalt svar")
+    expect(page.locator("#answer")).not_to_be_empty()
+    page.context.set_offline(False)
+    assert len(calls) == 3 and not errors, (calls, errors)
+
+    # Reproduce a cached older client sharing this origin with the pilot.
+    page.goto(url + "gemma/")
+    expect(speaker).to_be_visible(timeout=20_000)
+    legacy = (Path(__file__).parents[1] / "tests" / "Simulation" / "tower-v2.txt").read_text().strip()
+    page.evaluate("""file => {
+        localStorage.removeItem('floor-stories.tower.v3')
+        localStorage.setItem('floor-stories.tower.v1', file)
+    }""", legacy)
+    page.goto(url + "gemma/?torn=1")
+    expect(page.locator("#numbers")).to_contain_text("Dag 17", timeout=20_000)
+    expect(page.locator("#people li")).to_have_count(22)
+    action("pause").click()
+    page.goto(url + "gemma/")
+    expect(speaker).to_be_visible(timeout=20_000)
+    assert page.evaluate("localStorage.getItem('floor-stories.tower.v1')") == legacy
+    assert page.evaluate("!!localStorage.getItem('floor-stories.tower.v3')")
+    assert len(calls) == 3 and not errors, (calls, errors)
+    page.close()
+    print("Gemma demo, isolation, follow-up, cached reply, invalid output and offline fallback passed.")
+
+
 if __name__ == "__main__":
     root = Path(sys.argv[1]).resolve()
     if not (root / "index.html").is_file():
@@ -202,5 +327,6 @@ if __name__ == "__main__":
                 sys.exit("Choose chromium or webkit")
             print("Playing in", name, flush=True)
             with getattr(p, name).launch(executable_path=os.getenv(name.upper() + "_PATH")) as browser:
+                conversations(browser, f"http://127.0.0.1:{server.server_port}/{root.name}/")
                 play(browser, f"http://127.0.0.1:{server.server_port}/{root.name}/")
         server.shutdown()

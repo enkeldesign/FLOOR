@@ -55,7 +55,10 @@ export function controls(json) {
 
   // Never strand a keyboard user on the document body when a construction card disappears.
   if (lostFocus && !ids.has(lostFocus)) {
-    const replacement = buttons.get('cancel') || buttons.get('back') || buttons.get('lobby') ||
+    const talkTarget = lostFocus === 'talk' ? buttons.get('talk-back') :
+      lostFocus === 'connections' || lostFocus.startsWith('introduce-') ? buttons.get('talk-back') :
+      lostFocus === 'talk-back' || lostFocus.startsWith('visit-') ? (buttons.get('talk') || buttons.get('connections')) : null
+    const replacement = talkTarget || buttons.get('post-back') || buttons.get('build-menu') || buttons.get('cancel') || buttons.get('back') || buttons.get('lobby') ||
       buttons.get('build-2') ||
       byId('actions').querySelector('button') || byId('panels').querySelector('[aria-pressed=true]')
     replacement?.focus()
@@ -114,18 +117,20 @@ export function describe(json) {
     ' med ' + t.capacity + ' platser' + (t.express ? ', delad trafik' : '') + '. ' +
     t.waiting + ' i kö. Väntetid i snitt ' + t.meanWait + ' min, som längst ' + t.maxWait +
     ' min. ' + t.trips + ' resor.' : 'Den första hissen ingår när du bygger lobbyn.'
+  const journeys = lifts + (t.stairs ? ' ' + t.stairTrips + ' resor via trappan i dag.' : '')
   const money = 'Intäkter idag ' + kr(t.income) + '. Drift ' + kr(t.expenses) + '. Netto ' +
     kr(t.income - t.expenses) + '.' + (t.day > 1 ? ' Netto igår ' + kr(t.net) + '.' : '')
   const room = t.rooms.find(r => r.id === 'room-' + t.room)
   const person = t.people.find(p => p.id === t.person)
   let selection = ''
   if (buttons.has('cancel')) selection = 'Om du börjar om ersätts ditt sparade torn med en tom tomt.'
-  else if (t.tab === 1) selection = lifts
+  else if (t.tab === 1) selection = journeys
+  else if (t.tab === 2 && person && t.conversation) selection = person.name + '. ' + t.conversation
   else if (t.tab === 2) selection = person ? (t.memory ? person.name + '. ' + t.memory : biography(person)) : 'Ingen har flyttat in ännu.'
   else if (t.tab === 3) selection = money
   else if (t.tab === 4) selection = t.card
   else if (room) selection = room.name + '. ' + room.details
-  else if (t.lifts) selection = t.slot < 2 ? 'Tornet är fullt.' :
+  else if (t.lifts) selection = t.slot < 2 ? t.mail :
     'Bygg på plan ' + Math.floor(t.slot / 2) + ', ' + (t.slot % 2 ? 'höger' : 'vänster') + '.'
 
   // Panel changes, people and hints already have separate text in this view.
@@ -133,11 +138,11 @@ export function describe(json) {
   const feedback = byId('feedback')
   const last = feedback.textContent
   const heading = buttons.get('tab-' + t.tab)?.textContent
-  const redundant = last === t.card || last === t.hint || (heading && last.startsWith(heading + '. ')) ||
+  const redundant = last === t.conversation || last === t.card || last === t.hint || (heading && last.startsWith(heading + '. ')) ||
     (person && last.startsWith(person.name + '. ')) || (!buttons.has('confirm-remove') && last.startsWith('Plan '))
   feedback.classList.toggle('quiet', Boolean(redundant))
   write(byId('selection'), selection)
-  write(byId('lifts'), lifts)
+  write(byId('lifts'), journeys)
   write(byId('money'), money)
   write(byId('paper'), t.paper || 'Första numret kommer vid midnatt.')
   renderList('rooms', t.rooms, 'Inga våningar byggda.', roomRow)

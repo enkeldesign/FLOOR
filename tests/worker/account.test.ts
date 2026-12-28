@@ -18,7 +18,7 @@ test("one SQLite account actor admits simultaneous stages, prioritizes, reconcil
   const mf = new Miniflare(convertV4MiniflareOptions({workers:[{
     name:"account-test",modules:true,script:bundle.outputFiles[0].text,compatibilityDate:"2026-09-01",
     durableObjects:{ACCOUNT_BUDGET:{className:"AccountBudget",useSQLite:true}},
-    bindings:{OTHER_PROJECT_NEURONS:"8800"}
+    bindings:{OTHER_PROJECT_NEURONS:"8416"}
   }]}));
   async function call(method:string,...args:unknown[]) {
     const res = await mf.dispatchFetch("https://test.invalid/",{method:"POST",body:JSON.stringify({method,args})});

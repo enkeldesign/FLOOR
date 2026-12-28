@@ -2,7 +2,15 @@
 
 [Play Solkajen](https://enkeldesign.github.io/FLOOR/) · [Design and architecture](docs/design.md) · [Cloudflare setup](docs/cloudflare.md) · [Story engine and evaluation](docs/stories.md)
 
-Build a small Swedish waterfront tower. Follow a neighbour on the way home, see who gets stuck at the lift, and decide whether the next rent payment should go towards soundproofing, a second lift or a winter garden. The first playable tower has a lobby, eight upper floors and a five-star goal. The game is in Swedish.
+Build a small Swedish waterfront tower. Follow a neighbour on the way home, see who gets stuck at the lift, and decide whether the next rent payment should go towards soundproofing, a second lift or a winter garden. Start with eight upper floors and a five-star goal. Fill the building and answer Husposten to grow to twelve. The game is in Swedish.
+
+## A minute with Alva
+
+[Visit Alva in the Gemma demo](https://enkeldesign.github.io/FLOOR/gemma/). Ask **Vad tänker du på?**, then **Vad skulle göra din dag bättre?**. Choose **Ljudisolera i provtornet** and ask again. The demo plays a separate tower in memory. Closing it leaves your own tower alone.
+
+[Open your own tower with dialogue enabled](https://enkeldesign.github.io/FLOOR/gemma/?torn=1) in the same browser. Choose **Folk → Prata → Gemma**. Only tapping a question can send a short scene code to Cloudflare. The pilot shares a daily cache and allows one new scene per minute across players. It labels generated, reused and local replies. Your name, neighbours’ names and save file stay on your device.
+
+On either build, try **Folk → Prata → Grannar → Presentera dem**. Two eligible neighbours become friends and remember the introduction. Conversations pause time. If you have friends in a larger house, watch for an invitation to light lanterns or exchange postcards.
 
 ## A first morning
 
@@ -44,4 +52,4 @@ For Unity, add `unity/` in Unity Hub with 6000.3.26f1. Allow package resolution,
 
 The [checks workflow](.github/workflows/verify.yml) independently tests the game and Worker. A passing push of code to main publishes only the browser build to GitHub Pages. Pull requests produce a downloadable web artifact. No Cloudflare credentials, live inference, analytics, background sync or remote deployment are part of this workflow.
 
-This is an early playable release. The isolated Cloudflare backend and Unity client are available for development. Public accounts, automatic sync, generational households and live generated stories remain future work.
+This is an early playable release. The isolated Cloudflare backend and Unity client are available for development. Live generated text is limited to the separate browser dialogue pilot. Public accounts, automatic sync, generational households and generated Director proposals remain future work.

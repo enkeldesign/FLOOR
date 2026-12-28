@@ -17,6 +17,7 @@
     <button id="retry" hidden>Försök igen</button>
     <noscript>Spelet behöver JavaScript och WebAssembly.</noscript>
   </div>
+  <div id="demo" hidden>Provtorn · Sparas inte <a href="./?torn=1">Till mitt torn →</a></div>
   <main id="stage" hidden>
     <canvas id="city" aria-hidden="true"></canvas>
     <header>
@@ -43,7 +44,7 @@
         </ul>
         <p>Bygg en lobby och välj sedan rum. Lokaler och bostäder ger hyra, butiker och kaféer får även intäkter från besök. Långa hissköer minskar nöjdheten. Dagens resultat bokförs vid midnatt.</p>
         <p id="offline">Spelet kan användas så länge sidan är öppen.</p>
-        <p>Ditt torn sparas i den här webbläsaren. När du lämnar sidan stannar tiden.</p>
+        <p id="save-help">Ditt torn sparas i den här webbläsaren. När du lämnar sidan stannar tiden.</p>
       </details>
       <details id="transfer">
         <summary>Flytta eller säkerhetskopiera tornet</summary>
@@ -66,6 +67,26 @@
       <section><h2>Folk</h2><ul id="people"></ul></section>
     </div>
   </main>
+  <dialog id="dialogue" aria-labelledby="speaker" aria-describedby="situation source answer privacy">
+    <div class="window">
+      <img src="./window.svg" width="70" height="76" alt="">
+      <div>
+        <p>Solkajen · Gemma AI</p>
+        <h2 id="speaker"></h2>
+      </div>
+    </div>
+    <div class="conversation">
+      <p id="situation"></p>
+      <div role="status" aria-atomic="true">
+        <p id="source"></p>
+        <p id="answer"></p>
+      </div>
+      <p id="privacy">När du frågar får Cloudflare en kod för situationen, vänskapen och tonen. Namn och sparfil stannar här.</p>
+      <button id="ask" type="button" autofocus>Vad tänker du på?</button>
+      <button id="line-home" type="button" hidden></button>
+      <button id="leave" type="button">Tillbaka till samtalet</button>
+    </div>
+  </dialog>
   <p id="warning" role="alert" hidden></p>
   <script type="module" src="./player.js"></script>
 </body>

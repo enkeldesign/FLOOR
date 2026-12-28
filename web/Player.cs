@@ -34,6 +34,22 @@ internal static partial class Player
     [JSExport] public static void Scroll(double delta) => view.Scroll((float)delta);
     [JSExport] public static string Save() => view.Save();
 
+    [JSExport] public static void EnableVoices() => view.CanNarrate = true;
+    [JSExport] public static string VoiceName() => view.Talking?.Speaker.Name ?? "";
+    [JSExport] public static string VoiceDetail() => view.Talking?.Detail ?? "";
+    [JSExport] public static string VoiceLocal() => view.ConversationText;
+    [JSExport] public static string LiningLabel() =>
+        view.LiningAction == "" ? "" : $"Ljudisolera i provtornet · {Tower.LiningPrice} kr";
+    [JSExport]
+    public static string VoiceScene()
+    {
+        var talk = view.Talking;
+        if (!view.CanNarrate || talk == null) return "";
+        var p = talk.Speaker;
+        int history = p.FriendId == 0 ? 0 : p.MetDay == view.Tower.Day ? 1 : 2;
+        return $"{talk.Topic}:{history}:{p.Id % 3}";
+    }
+
     [JSExport]
     public static string ExportFile() =>
         JsonSerializer.Serialize(TowerTransfer.Capture(view.Tower), WebJson.Default.Checkpoint);
@@ -100,6 +116,7 @@ internal static partial class Player
         Activity.Away => "Utanför huset",
         Activity.Walking => "Går till " + (person.Destination == 0 ? "lobbyn" : $"plan {person.Destination}"),
         Activity.Waiting => $"Väntar på hissen sedan {person.Wait} min",
+        Activity.Stairs => $"Tar trappan till plan {person.Destination}",
         Activity.Riding => $"Åker till plan {person.Destination}",
         Activity.Home => "Hemma",
         Activity.Working => "Arbetar",
@@ -130,7 +147,7 @@ internal static partial class Player
             t.DailyIncome, t.DailyCosts, t.LastNet, t.Lifts.Count, t.Capacity, t.Waiting, t.MeanWait,
             t.MaxWait, t.Trips, t.Express, rooms, people, new List<string>(t.Journal),
             view.ActiveTab, view.ActiveSlot, view.ActivePerson, view.ActiveRoom, view.Paused,
-            view.ActiveCard.Title + ". " + view.ActiveCard.Text, view.MemoryText, t.Paper);
+            view.ActiveCard.Title + ". " + view.ActiveCard.Text, view.MemoryText, t.Paper, t.PostStatus, t.StairTrips, t.Transit == TransitPlan.Stairs, view.ConversationText);
         return JsonSerializer.Serialize(data, WebJson.Default.Overview);
     }
 }
@@ -140,7 +157,7 @@ internal record RoomText(string Id, string Name, string Details);
 internal record Overview(int Day, string Time, int Cash, int Stars, string Hint, int Income, int Expenses,
     int Net, int Lifts, int Capacity, int Waiting, int MeanWait, int MaxWait, int Trips, bool Express,
     List<RoomText> Rooms, List<PersonText> People, List<string> Journal, int Tab, int Slot, int Person,
-    int Room, bool Paused, string Card, string Memory, string Paper);
+    int Room, bool Paused, string Card, string Memory, string Paper, string Mail, int StairTrips, bool Stairs, string Conversation);
 
 [JsonSerializable(typeof(List<Hit>))]
 [JsonSerializable(typeof(Overview))]

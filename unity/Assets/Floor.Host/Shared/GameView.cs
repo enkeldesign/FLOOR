@@ -12,7 +12,19 @@ namespace Floor.Host
         public Tower Tower { get; private set; }
         public int ActivePerson => tab == 2 && person < Tower.People.Count ? Tower.People[person].Id : -1;
         public int ActiveRoom => room;
-        public HouseCard ActiveCard => Tower.House(card);
+        string reply = "";
+        public HouseCard ActiveCard
+        {
+            get
+            {
+                var page = Tower.House(card);
+                if (card != Tower.PostCard || reply == "") return page;
+                bool b = reply == page.Alternative;
+                if (!b && reply != page.Action) return page;
+                return new HouseCard(b ? page.OtherLabel : page.Label, Tower.LetterTerms(b),
+                    "post-back", "Tillbaka", "sign-" + reply, "Bekräfta");
+            }
+        }
         public string MemoryText
         {
             get
@@ -24,7 +36,42 @@ namespace Floor.Host
         }
         public int ActiveSlot => slot;
         public int ActiveTab => tab;
-        public bool Paused => paused || restart;
+        public bool Paused => paused || restart || reply != "" || Talking != null;
+        public bool CanNarrate { get; set; }
+        public Conversation Talking { get; private set; }
+        bool connections;
+        public string ConversationText
+        {
+            get
+            {
+                var talk = Talking;
+                if (talk == null) return "";
+                if (!connections) return $"”{talk.Line}”";
+                var other = talk.Other;
+                if (other == null) return talk.Speaker.Visitor
+                    ? "Jag är bara på besök. Kanske träffar jag någon i kön på vägen hem."
+                    : "Jag känner ingen här än. Finns det någon i ett annat rum som också söker en vän?";
+                if (!talk.CanIntroduce)
+                {
+                    if (talk.Speaker.MetDay == Tower.Day) return $"”{other.Name} och jag blev vänner i dag. Nästa gång vi möts vet jag vad jag ska säga.”";
+                    return $"”{other.Name}? Vi har känt varandra sedan dag {talk.Speaker.MetDay}. Jag undrar vad min vän gör just nu.”";
+                }
+                string job = other.Role == RoomKind.Home ? "bor" : "jobbar";
+                return $"”{other.Name} {job} på plan {other.Floor}. {talk.Reason} Vill du presentera oss?”";
+            }
+        }
+        public string TalkAction => Talking?.Other == null ? "" :
+            (Talking.CanIntroduce ? "introduce-" : "visit-") + Talking.Speaker.Id + "-" + Talking.Other.Id + "-" + Tower.Day;
+        public string LiningAction
+        {
+            get
+            {
+                if (Talking?.Topic != "noise" || Tower.Cash < Tower.LiningPrice) return "";
+                var p = Talking.Speaker;
+                string action = "line-" + (p.Floor * 2 + p.Wing);
+                return Tower.House(1).Action == action ? action : "";
+            }
+        }
         public string Status { get; private set; } = "";
         public bool NeedsSave { get; private set; }
         public bool ShowAccess { get; set; }
@@ -69,7 +116,7 @@ namespace Floor.Host
             float dt = Math.Max(0, Math.Min(seconds, .25f));
             time = (time + dt) % 3600;
             toastTime = Math.Max(0, toastTime - dt);
-            if (paused || restart || Tower.Top < 0) return;
+            if (Paused || Tower.Top < 0) return;
             remainder += dt * Rates[speed] * 4;
             while (remainder >= 1)
             {
@@ -77,7 +124,13 @@ namespace Floor.Host
                 Tower.Tick();
                 if (Tower.Minute % 60 == 0) NeedsSave = true;
                 if (Tower.Minute == 0)
-                    Say("Dag " + Tower.Day + "   ·   Gårdagens netto " + Signed(Tower.LastNet) + " kr");
+                    Say(Tower.Mail == Letter.Neighbours ? Tower.PostStatus :
+                        "Dag " + Tower.Day + "   ·   Gårdagens netto " + Signed(Tower.LastNet) + " kr");
+                if (Tower.Minute == 1140 && Tower.EveningDay == Tower.Day)
+                {
+                    NeedsSave = true;
+                    Say(Tower.PostStatus);
+                }
             }
         }
 
@@ -96,7 +149,7 @@ namespace Floor.Host
 
         int Next(int current, int dir)
         {
-            int n = 2 * Math.Min(Tower.MaxFloor, Math.Max(1, Tower.Top + 1));
+            int n = 2 * Math.Min(Tower.FloorLimit, Math.Max(1, Tower.Top + 1));
             for (int i = 1; i <= n; i++)
             {
                 int k = 2 + ((current - 2 + dir * i + n * 2) % n);
@@ -125,7 +178,7 @@ namespace Floor.Host
                 case "ArrowDown": Scroll(-level * scale); break;
                 case "Home": Scroll(-100000); break;
                 case "End": Scroll(100000); break;
-                case "Escape": memory = -1; restart = retiring = false; room = -1; toastTime = 0; Status = Tower.Hint; break;
+                case "Escape": Talking = null; reply = ""; memory = -1; restart = retiring = false; room = -1; toastTime = 0; Status = Tower.Hint; break;
             }
         }
 
@@ -161,6 +214,85 @@ namespace Floor.Host
         public void Invoke(string id)
         {
             if (string.IsNullOrEmpty(id)) return;
+            bool wasPaused = Paused;
+            if (Talking != null)
+            {
+                var talk = Talking;
+                if (id == "line-home")
+                {
+                    if (connections || LiningAction == "") return;
+                    string problem = Tower.Decide(LiningAction);
+                    if (problem == "")
+                    {
+                        NeedsSave = true;
+                        Talking = Tower.Talk(ActivePerson);
+                    }
+                    Status = problem == "" ? Tower.Journal[0] : problem;
+                    return;
+                }
+                if (id == "connections" || id == "talk-back" && connections)
+                {
+                    connections = id == "connections";
+                    Status = ConversationText;
+                    return;
+                }
+                if (connections && talk.Other != null && id == TalkAction)
+                {
+                    if (talk.CanIntroduce)
+                    {
+                        string introError = Tower.Introduce(talk.Speaker.Id, talk.Other.Id, Tower.Day);
+                        if (introError == "") NeedsSave = true;
+                        Talking = Tower.Talk(ActivePerson);
+                        Status = introError == "" ? Tower.Journal[0] : introError;
+                        return;
+                    }
+                    for (int i = 0; i < Tower.People.Count; i++)
+                        if (Tower.People[i].Id == talk.Other.Id) { person = i; break; }
+                    follow = true;
+                    id = "talk-back";
+                }
+                Talking = null;
+                if (id == "talk-back")
+                {
+                    Status = Tower.People[person].Name + ". " + Tower.People[person].Story;
+                    return;
+                }
+            }
+            if (id == "talk" && ActivePerson > 0)
+            {
+                memory = -1;
+                connections = false;
+                Talking = Tower.Talk(ActivePerson);
+                toastTime = 0;
+                Status = Talking.Speaker.Name + ". " + ConversationText;
+                return;
+            }
+            if (id == "post") { Invoke("tab-4"); card = Tower.PostCard; Status = ActiveCard.Title + ". " + ActiveCard.Text; return; }
+            if (reply != "")
+            {
+                string pending = reply;
+                reply = "";
+                if (id == "post-back") { Status = ActiveCard.Text; return; }
+                if (id == "sign-" + pending)
+                {
+                    if (tab != 4 || card != Tower.PostCard) return;
+                    string problem = Tower.Decide(pending);
+                    if (problem == "")
+                    {
+                        if (slot < 2) slot = Next(1, 1);
+                        NeedsSave = follow = true;
+                    }
+                    Say(problem == "" ? Tower.Journal[0] : problem);
+                    return;
+                }
+            }
+            if (id.StartsWith("post-", StringComparison.Ordinal))
+            {
+                if (tab != 4 || card != Tower.PostCard || (id != ActiveCard.Action && id != ActiveCard.Alternative)) return;
+                reply = id;
+                Status = ActiveCard.Title + ". " + ActiveCard.Text;
+                return;
+            }
             if (retiring && id == "back") { retiring = false; Status = "Rivning avbruten"; return; }
             if (id != "confirm-remove") retiring = false;
             if (restart && id != "confirm" && id != "cancel") restart = false;
@@ -173,7 +305,7 @@ namespace Floor.Host
                 return;
             }
             if (id.StartsWith("room-", StringComparison.Ordinal) && int.TryParse(id.Substring(5), out int k)
-                && k >= 2 && k / 2 <= Math.Min(Tower.MaxFloor, Tower.Top + 1))
+                && k >= 2 && k / 2 <= Math.Min(Tower.FloorLimit, Tower.Top + 1))
             {
                 tab = 0; follow = true;
                 var kind = Tower.KindAt(k / 2, k % 2);
@@ -207,7 +339,7 @@ namespace Floor.Host
             string error, result;
             if (id.StartsWith("decide-", StringComparison.Ordinal))
             {
-                if (tab != 4 || id != "decide-" + ActiveCard.Action) return;
+                if (tab != 4 || card == Tower.PostCard || id != "decide-" + ActiveCard.Action) return;
                 error = Tower.Decide(id.Substring(7));
                 if (error == "") NeedsSave = true;
                 Say(error == "" ? Tower.Journal[0] : error);
@@ -221,9 +353,10 @@ namespace Floor.Host
                     memory = memory + 1 < neighbour.Memories.Count ? memory + 1 : -1;
                     Status = neighbour.Name + ". " + (memory < 0 ? neighbour.Story : MemoryText);
                     return;
+                case "build-menu": Invoke("tab-0"); return;
                 case "tab-cash": Invoke("tab-3"); return;
                 case "tab-lifts": Invoke("tab-1"); return;
-                case "pause": paused = !paused; Status = paused ? "Paus" : "Spelet fortsätter"; return;
+                case "pause": paused = !wasPaused; Status = paused ? "Paus" : "Spelet fortsätter"; return;
                 case "speed": speed = (speed + 1) % Rates.Length; paused = false; Status = "Hastighet " + Rates[speed]; return;
                 case "up": Scroll(level * scale * 1.5f); return;
                 case "down": Scroll(-level * scale * 1.5f); return;
@@ -235,7 +368,7 @@ namespace Floor.Host
                     Tower = new Tower(); restart = paused = false; speed = tab = person = 0;
                     room = memory = -1; slot = 2; remainder = scroll = 0; follow = true;
                     NeedsSave = true; Status = Tower.Hint; return;
-                case "upgrade": error = Tower.UpgradeLift(); result = "Hissarna går snabbare och rymmer sex."; break;
+                case "upgrade": error = Tower.UpgradeLift(); result = Tower.Capacity == 6 ? "Hissarna går snabbare och rymmer sex." : "Hissarna går snabbare och rymmer åtta."; break;
                 case "lift": error = Tower.AddLift(); result = "En andra hiss är i drift."; break;
                 case "express": error = Tower.SetExpress(!Tower.Express); result = Tower.Express ? "Hiss B går direkt till övre plan." : "Båda hissarna stannar på alla plan."; break;
                 case "remove":
@@ -298,11 +431,13 @@ namespace Floor.Host
             level = 77 * unit;
             float plaza = Math.Min(70, stageH * .15f);
             int highest = slot >= 2 ? Math.Max(Tower.Top, slot / 2) : Tower.Top;
-            maxScroll = Math.Max(0, (highest + 1.28f) * level + plaza + 29 - stageH);
+            maxScroll = Math.Max(0, (highest + 1.5f) * level + plaza + 29 - stageH);
             if (follow)
             {
-                if (tab == 0)
+                if (tab == 0 && slot < 2 && room < 2) scroll = maxScroll;
+                else if (tab == 0)
                     scroll = room >= 2 ? (room / 2 + 1.42f) * level + plaza + 24 - stageH : (slot / 2 + 1.42f) * level + plaza + 24 - stageH;
+                else if (tab == 4 && card == Tower.PostCard) scroll = maxScroll;
                 else if (tab == 2 && person < Tower.People.Count && Tower.People[person].Visible)
                     scroll = (Tower.People[person].Y + .5f) * level + plaza - stageH / 2;
             }
