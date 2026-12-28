@@ -6,14 +6,16 @@ import { voices } from './voices.js'
 const stage = document.querySelector('#stage')
 const canvas = document.querySelector('#city')
 const shortcuts = document.querySelector('#shortcuts')
-// Old offline installations cannot read v3. Leave their original key intact.
-const storageKey = 'floor-stories.tower.v3'
-const legacyKey = 'floor-stories.tower.v1'
-const readTower = () => load(storageKey) ?? load(legacyKey)
+// Keep earlier versions intact for cached clients during the upgrade.
+const storageKey = 'floor-stories.tower.v4'
+const readTower = (suffix = '') => load(storageKey + suffix) ??
+  load('floor-stories.tower.v3' + suffix) ?? load('floor-stories.tower.v1' + suffix)
 const viewKey = 'floor-stories.mode'
 const keysKey = 'floor-stories.shortcuts'
 const pilot = new URL('.', location.href).pathname.endsWith('/gemma/')
-const demo = pilot && new URLSearchParams(location.search).get('torn') !== '1'
+const options = new URLSearchParams(location.search)
+// Older links used ?torn=1. Keep them pointing to the same personal save.
+const demo = pilot && (options.get('tower') ?? options.get('torn')) !== '1'
 const temporary = new Map()
 
 function warn(message) {
@@ -27,7 +29,7 @@ function load(key) {
   try {
     return localStorage.getItem(key)
   } catch {
-    warn('Lagring är avstängd. Tornet finns kvar så länge sidan är öppen.')
+    warn('Storage is off. Your tower will last until you close the page.')
     return null
   }
 }
@@ -38,7 +40,7 @@ function store(key, value) {
     localStorage.setItem(key, value)
     return true
   } catch {
-    warn('Det gick inte att spara i webbläsaren. Tornet finns kvar så länge sidan är öppen.')
+    warn('Could not save in this browser. Your tower will last until you close the page.')
     return false
   }
 }
@@ -55,7 +57,7 @@ function run(player) {
     if (readTower() !== snapshot) {
       if (conflict) return
       conflict = true
-      warn('Tornet har ändrats i en annan flik. Ladda om sidan för att använda den sparningen.')
+      warn('Your tower changed in another tab. Reload to use that save.')
       return
     }
     const value = player.Save()
@@ -91,7 +93,7 @@ function run(player) {
   const quiet = matchMedia('(prefers-reduced-motion: reduce)').matches
   function start(value) {
     player.Start(value, quiet)
-    if (pilot) player.EnableVoices()
+    if (pilot) player.EnableVoices(demo)
   }
   start(snapshot || '')
   const dialogue = document.querySelector('#dialogue')
@@ -116,7 +118,7 @@ function run(player) {
   if (snapshot && snapshot !== player.Save()) store(storageKey + '.recovery', snapshot)
   // A file can replace local progress only after confirmation and backup.
   const backupKey = storageKey + '.previous'
-  if (!demo) transfer(player, () => load(backupKey) ?? load(legacyKey + '.previous'), candidate => {
+  if (!demo) transfer(player, () => readTower('.previous'), candidate => {
     if (conflict || readTower() !== snapshot) return false
     const before = player.Save()
     if (!store(backupKey, before) || !store(storageKey, candidate)) return false
@@ -219,13 +221,13 @@ try {
     navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })
       .then(registration => navigator.serviceWorker.ready.then(active => {
         if (active.scope === registration.scope) {
-          document.querySelector('#offline').textContent = 'Spelet är sparat på enheten och kan öppnas utan internet.'
+          document.querySelector('#offline').textContent = 'The game is saved on this device. You can now open it offline.'
         }
       })).catch(() => {})
   }
 } catch (error) {
   console.error(error)
-  document.querySelector('#loading').textContent = 'Kunde inte öppna spelet. Kontrollera anslutningen och försök igen.'
+  document.querySelector('#loading').textContent = 'Could not open the game. Check your connection and try again.'
   document.querySelector('#retry').hidden = false
   document.querySelector('#cover').hidden = false
   stage.hidden = true

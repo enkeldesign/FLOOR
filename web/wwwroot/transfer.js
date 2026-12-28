@@ -22,16 +22,16 @@ export function transfer(player, backup, adopt) {
     const url = URL.createObjectURL(new Blob([data], { type: 'application/json' }))
     const link = document.createElement('a')
     link.href = url
-    link.download = 'Solkajen-dag-' + day + '.json'
+    link.download = 'Solkajen-day-' + day + '.json'
     link.click()
     setTimeout(() => URL.revokeObjectURL(url), 60_000)
   }
 
   function preview(data) {
-    if (!data) return finish('Filen går inte att läsa. Ditt torn är kvar.')
+    if (!data) return finish('Cannot read this file. Your tower is safe.')
     pending = JSON.parse(data)
-    result.textContent = 'Dag ' + pending.day + ' · ' + pending.floors + ' plan inklusive lobbyn · ' +
-      pending.people + ' personer. Vill du byta torn? En kopia av det nuvarande tornet sparas i webbläsaren.'
+    result.textContent = 'Day ' + pending.day + ' · ' + pending.floors + ' floors including the lobby · ' +
+      pending.people + ' people. Switch towers? The browser will keep a backup of your current tower.'
     actions.hidden = false
     keep.focus()
   }
@@ -47,13 +47,13 @@ export function transfer(player, backup, adopt) {
     } catch { if (id === serial) preview('') }
   }
   keep.onclick = () => {
-    finish('Ditt torn är kvar.')
+    finish('You kept your tower.')
     file.focus()
   }
   byId('replace').onclick = () => {
     if (!pending) return
     const ok = adopt(pending.save)
-    finish(ok ? 'Tornet är öppet.' : 'Kunde inte byta torn. Kontrollera lagringen och andra flikar.')
+    finish(ok ? 'Tower opened.' : 'Could not switch towers. Check browser storage and other tabs.')
     recover.hidden = !backup()
     file.focus()
   }

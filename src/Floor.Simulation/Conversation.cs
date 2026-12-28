@@ -31,7 +31,7 @@ namespace Floor.Simulation
             if (speaker.FriendId != 0)
             {
                 var friend = people.Find(p => p.Id == speaker.FriendId && p.FriendId == speaker.Id);
-                if (friend != null) reason = $"Vänner sedan dag {speaker.MetDay}.";
+                if (friend != null) reason = $"Friends since day {speaker.MetDay}.";
                 return friend;
             }
             if (speaker.Visitor) return null;
@@ -58,9 +58,9 @@ namespace Floor.Simulation
             }
             if (pick != null)
             {
-                reason = votes[(int)pick.Role] > 0 ? "Jag fick idén av ett annat kompispar här i huset."
-                    : pick.Floor == speaker.Floor ? "Vi håller till på samma plan."
-                    : $"Vi håller till på plan {speaker.Floor} och {pick.Floor}.";
+                reason = votes[(int)pick.Role] > 0 ? "Two friends here in the tower gave me the idea."
+                    : pick.Floor == speaker.Floor ? "We’re on the same floor."
+                    : $"I’m on floor {speaker.Floor} and they’re on floor {pick.Floor}.";
             }
             return pick;
         }
@@ -79,64 +79,64 @@ namespace Floor.Simulation
         {
             string Variant(string a, string b) => (Day + p.Id) % 2 == 0 ? a : b;
             if (p.State == Activity.Waiting && p.Wait >= 7)
-                return ("queue", Variant("Jag har hunnit lära mig mönstret i mattan. Ska vi ta varannan ruta på vägen ut?",
-                    "Vet du vad som är värre än att vänta? När det plingar och ingen får plats."),
-                    $"Har väntat {p.Wait} minuter på hissen.");
+                return ("queue", Variant("I know the carpet pattern by heart now. Shall we hop every other square on the way out?",
+                    "You know what’s worse than waiting? Hearing the bell and finding there’s no room."),
+                    $"Waiting {p.Wait} minutes for the lift.");
             if (EveningDay == Day && Minute >= 1140)
             {
                 if (IsLit && !p.Visitor)
-                    return ("lanterns", Variant("Titta tvärs över vattnet. Där nere har vi ett helt hus till, fast upp och ner.",
-                        "Jag tänkte släcka tidigt. Nu vill jag vänta tills den sista lyktan slocknar."), "Det är lyktkväll på Solkajen.");
-                if (Evening == Gathering.Postcards && p.memories.Exists(s => s.StartsWith($"Dag {Day} · Fick ett vykort", StringComparison.Ordinal)))
-                    return ("postcard", "Jag satt länge och tittade på handstilen. Det är märkligt att känna någons röst men aldrig ha sett hur de skriver.",
-                        "Fick ett vykort i kväll.");
+                    return ("lanterns", Variant("Look down at the water. There’s a whole other tower down there, upside down.",
+                        "I was going to bed early. Now I want to see the last lantern go out."), "It’s lantern night at Solkajen.");
+                if (Evening == Gathering.Postcards && p.memories.Exists(s => s.StartsWith($"Day {Day} · Got a postcard", StringComparison.Ordinal)))
+                    return ("postcard", "I kept looking at the handwriting. Funny how you can know a voice so well and never have seen the writing.",
+                        "Got a postcard this evening.");
             }
             if (p.Resident && room.Noise >= 12)
-                return ("noise", Variant("Jag hör när de drar ut en stol. Det är när jag väntar på att de ska skjuta in den igen som jag inte kan somna.",
-                    "Ibland sänker jag ljudet här hemma för att höra vad som låter. Det brukar vara grannarna."),
-                    $"Ljudet från grannarna stör på plan {p.Floor}.");
+                return ("noise", Variant("I hear them pull out a chair. It’s waiting for them to push it back in that keeps me awake.",
+                    "Sometimes I turn the volume down to hear what that noise is. Usually it’s the neighbours."),
+                    $"Noise from the neighbours is a problem on floor {p.Floor}.");
             if (p.Resident && room.Lined)
-                return ("quiet", Variant("Nu hör jag väggklockan igen. Jag trodde faktiskt att den hade stannat.",
-                    "Jag har börjat öppna fönstret på kvällen. Då får jag välja själv vad jag vill höra."),
-                    "Bostaden har fått ljudisolering.");
+                return ("quiet", Variant("I can hear the clock on the wall again. I honestly thought it had stopped.",
+                    "I’ve started opening the window in the evening. Now I get to choose what I hear."),
+                    "The flat has been soundproofed.");
             if (p.State == Activity.Resting)
-                return ("garden", "Om jag sitter riktigt stilla här bland bladen glömmer jag nästan vilken våning jag är på.", "Vilar i vinterträdgården.");
+                return ("garden", "If I sit very still among the leaves, I almost forget which floor I’m on.", "Taking a break in the winter garden.");
             if (p.State == Activity.Stairs)
-                return ("stairs", "Jag räknar stegen. Alltid lika många, men de känns färre på väg ner.", "Tar trappan just nu.");
+                return ("stairs", "I count the steps. Always the same number, but there seem to be fewer on the way down.", "Taking the stairs.");
             if (p.Visitor)
-                return ("visit", p.Role == RoomKind.Cafe ? "Jag hoppas fönsterbordet är ledigt. Man får så bra sällskap av älven."
-                    : "Jag letar efter en present som får någon att skratta redan innan papperet är av.", $"Brukar besöka {(p.Role == RoomKind.Cafe ? "kaféet" : "butiken")} på plan {p.Floor}.");
+                return ("visit", p.Role == RoomKind.Cafe ? "I hope the window seat is free. The river’s good company."
+                    : "I’m looking for a present that’ll make someone laugh before they’ve even unwrapped it.", $"Often visits the {(p.Role == RoomKind.Cafe ? "café" : "shop")} on floor {p.Floor}.");
             if (p.Role == RoomKind.Office)
-                return ("office", Flex ? "Jag tycker om att vi kan börja lite olika. Någon hinner sakna en innan man ens är sen."
-                    : Variant("Tänk om vi kunde börja lite olika tider. Då skulle jag kanske hinna säga hej på riktigt.",
-                              "Det känns som om alla tänker samma sak på morgonen. Hinner jag före de andra till hissen?"),
-                    Flex ? "Kontoret har infört flex." : "Kontoret har gemensamma arbetstider.");
+                return ("office", Flex ? "I like starting at different times. Someone gets a chance to miss you before you’re even late."
+                    : Variant("If we started at different times, I might get a chance to say a proper hello.",
+                              "I bet we all wake up thinking the same thing. Can I beat the others to the lift?"),
+                    Flex ? "The office has flexible hours." : "Everyone in the office works the same hours.");
             if (p.Role == RoomKind.Cafe)
-                return ("cafe", Variant("Jag vill lära mig allas beställningar. Tänk att få höra någon säga det vanliga för första gången.",
-                    "Jag brukar fundera på vem som behöver en kopp kaffe och vem som bara behöver sitta en stund."),
-                    $"Arbetar i kaféet på plan {p.Floor}.");
+                return ("cafe", Variant("I want to learn everyone’s orders. Imagine the first time someone asks for the usual.",
+                    "I wonder who needs a coffee and who just needs somewhere to sit for a bit."),
+                    $"Works at the café on floor {p.Floor}.");
             if (p.Role == RoomKind.Shop)
-                return ("shop", Variant("Den bästa sortens kund? Den som ska köpa en present och börjar berätta om sin vän.",
-                    "Jag skulle vilja ha en liten stol vid disken för folk som bara vill prata en stund."), $"Arbetar i butiken på plan {p.Floor}.");
+                return ("shop", Variant("My favourite customer? Someone who comes in for a present and ends up telling me all about their friend.",
+                    "I’d love a little chair by the till for people who just want a chat."), $"Works at the shop on floor {p.Floor}.");
             if (p.Id % 3 == 0)
-                return ("home", "Jag jobbar hemma. Ibland går jag ut och in genom dörren bara för att arbetsdagen ska ta slut.", "Arbetar hemifrån.");
-            return ("commute", Variant("Jag undrar hur det ser ut i våra fönster från andra sidan älven. Jag ska försöka hitta mitt.",
-                "Jag tycker bäst om ögonblicket när jag får syn på huset på väg hem. Då släpper jag jobbet."), "Pendlar till andra sidan älven.");
+                return ("home", "I work from home. Sometimes I go out and come back in just to mark the end of the working day.", "Works from home.");
+            return ("commute", Variant("I wonder what our windows look like from across the river. I’ll try to spot mine.",
+                "My favourite bit of the journey home is when the tower comes into view. That’s when work ends."), "Commutes across the river.");
         }
 
         public string Introduce(int speakerId, int otherId, int day)
         {
             var talk = Talk(speakerId);
             if (day != Day || talk == null || !talk.CanIntroduce || talk.Other?.Id != otherId)
-                return "Förslaget gäller inte längre.";
+                return "This suggestion has expired.";
             var a = talk.Speaker;
             var b = talk.Other!;
             a.FriendId = b.Id;
             b.FriendId = a.Id;
             a.MetDay = b.MetDay = Day;
-            a.Remember(Day, $"Blev presenterad för {b.Name} av husvärden.");
-            b.Remember(Day, $"Lärde känna {a.Name} tack vare husvärden.");
-            Note($"{a.Name} och {b.Name} blev vänner.");
+            a.Remember(Day, $"The caretaker introduced me to {b.Name}.");
+            b.Remember(Day, $"Got to know {a.Name} thanks to the caretaker.");
+            Note($"{a.Name} and {b.Name} became friends.");
             return "";
         }
     }

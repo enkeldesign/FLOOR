@@ -28,11 +28,14 @@ def package(root):
                                .replace("__ENTRIES__", json.dumps(entries, indent=2)))
     # Give the opt-in pilot its own scope. An old cache-first installation at
     # the parent URL must never open the saved game when following a demo link.
-    # Neither service worker preloads the other copy.
-    for name in entries + ["sw.js"]:
-        target = root / "gemma" / name
-        target.parent.mkdir(exist_ok=True, parents=True)
-        shutil.copyfile(root / name, target)
+    # The first visit to /en/ skips the old cache-first Swedish builds even
+    # when an installed tab remains open. Old bookmarks still receive updates.
+    # Only the visited scope is precached. All paths share the same origin.
+    for folder in ("gemma", "en", "en/gemma"):
+        for name in entries + ["sw.js"]:
+            target = root / folder / name
+            target.parent.mkdir(exist_ok=True, parents=True)
+            shutil.copyfile(root / name, target)
     print("Offline build", version, "has", len(entries), "assets")
 
 

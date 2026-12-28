@@ -22,7 +22,7 @@ namespace Floor.Host
                 bool b = reply == page.Alternative;
                 if (!b && reply != page.Action) return page;
                 return new HouseCard(b ? page.OtherLabel : page.Label, Tower.LetterTerms(b),
-                    "post-back", "Tillbaka", "sign-" + reply, "Bekräfta");
+                    "post-back", "Back", "sign-" + reply, "Confirm");
             }
         }
         public string MemoryText
@@ -37,6 +37,7 @@ namespace Floor.Host
         public int ActiveSlot => slot;
         public int ActiveTab => tab;
         public bool Paused => paused || restart || reply != "" || Talking != null;
+        public bool IsDemo { get; set; }
         public bool CanNarrate { get; set; }
         public Conversation Talking { get; private set; }
         bool connections;
@@ -46,18 +47,18 @@ namespace Floor.Host
             {
                 var talk = Talking;
                 if (talk == null) return "";
-                if (!connections) return $"”{talk.Line}”";
+                if (!connections) return $"“{talk.Line}”";
                 var other = talk.Other;
                 if (other == null) return talk.Speaker.Visitor
-                    ? "Jag är bara på besök. Kanske träffar jag någon i kön på vägen hem."
-                    : "Jag känner ingen här än. Finns det någon i ett annat rum som också söker en vän?";
+                    ? "I’m just visiting. Maybe I’ll meet someone in the queue on my way home."
+                    : "I don’t know anyone here yet. Is someone in another room looking for a friend too?";
                 if (!talk.CanIntroduce)
                 {
-                    if (talk.Speaker.MetDay == Tower.Day) return $"”{other.Name} och jag blev vänner i dag. Nästa gång vi möts vet jag vad jag ska säga.”";
-                    return $"”{other.Name}? Vi har känt varandra sedan dag {talk.Speaker.MetDay}. Jag undrar vad min vän gör just nu.”";
+                    if (talk.Speaker.MetDay == Tower.Day) return $"“{other.Name} and I became friends today. Next time we meet I’ll know what to say.”";
+                    return $"“{other.Name}? We’ve been friends since day {talk.Speaker.MetDay}. I wonder what they’re up to.”";
                 }
-                string job = other.Role == RoomKind.Home ? "bor" : "jobbar";
-                return $"”{other.Name} {job} på plan {other.Floor}. {talk.Reason} Vill du presentera oss?”";
+                string job = other.Role == RoomKind.Home ? "lives" : "works";
+                return $"“{other.Name} {job} on floor {other.Floor}. {talk.Reason} Would you introduce us?”";
             }
         }
         public string TalkAction => Talking?.Other == null ? "" :
@@ -78,7 +79,7 @@ namespace Floor.Host
         public IReadOnlyList<Hit> Targets => targets;
         readonly List<Hit> targets = new List<Hit>(48);
         readonly bool quiet;
-        static readonly string[] Titles = { "Bygg", "Hissar", "Folk", "Kassa", "Huset" };
+        static readonly string[] Titles = { "Build", "Lifts", "People", "Cash", "Tower" };
         static readonly int[] Rates = { 1, 4, 12 };
         int card, memory = -1;
         int speed, tab, slot = 2, person, room = -1;
@@ -97,7 +98,7 @@ namespace Floor.Host
             if (!string.IsNullOrEmpty(save))
             {
                 try { Tower = Tower.Load(save); }
-                catch (FormatException) { Say("Kunde inte läsa sparfilen. Nytt spel har startats."); }
+                catch (FormatException) { Say("Could not read your save. A new game has started."); }
             }
             Tower ??= new Tower();
             slot = Next(1, 1);
@@ -125,7 +126,7 @@ namespace Floor.Host
                 if (Tower.Minute % 60 == 0) NeedsSave = true;
                 if (Tower.Minute == 0)
                     Say(Tower.Mail == Letter.Neighbours ? Tower.PostStatus :
-                        "Dag " + Tower.Day + "   ·   Gårdagens netto " + Signed(Tower.LastNet) + " kr");
+                        "Day " + Tower.Day + "   ·   Yesterday’s net " + Signed(Tower.LastNet) + " kr");
                 if (Tower.Minute == 1140 && Tower.EveningDay == Tower.Day)
                 {
                     NeedsSave = true;
@@ -140,10 +141,10 @@ namespace Floor.Host
             toastTime = 3.8f;
         }
 
-        static string Num(int amount) => amount.ToString("#,0", CultureInfo.InvariantCulture).Replace(',', ' ');
+        static string Num(int amount) => amount.ToString("#,0", CultureInfo.InvariantCulture);
         static string Signed(int value) => (value > 0 ? "+" : "") + Num(value);
-        static string Side(int id) => id % 2 == 0 ? "vänster" : "höger";
-        static string Plan(int id) => "Plan " + (id / 2) + " · " + Side(id);
+        static string Side(int id) => id % 2 == 0 ? "left" : "right";
+        static string Plan(int id) => "Floor " + (id / 2) + " · " + Side(id);
         static string Clock(int m) => (m / 60).ToString("00") + ":" + (m % 60).ToString("00");
         static float Clamp(float v, float min, float max) => Math.Max(min, Math.Min(v, max));
 
@@ -293,7 +294,7 @@ namespace Floor.Host
                 Status = ActiveCard.Title + ". " + ActiveCard.Text;
                 return;
             }
-            if (retiring && id == "back") { retiring = false; Status = "Rivning avbruten"; return; }
+            if (retiring && id == "back") { retiring = false; Status = "Demolition cancelled"; return; }
             if (id != "confirm-remove") retiring = false;
             if (restart && id != "confirm" && id != "cancel") restart = false;
             toastTime = 0;
@@ -356,40 +357,40 @@ namespace Floor.Host
                 case "build-menu": Invoke("tab-0"); return;
                 case "tab-cash": Invoke("tab-3"); return;
                 case "tab-lifts": Invoke("tab-1"); return;
-                case "pause": paused = !wasPaused; Status = paused ? "Paus" : "Spelet fortsätter"; return;
-                case "speed": speed = (speed + 1) % Rates.Length; paused = false; Status = "Hastighet " + Rates[speed]; return;
+                case "pause": paused = !wasPaused; Status = paused ? "Paused" : "Game resumed"; return;
+                case "speed": speed = (speed + 1) % Rates.Length; paused = false; Status = "Speed " + Rates[speed]; return;
                 case "up": Scroll(level * scale * 1.5f); return;
                 case "down": Scroll(-level * scale * 1.5f); return;
                 case "back": room = -1; follow = true; Status = Tower.Hint; return;
-                case "reset": restart = true; Status = "Vill du ersätta det sparade tornet?"; return;
-                case "cancel": restart = false; Status = "Du behåller tornet."; return;
+                case "reset": restart = true; Status = "Replace your saved tower?"; return;
+                case "cancel": restart = false; Status = "You kept your tower."; return;
                 case "confirm":
                     if (!restart) return;
                     Tower = new Tower(); restart = paused = false; speed = tab = person = 0;
                     room = memory = -1; slot = 2; remainder = scroll = 0; follow = true;
                     NeedsSave = true; Status = Tower.Hint; return;
-                case "upgrade": error = Tower.UpgradeLift(); result = Tower.Capacity == 6 ? "Hissarna går snabbare och rymmer sex." : "Hissarna går snabbare och rymmer åtta."; break;
-                case "lift": error = Tower.AddLift(); result = "En andra hiss är i drift."; break;
-                case "express": error = Tower.SetExpress(!Tower.Express); result = Tower.Express ? "Hiss B går direkt till övre plan." : "Båda hissarna stannar på alla plan."; break;
+                case "upgrade": error = Tower.UpgradeLift(); result = Tower.Capacity == 6 ? "The lifts are faster and now hold six people." : "The lifts are faster and now hold eight people."; break;
+                case "lift": error = Tower.AddLift(); result = "A second lift is running."; break;
+                case "express": error = Tower.SetExpress(!Tower.Express); result = Tower.Express ? "Lift B runs express to the upper floors." : "Both lifts stop on every floor."; break;
                 case "remove":
                     if (room < 2) return;
                     retiring = true;
-                    Status = "Riv " + Tower.Label(Tower.KindAt(room / 2,room % 2)) +
-                        " på " + Plan(room) + "? Dagens intäkt försvinner. Halva byggpriset återbetalas.";
+                    Status = "Remove " + Tower.Label(Tower.KindAt(room / 2,room % 2)) +
+                        " on " + Plan(room) + "? You’ll lose today’s income and get half the build cost back.";
                     return;
                 case "confirm-remove":
                     if (!retiring || room < 2) return;
                     retiring = false;
                     error = Tower.Remove(room / 2, room % 2);
-                    result = "Rummet är ledigt. Halva byggpriset återbetalt.";
+                    result = "Room cleared. Half the build cost refunded.";
                     if (error == "") { slot = room; room = -1; }
                     break;
                 case "convert":
                     if (room < 2) return;
-                    error = Tower.Convert(room / 2, room % 2); result = "Kontoret är nu en bostad.";
+                    error = Tower.Convert(room / 2, room % 2); result = "The office is now a home.";
                     break;
                 case "lobby":
-                    error = Tower.Build(RoomKind.Lobby, 0); result = "Lobbyn är klar. Välj första rummet.";
+                    error = Tower.Build(RoomKind.Lobby, 0); result = "Lobby ready. Choose your first room.";
                     break;
                 default:
                     if (slot < 2 || !id.StartsWith("build-", StringComparison.Ordinal) ||

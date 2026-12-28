@@ -35,9 +35,9 @@ namespace Floor.Simulation
                     p.Height = floor * 4;
                     p.Target = p.Origin;
                     p.State = p.Purpose = Activity.Home;
-                    p.Story = "Har precis flyttat in på plan " + floor + ".";
+                    p.Story = "Just moved in on floor " + floor + ".";
                 }
-                else p.Story = p.Visitor ? "Har hört talas om den nya adressen." : "Har fått jobb på plan " + floor + ".";
+                else p.Story = p.Visitor ? "Heard about the new place." : "Started work on floor " + floor + ".";
                 if (!p.Visitor) p.Remember(Day, p.Story);
                 people.Add(p);
             }
@@ -72,7 +72,7 @@ namespace Floor.Simulation
                         if (p.Wait > MaxWait)
                         {
                             MaxWait = p.Wait;
-                            if (MaxWait == 12) Note(p.Name + " har väntat tolv minuter på hissen.");
+                            if (MaxWait == 12) Note(p.Name + " has waited twelve minutes for the lift.");
                         }
                         if (p.Wait == 7) Meet(p);
                         break;
@@ -100,9 +100,9 @@ namespace Floor.Simulation
                 p.FriendId = other.Id;
                 other.FriendId = p.Id;
                 p.MetDay = other.MetDay = Day;
-                p.Remember(Day, "Började prata med " + other.Name + " i kön.");
-                other.Remember(Day, "Träffade " + p.Name + " i hisskön.");
-                Note(p.Name + " och " + other.Name + " lär känna varandra i kön.");
+                p.Remember(Day, "Started chatting to " + other.Name + " in the queue.");
+                other.Remember(Day, "Met " + p.Name + " in the lift queue.");
+                Note(p.Name + " and " + other.Name + " got talking in the queue.");
                 return;
             }
         }
@@ -141,7 +141,7 @@ namespace Floor.Simulation
                 {
                     p.Leg = p.Destination;
                     p.State = Activity.Stairs;
-                    p.Story = "Tar trappan till " + (p.Leg == 0 ? "lobbyn." : $"plan {p.Leg}.");
+                    p.Story = "Taking the stairs to " + (p.Leg == 0 ? "the lobby." : $"floor {p.Leg}.");
                     StairTrips++;
                     return;
                 }
@@ -165,29 +165,29 @@ namespace Floor.Simulation
                         room.Sales += price;
                         room.Revenue += price;
                         room.Visits++;
-                        p.Story = p.State == Activity.Eating ? "Fick fönsterbord och nybakat till kaffet." : "Hittade en present i butiken.";
+                        p.Story = p.State == Activity.Eating ? "Got a window seat and a warm bun with the coffee." : "Found a present in the shop.";
                         p.Happiness = Math.Min(100, p.Happiness + 2);
                     }
                     else
                     {
                         p.Until = Now + 2;
-                        p.Story = p.Savings < price ? "Sparar slantarna till en annan dag." : "Ingen vid disken ännu.";
+                        p.Story = p.Savings < price ? "Saving up for another day." : "Nobody at the counter yet.";
                     }
                     break;
                 case Activity.Resting:
                     room.Visits++;
                     p.Happiness = Math.Min(100, p.Happiness + 6);
                     p.Until = Now + 22;
-                    p.Story = "Tar en paus bland citrusträden.";
+                    p.Story = "Taking a break among the citrus trees.";
                     break;
                 case Activity.Home:
-                    p.Story = room.Noise >= 12 ? "Hör grannarna genom väggen igen." : "Äntligen hemma. Sätter på te.";
+                    p.Story = room.Noise >= 12 ? "Can hear the neighbours through the wall again." : "Home at last. Time to put the kettle on.";
                     break;
                 case Activity.Working:
-                    p.Story = p.Role == RoomKind.Office ? "Har slagit sig ned vid sitt skrivbord." : "Har öppnat för dagens kunder.";
+                    p.Story = p.Role == RoomKind.Office ? "Settled in at the desk." : "Opened up for the day.";
                     break;
                 case Activity.Away:
-                    if (p.Resident) p.Story = "Pendlar till ett jobb på andra sidan älven.";
+                    if (p.Resident) p.Story = "Commutes to work across the river.";
                     break;
             }
         }

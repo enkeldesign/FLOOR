@@ -8,7 +8,8 @@ namespace Floor.Simulation
     {
         // Canonical little-endian save. V3 extends the room array and stores the director decisions. Bounded by building capacity, never by play time.
         // Store passenger order, pending journeys, per-room balances and daily counters.
-        private const int Version = 3;
+        // V4 has the same layout as V3 and stores history in English.
+        private const int Version = 4;
         private const int MaxBytes = 65536;
 
         public string Save()
@@ -57,7 +58,7 @@ namespace Floor.Simulation
             w.Write((int)Evening); w.Write(EveningDay); w.Write(EveningCount);
             w.Write(evenings); w.Write(StairTrips);
             w.Flush();
-            if (stream.Length + 4 > MaxBytes) throw new FormatException("Tornet är för stort.");
+            if (stream.Length + 4 > MaxBytes) throw new FormatException("The tower is too large to save.");
             w.Write(Checksum(stream.GetBuffer(), (int)stream.Length));
             return System.Convert.ToBase64String(stream.ToArray());
         }
@@ -72,13 +73,13 @@ namespace Floor.Simulation
 
         private static void Check(bool ok)
         {
-            if (!ok) throw new FormatException("Sparfilen går inte att läsa.");
+            if (!ok) throw new FormatException("Could not read the save file.");
         }
 
         public static Tower Load(string save)
         {
             if (string.IsNullOrEmpty(save) || save.Length > MaxBytes * 2)
-                throw new FormatException("Sparfilen är tom eller för stor.");
+                throw new FormatException("The save file is empty or too large.");
             try
             {
                 byte[] bytes = System.Convert.FromBase64String(save);
@@ -97,7 +98,7 @@ namespace Floor.Simulation
             }
             catch (Exception ex) when (ex is IOException || ex is ArgumentException || ex is OverflowException)
             {
-                throw new FormatException("Ogiltig sparfil.", ex);
+                throw new FormatException("Invalid save file.", ex);
             }
         }
 
@@ -108,6 +109,15 @@ namespace Floor.Simulation
                 int n = reader.ReadInt32();
                 Check(n >= min && n <= max);
                 return n;
+            }
+
+            string History(int limit)
+            {
+                string text = reader.ReadString();
+                Check(text.Length <= limit);
+                if (version < 4) text = LegacyText.Translate(text);
+                Check(text.Length <= limit);
+                return text;
             }
 
             int oldCeiling = version < 3 ? 8 : MaxFloor;
@@ -142,9 +152,9 @@ namespace Floor.Simulation
                     Target = Number(0, Top * 2 + 1), QueueTime = Number(0, Now), Step = Number(0, 2),
                     Until = Number(), Leg = Number(0, Top), ScheduleDay = Number(0, Day),
                     Wait = Number(), Happiness = Number(0, 100), Savings = Number(0, 9999),
-                    FriendId = Number(0, nextId - 1), Story = reader.ReadString()
+                    FriendId = Number(0, nextId - 1), Story = History(128)
                 };
-                Check(p.Story.Length <= 128 && p.Role == rooms[p.Origin].Kind);
+                Check(p.Role == rooms[p.Origin].Kind);
                 Check(p.State == Activity.Riding || p.State == Activity.Stairs || p.Height % 4 == 0);
                 if (p.State == Activity.Waiting) Check(p.Height != p.Destination * 4);
                 people.Add(p);
@@ -175,11 +185,7 @@ namespace Floor.Simulation
                 if (p.State == Activity.Riding) Check(lifts.Exists(car => car.Riders.Contains(p)));
             int notes = Number(0, 6);
             for (int i = 0; i < notes; i++)
-            {
-                string note = reader.ReadString();
-                Check(note.Length <= 192);
-                journal.Add(note);
-            }
+                journal.Add(History(192));
             if (version >= 2)
             {
                 Flex = reader.ReadBoolean(); Controls = reader.ReadBoolean();
@@ -191,8 +197,7 @@ namespace Floor.Simulation
                 LastEnergy = Number(0, maxPower * 24);
                 LastSaving = Number(0, maxSaving * 24);
                 LastPeak = Number();
-                Paper = reader.ReadString();
-                Check(Paper.Length <= 192);
+                Paper = History(192);
                 for (int i = 0; i < roomCount; i++)
                 {
                     Room room = rooms[i];
@@ -205,11 +210,7 @@ namespace Floor.Simulation
                     p.FlexToday = reader.ReadBoolean();
                     int memories = Number(0, 3);
                     for (int i = 0; i < memories; i++)
-                    {
-                        string entry = reader.ReadString();
-                        Check(entry.Length <= 128);
-                        p.memories.Add(entry);
-                    }
+                        p.memories.Add(History(128));
                 }
             }
             if (version >= 3)

@@ -40,25 +40,25 @@ namespace Floor.Simulation
         {
             get
             {
-                if (Top == -1) return "Börja på markplan. Bygg en lobby med hiss.";
-                if (Top == 0) return "Bygg en bostad eller ett kontor på plan 1 för hyresintäkter.";
+                if (Top == -1) return "Start at street level. Build a lobby with a lift.";
+                if (Top == 0) return "Build a home or office on floor 1 to earn rent.";
                 if (Mail != Letter.None) return PostStatus;
                 if (Waiting >= 4 || MeanWait > 7)
                 {
-                    if (!Upgraded) return "Hisskö! Uppgradera för tre platser till och dubbel fart.";
-                    if (lifts.Count == 1) return "Köerna växer. En andra hiss kan avlasta rusningen.";
+                    if (!Upgraded) return "Long queue? Double lift speed and add three places.";
+                    if (lifts.Count == 1) return "Queues are growing. A second lift could help.";
                     if (Top >= 4) return Express
-                        ? "Ojämna köer? Låt båda hissarna stanna på alla plan."
-                        : "Prova express. Hiss B kör förbi de tre nedersta planen.";
+                        ? "Uneven queues? Let both lifts serve every floor."
+                        : "Try express. Lift B skips floors 1 to 3.";
                 }
-                if (!HasTenant) return "Bygg en bostad eller ett kontor för att täcka driften.";
-                if (LoudHome) return "Buller sänker hyran. En vinterträdgård dämpar ljud intill.";
-                if (Day == 1 && Minute > 1240) return "Vid midnatt bokförs hyror, försäljning och drift.";
-                if (Stars == 1) return "Två uthyrda lokaler och ett överskott ger två stjärnor.";
-                if (Stars == 2) return "Tre typer av hyresgäster och högst 12 min kö i snitt.";
-                if (Stars == 3) return "Fyra typer, fem plan, +1 200 per dag och högst 8 min kö.";
-                if (Stars == 4) return "Alla typer, åtta plan, vintergrönt, +1 600 och max 6 min kö.";
-                return "Fem stjärnor! Följ kvällsruschen när grannarna kommer hem.";
+                if (!HasTenant) return "Build a home or office to cover running costs.";
+                if (LoudHome) return "Noise cuts rent. A winter garden nearby helps.";
+                if (Day == 1 && Minute > 1240) return "Rent, sales and expenses go on the books at midnight.";
+                if (Stars == 1) return "Earn two stars with two tenants and a profit.";
+                if (Stars == 2) return "Three tenant types and a mean wait of 12 min or less.";
+                if (Stars == 3) return "Four types, five floors, +1,200 a day, max 8 min average.";
+                if (Stars == 4) return "All types, eight floors, a garden, +1,600, max 6 min average.";
+                return "Five stars! Watch the evening rush as people come home.";
             }
         }
 
@@ -70,22 +70,22 @@ namespace Floor.Simulation
             // The first small lease can be financed even after a loss-making rebuild.
             // Cash still goes negative and must recover before any further investment.
             if (!HasTenant && firstTenant && cost <= Price(RoomKind.Home)) return "";
-            if (Cash < cost) return "Det saknas " + (cost - Cash) + " kr.";
+            if (Cash < cost) return "You need another " + (cost - Cash) + " kr.";
             if (!HasTenant && !firstTenant && Cash - cost < Price(RoomKind.Home))
-                return "Spara 1 800 kr till första hyresgästen.";
+                return "Keep 1,800 kr for your first tenant.";
             return "";
         }
 
         public string Build(RoomKind kind, int floor, int wing = 0)
         {
             int price = Price(kind);
-            if (price == 0) return "Välj vad du vill bygga.";
+            if (price == 0) return "Choose a room to build.";
             if (floor < 0 || floor > FloorLimit || wing < 0 || wing > 1)
-                return "Välj en plats mellan markplan och plan " + FloorLimit + ".";
-            if (Top == -1 && kind != RoomKind.Lobby) return "Bygg först en lobby på markplan.";
-            if ((floor == 0) != (kind == RoomKind.Lobby)) return "Markplan är avsett för lobbyn.";
-            if (floor > Top + 1) return "Bygg på plan " + (Top + 1) + " först.";
-            if (KindAt(floor, wing) != RoomKind.Empty) return "Här finns redan ett rum.";
+                return "Choose a spot between the ground floor and floor " + FloorLimit + ".";
+            if (Top == -1 && kind != RoomKind.Lobby) return "Build a lobby on the ground floor first.";
+            if ((floor == 0) != (kind == RoomKind.Lobby)) return "The ground floor is for the lobby.";
+            if (floor > Top + 1) return "Build on floor " + (Top + 1) + " first.";
+            if (KindAt(floor, wing) != RoomKind.Empty) return "There’s already a room here.";
             string error = CheckFunds(price, Rent(kind) > 0);
             if (error.Length != 0) return error;
 
@@ -97,50 +97,50 @@ namespace Floor.Simulation
             if (kind == RoomKind.Lobby) lifts.Add(new Lift(450));
             else Populate(kind, floor, wing);
             RefreshRents();
-            Note(Label(kind) + (floor == 0 ? " med hiss klar." : " öppnar på plan " + floor + "."));
+            Note(Label(kind) + (floor == 0 ? " and lift ready." : " opens on floor " + floor + "."));
             return "";
         }
 
         public string UpgradeLift()
         {
-            if (Top < 0) return "Bygg först en lobby med hiss.";
-            if (Upgraded) return $"Hissarna har redan {Capacity} platser.";
+            if (Top < 0) return "Build a lobby with a lift first.";
+            if (Upgraded) return $"Each lift already holds {Capacity} people.";
             string error = CheckFunds(UpgradePrice);
             if (error.Length != 0) return error;
             Cash -= UpgradePrice;
             Upgraded = true;
-            Note($"Nya hissmotorer och plats för {Capacity} per korg.");
+            Note($"New motors fitted. Each lift now holds {Capacity}.");
             return "";
         }
 
         public string AddLift()
         {
-            if (Top < 0) return "Bygg först en lobby med hiss.";
-            if (lifts.Count == 2) return "Båda hisschakten används.";
+            if (Top < 0) return "Build a lobby with a lift first.";
+            if (lifts.Count == 2) return "Both lift shafts are in use.";
             string error = CheckFunds(LiftPrice);
             if (error.Length != 0) return error;
             Cash -= LiftPrice;
             lifts.Add(new Lift(550));
-            Note("Hiss B är i drift.");
+            Note("Lift B is running.");
             return "";
         }
 
         public string SetExpress(bool on)
         {
             if (on && (lifts.Count != 2 || Top < 4))
-                return "Express kräver två hissar och minst fyra plan.";
+                return "Express needs two lifts and at least four floors.";
             if (on != Express)
             {
                 Express = on;
                 foreach (Lift car in lifts) car.Pickup = 0;
-                Note(on ? "Hiss B kör express till plan 4 och uppåt." : "Båda hissarna stannar på alla plan.");
+                Note(on ? "Lift B runs express to floor 4 and above." : "Both lifts stop on every floor.");
             }
             return "";
         }
 
         public string Convert(int floor, int wing)
         {
-            if (KindAt(floor, wing) != RoomKind.Office) return "Endast kontor kan bli bostäder.";
+            if (KindAt(floor, wing) != RoomKind.Office) return "Only offices can be converted into homes.";
             string error = CheckFunds(ConversionPrice);
             if (error.Length != 0) return error;
             Cash -= ConversionPrice;
@@ -152,14 +152,14 @@ namespace Floor.Simulation
             room.Kind = RoomKind.Home;
             Populate(RoomKind.Home, floor, wing);
             RefreshRents();
-            Note("Ett kontor på plan " + floor + " blir hem åt tre grannar.");
+            Note("An office on floor " + floor + " is now home to three neighbours.");
             return "";
         }
 
         public string Remove(int floor, int wing)
         {
             RoomKind kind = KindAt(floor, wing);
-            if (kind == RoomKind.Lobby || kind == RoomKind.Empty) return "Välj en befintlig lokal ovanför lobbyn.";
+            if (kind == RoomKind.Lobby || kind == RoomKind.Empty) return "Choose an occupied room above the lobby.";
             int id = 2 * floor + wing;
             Vacate(id);
             // The structural slab stays in place. Surrender today's rent and recover half the fit-out.
@@ -167,7 +167,7 @@ namespace Floor.Simulation
             int refund = Price(kind) / 2;
             Cash += refund;
             RefreshRents();
-            Note(Label(kind) + " avvecklas på plan " + floor + ". Återfår " + refund + " kr.");
+            Note(Label(kind) + " closed on floor " + floor + ". Refund of " + refund + " kr.");
             return "";
         }
 
@@ -186,7 +186,7 @@ namespace Floor.Simulation
                 if (p.FriendId != 0 && !people.Exists(friend => friend.Id == p.FriendId))
                 {
                     p.FriendId = p.MetDay = 0;
-                    p.Remember(Day, "Tog farväl av en vän som lämnade huset.");
+                    p.Remember(Day, "Said goodbye to a friend who left the tower.");
                 }
                 if (p.Target != id) continue;
                 // Keep a passenger aboard until their promised stop. Visitors elsewhere
@@ -195,7 +195,7 @@ namespace Floor.Simulation
                 p.Purpose = p.Resident ? Activity.Home : Activity.Working;
                 p.Wait = 0;
                 if (p.State != Activity.Riding && p.State != Activity.Stairs) p.State = Activity.Walking;
-                p.Story = "Fick vända om när lokalen stängde.";
+                p.Story = "Had to turn back when the place closed.";
             }
             CountQueue();
         }
@@ -203,7 +203,7 @@ namespace Floor.Simulation
         private void Note(string message)
         {
             if (journal.Count == 6) journal.RemoveAt(5);
-            journal.Insert(0, "Dag " + Day + " · " + (Minute / 60).ToString("00") + ":" +
+            journal.Insert(0, "Day " + Day + " · " + (Minute / 60).ToString("00") + ":" +
                 (Minute % 60).ToString("00") + "  " + message);
         }
 
@@ -265,8 +265,8 @@ namespace Floor.Simulation
             Publish();
             Day++;
             Minute = 0;
-            Note("Dagens netto " + (LastNet >= 0 ? "+" : "") + LastNet + " kr. Medelkö " + MeanWait + " min.");
-            if (Stars != before) Note("Tornet får " + Stars + " stjärnor!");
+            Note("Daily net " + (LastNet >= 0 ? "+" : "") + LastNet + " kr. Average wait " + MeanWait + " min.");
+            if (Stars != before) Note("The tower earned " + Stars + " stars!");
             totalWait = Trips = MaxWait = StairTrips = 0;
             foreach (Room room in rooms)
             {

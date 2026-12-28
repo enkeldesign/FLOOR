@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="sv">
+<html lang="en-GB">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -13,11 +13,11 @@
   <div id="cover">
     <img height="65" width="65" src="./tower.svg" alt="">
     <strong>Floor Stories</strong>
-    <p id="loading" role="status">Öppnar kvarteret…</p>
-    <button id="retry" hidden>Försök igen</button>
-    <noscript>Spelet behöver JavaScript och WebAssembly.</noscript>
+    <p id="loading" role="status">Opening the neighbourhood…</p>
+    <button id="retry" hidden>Try again</button>
+    <noscript>The game needs JavaScript and WebAssembly.</noscript>
   </div>
-  <div id="demo" hidden>Provtorn · Sparas inte <a href="./?torn=1">Till mitt torn →</a></div>
+  <div id="demo" hidden>Demo tower · Not saved <a href="./?tower=1">Go to my tower →</a></div>
   <main id="stage" hidden>
     <canvas id="city" aria-hidden="true"></canvas>
     <header>
@@ -25,46 +25,46 @@
       <div id="mode"></div>
       <p id="numbers" class="inText"></p>
     </header>
-    <div id="clock" role="group" aria-label="Speltid"></div>
-    <div id="navigation" role="group" aria-label="Tornvy"></div>
-    <div id="panels" role="group" aria-label="Välj panel"></div>
+    <div id="clock" role="group" aria-label="Game time"></div>
+    <div id="navigation" role="group" aria-label="Tower view"></div>
+    <div id="panels" role="group" aria-label="Choose a panel"></div>
     <p id="feedback" role="status" aria-atomic="true"></p>
     <p class="inText" id="selection"></p>
-    <div id="actions" role="group" aria-label="Åtgärder"></div>
+    <div id="actions" role="group" aria-label="Actions"></div>
     <div class="inText">
       <p id="hint"></p>
       <details>
-        <summary>Tangentbord och spelhjälp</summary>
-        <label><input id="shortcuts" type="checkbox" checked> Använd kortkommandon</label>
+        <summary>Keyboard controls and game help</summary>
+        <label><input id="shortcuts" type="checkbox" checked> Enable keyboard shortcuts</label>
         <ul>
-          <li><kbd>P</kbd> pausar eller fortsätter. <kbd>+</kbd> och <kbd>−</kbd> växlar hastighet.</li>
-          <li><kbd>1</kbd> till <kbd>5</kbd> väljer byggmeny, hissar, folk, kassa eller huset.</li>
-          <li>Vänster och höger byter ledigt rum, person eller sida i huset. <kbd>Esc</kbd> går tillbaka.</li>
-          <li>I bildläget flyttar upp och ned kameran. <kbd>Home</kbd> och <kbd>End</kbd> visar lobbyn och taket.</li>
+          <li><kbd>P</kbd> pauses or resumes the game. <kbd>+</kbd> and <kbd>−</kbd> change the speed.</li>
+          <li><kbd>1</kbd> to <kbd>5</kbd> open Build, Lifts, People, Cash or Tower.</li>
+          <li>Use the left and right arrows to browse vacant rooms, people or tower pages. <kbd>Esc</kbd> takes you back.</li>
+          <li>In picture view, the up and down arrows move the camera. <kbd>Home</kbd> and <kbd>End</kbd> take you to the lobby and the roof.</li>
         </ul>
-        <p>Bygg en lobby och välj sedan rum. Lokaler och bostäder ger hyra, butiker och kaféer får även intäkter från besök. Långa hissköer minskar nöjdheten. Dagens resultat bokförs vid midnatt.</p>
-        <p id="offline">Spelet kan användas så länge sidan är öppen.</p>
-        <p id="save-help">Ditt torn sparas i den här webbläsaren. När du lämnar sidan stannar tiden.</p>
+        <p>Build a lobby, then choose your rooms. Homes and businesses pay rent. Shops and cafés also earn money from visitors. Long lift queues lower happiness. The books close at midnight.</p>
+        <p id="offline">You can play as long as this page stays open.</p>
+        <p id="save-help">Your tower is saved in this browser. Time stops when you leave.</p>
       </details>
       <details id="transfer">
-        <summary>Flytta eller säkerhetskopiera tornet</summary>
-        <p>Spara en fil och öppna den på en annan enhet. Filen innehåller hela tornet. Inget skickas till en server.</p>
-        <button id="export" type="button">Spara som fil</button>
-        <label for="import">Öppna en tornfil</label>
+        <summary>Move or back up your tower</summary>
+        <p>Save a file and open it on another device. The file contains your entire tower. It stays on your device.</p>
+        <button id="export" type="button">Save to file</button>
+        <label for="import">Open a tower file</label>
         <input id="import" type="file" accept=".json,application/json">
         <p id="file-result" aria-live="polite"></p>
         <div id="adopt" hidden>
-          <button type="button" id="keep">Behåll nuvarande torn</button>
-          <button type="button" id="replace">Ersätt med tornet i filen</button>
+          <button type="button" id="keep">Keep current tower</button>
+          <button type="button" id="replace">Use tower from file</button>
         </div>
-        <button id="recover" type="button" hidden>Visa föregående sparning</button>
+        <button id="recover" type="button" hidden>Show previous save</button>
       </details>
-      <section><h2>Hissar</h2><p id="lifts"></p></section>
-      <section><h2>Ekonomi</h2><p id="money"></p></section>
-      <section><h2>Våningar</h2><ul id="rooms"></ul></section>
-      <section><h2>Kajbladet</h2><p id="paper"></p></section>
-      <section><h2>I kvarteret</h2><ol id="journal"></ol></section>
-      <section><h2>Folk</h2><ul id="people"></ul></section>
+      <section><h2>Lifts</h2><p id="lifts"></p></section>
+      <section><h2>Finances</h2><p id="money"></p></section>
+      <section><h2>Floors</h2><ul id="rooms"></ul></section>
+      <section><h2>The Quay Times</h2><p id="paper"></p></section>
+      <section><h2>Around the tower</h2><ol id="journal"></ol></section>
+      <section><h2>People</h2><ul id="people"></ul></section>
     </div>
   </main>
   <dialog id="dialogue" aria-labelledby="speaker" aria-describedby="situation source answer privacy">
@@ -81,10 +81,10 @@
         <p id="source"></p>
         <p id="answer"></p>
       </div>
-      <p id="privacy">När du frågar får Cloudflare en kod för situationen, vänskapen och tonen. Namn och sparfil stannar här.</p>
-      <button id="ask" type="button" autofocus>Vad tänker du på?</button>
+      <p id="privacy">When you ask, Cloudflare gets a code for the situation, friendship and tone. Names and your save stay on this device.</p>
+      <button id="ask" type="button" autofocus>What’s on your mind?</button>
       <button id="line-home" type="button" hidden></button>
-      <button id="leave" type="button">Tillbaka till samtalet</button>
+      <button id="leave" type="button">Back to the conversation</button>
     </div>
   </dialog>
   <p id="warning" role="alert" hidden></p>

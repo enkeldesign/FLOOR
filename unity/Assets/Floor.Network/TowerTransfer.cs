@@ -31,7 +31,7 @@ namespace Floor.Network
             Checkpoint actual = Capture(restored);
             if (actual.day != day || actual.floors != floors || actual.people != people ||
                 actual.waitMinutes != wait || actual.trigger != trigger)
-                throw new FormatException("Uppgifterna stämmer inte med tornet.");
+                throw new FormatException("The details do not match the tower.");
             return restored;
         }
 
@@ -47,7 +47,7 @@ namespace Floor.Network
         {
             if (remote == null || minRevision < 0 || remote.revision < Math.Max(1, minRevision) ||
                 remote.catchupMinutes < 0 || remote.catchupMinutes > 120 || remote.catchupMinutes % 30 != 0)
-                throw new FormatException("Okänd eller för gammal version.");
+                throw new FormatException("Unknown or outdated version.");
             Tower candidate = Decode(remote.save, remote.day, remote.floors, remote.people,
                 remote.waitMinutes, remote.trigger);
             for (int i = 0; i < remote.catchupMinutes; i++) candidate.Tick();

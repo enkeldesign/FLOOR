@@ -55,7 +55,7 @@ namespace Floor.Host
                 }
                 float lx=Math.Max(11,left-14*unit);
                 R(lx-10,sy+level*.5f-10,20,20,Ink,6,.94f);
-                Center(i==0?"E":i.ToString(),lx,sy+level*.5f,12,Paper);
+                Center(i==0?"G":i.ToString(),lx,sy+level*.5f,12,Paper);
             }
             wx=left; wy=roof;
             Block(-4,-5,448,6,Frame,1);
@@ -212,7 +212,7 @@ namespace Floor.Host
             if (selected)
             {
                 Block(36,17,96,32,edge,8);
-                Mark("Bygg här",84,33,15,Dark);
+                Mark("Build here",84,33,15,Dark);
             }
             else
             {
@@ -221,7 +221,7 @@ namespace Floor.Host
                 Block(77,32,14,2,Ink);
             }
             if (wy+10*unit>=stageTop && wy+56*unit<=stageTop+stageH)
-                Target("room-"+id,"Välj "+Plan(id),wx,wy,168*unit,67*unit,selected);
+                Target("room-"+id,"Choose "+Plan(id),wx,wy,168*unit,67*unit,selected);
         }
 
         void Interior(RoomKind type,int floor,int side)
@@ -316,7 +316,7 @@ namespace Floor.Host
                 case RoomKind.Cafe:
                     Window(84,8,75,35);
                     Block(10,9,51,25,Wood,1); Block(12,11,47,21,Ink);
-                    Mark("KAFÉ",35,21,12,Paper);
+                    Mark("CAFÉ",35,21,12,Paper);
                     Block(6,42,72,21,Wood,1); Block(4,40,76,4,Paper,1);
                     Block(14,32,20,8,0xA78363,1);
                     for(int j=0;j<4;j++) Disc(49+j*7,37,3,Gold);

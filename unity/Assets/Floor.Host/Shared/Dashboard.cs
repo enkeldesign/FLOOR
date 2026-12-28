@@ -63,8 +63,8 @@ namespace Floor.Host
             Chevron(x+19,y+23,0,-1,scroll >= maxScroll-1 ? 0x85A09D : White);
             Chevron(x+19,y+67,0,1,scroll <= 1 ? 0x85A09D : White);
             R(x+10,y+44,19,1,Ink2);
-            Target("up","Visa högre plan",x,y,43,45);
-            Target("down","Visa lägre plan",x,y+45,43,45);
+            Target("up","Show higher floors",x,y,43,45);
+            Target("down","Show lower floors",x,y+45,43,45);
         }
         void Toast()
         {
@@ -91,9 +91,9 @@ namespace Floor.Host
                     Dot(ax-9,21+i*6,1.4f,Fog);
                     R(ax-4,20+i*6,14,2,Fog,1);
                 }
-                Target("access","Textversion och tangentbord",ax-22,5,44,44);
+                Target("access","Text view and keyboard help",ax-22,5,44,44);
             }
-            T("Dag " + Tower.Day,x+w-138,17,12,Fog,false,0);
+            T("Day " + Tower.Day,x+w-138,17,12,Fog,false,0);
             Center(Clock(Tower.Minute),x+w-138,35,17,Paper);
             R(x+w-104,6,42,42,Ink2,12);
             if (Paused)
@@ -106,21 +106,21 @@ namespace Floor.Host
                 R(x+w-89,19,4,16,Paper,1);
                 R(x+w-81,19,4,16,Paper,1);
             }
-            Target("pause", Paused ? "Fortsätt" : "Pausa", x+w-105,4,44,46);
+            Target("pause", Paused ? "Resume" : "Pause", x+w-105,4,44,46);
             R(x+w-57,6,44,42,Gold,12);
             Center(Rates[speed] + "×", x+w-35,27,16,Dark);
-            Target("speed", "Hastighet " + Rates[speed] + "×. Växla", x+w-58,4,48,46);
+            Target("speed", "Speed " + Rates[speed] + "×. Change speed", x+w-58,4,48,46);
             R(x,54,w,head-54,Ink);
             float my=(54+head)*.5f;
             float a = x+17, b=x+w*.43f, c=x+w*.73f;
-            T("Kassa",a,my-10,12,Fog);
+            T("Cash",a,my-10,12,Fog);
             T(Num(Tower.Cash)+" kr",a,my+9,Tower.Cash>999999 ? 15 : 17,Tower.Cash<0 ? 0xFFB7A1 : Paper,true);
-            T("Hisskö",b,my-10,12,Fog);
-            T(Tower.Waiting+" pers.",b,my+9,16,Tower.Waiting>3?Gold:Paper,true);
-            T("Betyg",c,my-10,12,Fog);
+            T("Lift queue",b,my-10,12,Fog);
+            T(Tower.Waiting+" waiting",b,my+9,16,Tower.Waiting>3?Gold:Paper,true);
+            T("Rating",c,my-10,12,Fog);
             for (int i=0;i<5;i++) Star(c+6+i*15,my+9,5.25f,i<Tower.Stars ? Gold:0x68817E);
-            Target("tab-cash","Kassa " + Num(Tower.Cash) + " kronor. Visa ekonomi",x,54,w*.4f,head-54);
-            Target("tab-lifts","Hisskö " + Tower.Waiting + " personer. Visa hissar",x+w*.4f,54,w*.3f,head-54);
+            Target("tab-cash","Cash " + Num(Tower.Cash) + " kronor. View finances",x,54,w*.4f,head-54);
+            Target("tab-lifts","Lift queue. " + Tower.Waiting + " waiting. View lifts",x+w*.4f,54,w*.3f,head-54);
             R(x,panelY,w,H-panelY,Paper);
             float tw = w/Titles.Length;
             if (!restart)
@@ -150,19 +150,19 @@ namespace Floor.Host
             float px = x + 15, py = panelY + 48, pw = w - 30, ph = body - 48;
             if (restart)
             {
-                T("Börja om?",px,py,22,Dark,true);
-                Wrap("Om du börjar om ersätts ditt sparade torn med en tom tomt.",px,py+34,pw,15);
-                Button("cancel","Behåll tornet",px,py+88,pw/2-4,48);
-                Button("confirm","Börja om",px+pw/2+4,py+88,pw/2-4,48,Rust,White);
+                T("Start over?",px,py,22,Dark,true);
+                Wrap(IsDemo ? "Start the demo again on an empty plot?" : "Starting over replaces your saved tower with an empty plot.",px,py+34,pw,15);
+                Button("cancel","Keep tower",px,py+88,pw/2-4,48);
+                Button("confirm","Start over",px+pw/2+4,py+88,pw/2-4,48,Rust,White);
             }
             else if (Tower.Top < 0 && tab < 3)
             {
-                T(tab == 0 ? "En tomt vid vattnet" : tab == 1 ? "Första hissen ingår" : "Här är det ännu tyst",px,py+27,23,Dark,true);
-                string desc = tab == 0 ? "Bygg en lobby med hiss. Sedan väljer du vad som ska finnas på varje plan." :
-                    tab == 1 ? "Bygg lobbyn först. Här kan du sedan göra hissen snabbare och öppna ett andra schakt." :
-                    "När du bygger rum flyttar folk in. Här kan du följa deras dag från första hissresan.";
+                T(tab == 0 ? "A plot by the river" : tab == 1 ? "First lift included" : "All quiet for now",px,py+27,23,Dark,true);
+                string desc = tab == 0 ? "Build a lobby with a lift. Then choose what goes on each floor." :
+                    tab == 1 ? "Build the lobby first. You can then speed up the lift and open a second shaft." :
+                    "People move in as you build. Follow their day from their very first lift ride.";
                 Wrap(desc,px,py+58,pw,15,3);
-                Button("lobby","Bygg lobby   ·   "+Num(Tower.Price(RoomKind.Lobby))+" kr",px,py+ph-68,pw,54,Pine,White);
+                Button("lobby","Build lobby   ·   "+Num(Tower.Price(RoomKind.Lobby))+" kr",px,py+ph-68,pw,54,Pine,White);
             }
             else if (tab==0) BuildPanel(px,py,pw,ph);
             else if (tab==1) LiftPanel(px,py,pw,ph);
@@ -171,7 +171,7 @@ namespace Floor.Host
             else
             {
                 var page = ActiveCard;
-                Picker(px,py,pw,page.Title,"sida i huset");
+                Picker(px,py,pw,page.Title,"tower page");
                 Wrap(page.Text,px,py+64,pw,14,4,Ink);
                 if (page.Alternative != "")
                 {
@@ -187,17 +187,17 @@ namespace Floor.Host
                     Vote(page.Alternative,page.OtherLabel,px+half+8,reply!="");
                 }
                 else if (card == Tower.PostCard && slot >= 2 && Tower.Transit != TransitPlan.None)
-                    Button("build-menu","Till byggmenyn",px,py+ph-58,pw,46,Pine,White);
+                    Button("build-menu","Back to building",px,py+ph-58,pw,46,Pine,White);
                 else if (page.Action != "")
                     Button("decide-"+page.Action,page.Label,px,py+ph-58,pw,46,Pine,White);
-                else Center((card+1)+" av "+Tower.CardCount,px+pw/2,py+ph-26,13,Soft,false);
+                else Center((card+1)+" of "+Tower.CardCount,px+pw/2,py+ph-26,13,Soft,false);
             }
 
             if (split && H > py + ph + 82)
             {
                 float y = py+ph+16;
                 R(px,y,pw,1,0xD4CAB4);
-                T("I kvarteret",px,y+26,15,Dark,true);
+                T("Around the tower",px,y+26,15,Dark,true);
                 Wrap(Tower.Hint,px,y+51,pw,14,3);
                 y += 118;
                 foreach(string entry in Tower.Journal)
@@ -255,8 +255,8 @@ namespace Floor.Host
             R(x,y+4,44,40,Cream,10); R(x+w-44,y+4,44,40,Cream,10);
             Chevron(x+22,y+24,-1,0,Ink); Chevron(x+w-22,y+24,1,0,Ink);
             Center(heading,x+w/2,y+24,17,Ink);
-            Target("prev","Föregående "+element,x,y,44,48);
-            Target("next","Nästa "+element,x+w-44,y,44,48);
+            Target("prev","Previous "+element,x,y,44,48);
+            Target("next","Next "+element,x+w-44,y,44,48);
         }
 
         void BuildPanel(float x,float y,float w,float h)
@@ -268,28 +268,28 @@ namespace Floor.Host
                 T(Plan(room),x+w,y+23,14,Soft,false,1);
                 if (retiring)
                 {
-                    Wrap("Riva rummet? Hyresgästerna lämnar huset. Dagens intäkt försvinner och du får tillbaka halva byggpriset.",x,y+58,w,14,4);
-                    Button("back","Avbryt",x,y+h-62,100,48);
-                    Button("confirm-remove","Riv · +"+Num(Tower.Price(r.Kind)/2)+" kr",x+108,y+h-62,w-108,48,Rust,White);
+                    Wrap("Remove this room? Tenants move out. You lose today’s income and get half the build cost back.",x,y+58,w,14,4);
+                    Button("back","Cancel",x,y+h-62,100,48);
+                    Button("confirm-remove","Remove · +"+Num(Tower.Price(r.Kind)/2)+" kr",x+108,y+h-62,w-108,48,Rust,White);
                     return;
                 }
-                T("Intäkter idag",x,y+58,14); T(Num(r.Revenue)+" kr",x+w,y+58,15,Pine,true,1);
-                T("Drift per dygn",x,y+80,14); T(Num(r.Cost)+" kr",x+w,y+80,15,Ink,true,1);
-                T("Besök idag",x,y+102,14); T(r.Visits.ToString(),x+w,y+102,15,Ink,true,1);
-                Button("back","Tillbaka",x,y+h-62,79,48);
+                T("Income today",x,y+58,14); T(Num(r.Revenue)+" kr",x+w,y+58,15,Pine,true,1);
+                T("Daily upkeep",x,y+80,14); T(Num(r.Cost)+" kr",x+w,y+80,15,Ink,true,1);
+                T("Visits today",x,y+102,14); T(r.Visits.ToString(),x+w,y+102,15,Ink,true,1);
+                Button("back","Back",x,y+h-62,79,48);
                 if (r.Kind==RoomKind.Office)
-                    Button("convert","Bostad · "+Num(Tower.ConversionPrice)+" kr",x+85,y+h-62,w-169,48,Pine,White);
-                Button("remove","Riv rum",x+w-78,y+h-62,78,48,Cream,Rust);
+                    Button("convert","Home · "+Num(Tower.ConversionPrice)+" kr",x+85,y+h-62,w-169,48,Pine,White);
+                Button("remove","Remove",x+w-78,y+h-62,78,48,Cream,Rust);
                 return;
             }
             if (slot < 2)
             {
-                T(Tower.Mail != Letter.None ? "Ett brev till dig" : "Tornet är fullt",x,y+27,22,Ink,true);
+                T(Tower.Mail != Letter.None ? "You have mail" : "Tower full",x,y+27,22,Ink,true);
                 Wrap(Tower.PostStatus,x,y+58,w,15,3);
-                Button("post",Tower.Mail != Letter.None ? "Öppna Husposten" : "Visa Husposten",x,y+h-62,w,48,Pine,White);
+                Button("post",Tower.Mail != Letter.None ? "Open tower mail" : "View tower mail",x,y+h-62,w,48,Pine,White);
                 return;
             }
-            Picker(x,y,w,Plan(slot),"lediga rum");
+            Picker(x,y,w,Plan(slot),"vacant room");
             float by = y + 53, bh = Clamp(h-99,76,108), bw = (w-20)/5;
             for (int i=0;i<5;i++)
             {
@@ -297,11 +297,11 @@ namespace Floor.Host
                 float bx = x + i * (bw+5), cx=bx+bw/2;
                 R(bx,by,bw,bh,Cream,9);
                 TileIcon(i,cx,by+(bh-40)/2);
-                string label = kind==RoomKind.Garden?"Park":Tower.Label(kind);
+                string label = kind==RoomKind.Garden?"Garden":Tower.Label(kind);
                 int price=Tower.Price(kind);
                 Center(label,cx,by+bh-32,bw<62?13:14);
                 Center(Num(price),cx,by+bh-14,13,price<=Tower.Cash?Pine:Rust);
-                Target("build-"+(i+2),"Bygg "+Tower.Label(kind)+", "+price+" kronor. "+Plan(slot),bx,by,bw,bh);
+                Target("build-"+(i+2),"Build "+Tower.Label(kind)+", "+price+" kronor. "+Plan(slot),bx,by,bw,bh);
             }
             Wrap(Tower.Hint,x,by+bh+15,w,13,2);
         }
@@ -339,8 +339,8 @@ namespace Floor.Host
 
         void LiftPanel(float x,float y,float w,float h)
         {
-            T(Tower.Waiting+" i kö",x,y+21,18,Ink,true);
-            T("Snitt "+Tower.MeanWait+" min   ·   "+Tower.Capacity+" platser",x+w,y+21,13,Soft,false,1);
+            T(Tower.Waiting+" waiting",x,y+21,18,Ink,true);
+            T("Avg "+Tower.MeanWait+" min   ·   "+Tower.Capacity+" places",x+w,y+21,13,Soft,false,1);
             float bh = (h-55)/3;
             void Choice(int i,string id,string label,string detail,string price,bool active)
             {
@@ -351,25 +351,25 @@ namespace Floor.Host
                 T(price,x+w-12,sy+bh*.47f,14,Pine,true,1);
                 if (id!="") Target(id,label+". "+detail+". "+price,x,sy,w,bh);
             }
-            Choice(0,Tower.Upgraded?"":"upgrade","Snabbhiss",Tower.Transit==TransitPlan.Stairs ? Tower.StairTrips+" resor via trappan i dag" : "Dubbla farten, tre platser till",Tower.Upgraded?"Klar":Num(Tower.UpgradePrice)+" kr",Tower.Upgraded);
+            Choice(0,Tower.Upgraded?"":"upgrade","Faster lifts",Tower.Transit==TransitPlan.Stairs ? Tower.StairTrips+" stair trips today" : "Twice as fast, 3 more places",Tower.Upgraded?"Done":Num(Tower.UpgradePrice)+" kr",Tower.Upgraded);
             bool second=Tower.Lifts.Count>1;
-            Choice(1,second?"":"lift","Hiss B","Öppna det andra schaktet",second?"Klar":Num(Tower.LiftPrice)+" kr",second);
-            Choice(2,"express","Expresszoner","A stannar 1–3, B 4–"+Tower.FloorLimit,Tower.Express?"Stäng av":"Aktivera",Tower.Express);
+            Choice(1,second?"":"lift","Lift B","Open the second shaft",second?"Done":Num(Tower.LiftPrice)+" kr",second);
+            Choice(2,"express","Express zones","A serves 1–3, B serves 4–"+Tower.FloorLimit,Tower.Express?"Turn off":"Turn on",Tower.Express);
         }
 
         static string Does(Activity a) => a switch
         {
-            Activity.Stairs=>"Går i trappan", Activity.Away=>"Ute på stan", Activity.Walking=>"På väg", Activity.Riding=>"Åker hiss",
-            Activity.Waiting=>"Väntar på hissen", Activity.Shopping=>"Handlar", Activity.Working=>"Jobbar",
-            Activity.Eating=>"Fikar", Activity.Home=>"Hemma", _=>"Tar en paus"
+            Activity.Stairs=>"On the stairs", Activity.Away=>"Out in town", Activity.Walking=>"On the way", Activity.Riding=>"In the lift",
+            Activity.Waiting=>"Waiting for a lift", Activity.Shopping=>"Shopping", Activity.Working=>"Working",
+            Activity.Eating=>"Coffee break", Activity.Home=>"At home", _=>"Taking a break"
         };
 
         void PersonPanel(float x,float y,float w,float h)
         {
             if (Tower.People.Count==0)
             {
-                T("Ingen har flyttat in",x,y+29,20,Dark,true);
-                Wrap("Bygg ett första rum. Du kan sedan trycka på en person i huset och följa dagen.",x,y+66,w,15,3); return;
+                T("No one’s moved in yet",x,y+29,20,Dark,true);
+                Wrap("Build your first room. Tap someone in the tower to follow their day.",x,y+66,w,15,3); return;
             }
             var p=Tower.People[person];
             Picker(x,y,w,p.Name,"person");
@@ -377,42 +377,42 @@ namespace Floor.Host
             {
                 Wrap(ConversationText,x,y+61,w,14,4,Ink);
                 float bottom = y+h-56;
-                Button("talk-back",connections ? "Tillbaka" : "Avsluta",x,bottom,92,44);
+                Button("talk-back",connections ? "Back" : "End chat",x,bottom,92,44);
                 if (connections)
                 {
                     if (Talking.Other != null)
-                        Button(TalkAction,Talking.CanIntroduce ? "Presentera dem" : "Visa vännen",x+100,bottom,w-100,44,Pine,White);
+                        Button(TalkAction,Talking.CanIntroduce ? "Introduce them" : "Visit friend",x+100,bottom,w-100,44,Pine,White);
                 }
                 else
                 {
                     float extra = CanNarrate ? 98 : 0;
-                    Button("connections","Grannar",x+100,bottom,w-100-extra,44,Pine,White);
+                    Button("connections","Neighbours",x+100,bottom,w-100-extra,44,Pine,White);
                     if (CanNarrate) Button("voice","Gemma",x+w-90,bottom,90,44,Gold,Dark);
                 }
                 return;
             }
-            T(memory<0?Does(p.State):"Minne "+(memory+1)+" av "+p.Memories.Count,x,y+60,15,Pine,true);
-            T("Trivsel "+p.Happiness+" %",x+w,y+60,14,Ink,true,1);
+            T(memory<0?Does(p.State):"Memory "+(memory+1)+" of "+p.Memories.Count,x,y+60,15,Pine,true);
+            T("Happiness "+p.Happiness+"%",x+w,y+60,14,Ink,true,1);
             Wrap(memory<0?p.Story:MemoryText,x,y+83,w,14,2);
-            T((p.Visitor?"Besökare":Tower.Label(p.Role))+" · "+Plan(p.Floor*2+p.Wing),x,y+h-78,13,Soft);
+            T((p.Visitor?"Visitor":Tower.Label(p.Role))+" · "+Plan(p.Floor*2+p.Wing),x,y+h-78,13,Soft);
             T(Num(p.Savings)+" kr",x+w,y+h-78,13,Soft,false,1);
             float half = (w-8)/2;
             if (p.Memories.Count>0)
-                Button("memory",memory<0?"Minnen":memory+1==p.Memories.Count?"Till nu":"Nästa minne",x,y+h-56,half,44);
-            Button("talk","Prata",x+(p.Memories.Count>0?half+8:0),y+h-56,p.Memories.Count>0?half:w,44,Pine,White);
+                Button("memory",memory<0?"Memories":memory+1==p.Memories.Count?"Present day":"Next memory",x,y+h-56,half,44);
+            Button("talk","Talk",x+(p.Memories.Count>0?half+8:0),y+h-56,p.Memories.Count>0?half:w,44,Pine,White);
         }
 
         void MoneyPanel(float x,float y,float w,float h)
         {
-            T("Idag",x,y+22,18,Ink,true);
-            T("Netto "+Signed(Tower.DailyIncome-Tower.DailyCosts)+" kr",x+w,y+22,16,Pine,true,1);
-            T("Hyror och försäljning",x,y+54,14); T(Num(Tower.DailyIncome)+" kr",x+w,y+54,14,Ink,true,1);
-            T("Drift och hissar",x,y+77,14); T(Num(Tower.DailyCosts)+" kr",x+w,y+77,14,Ink,true,1);
-            T("Resultat i går",x,y+100,14); T(Tower.Day==1?"–":Signed(Tower.LastNet)+" kr",x+w,y+100,14,Ink,true,1);
+            T("Today",x,y+22,18,Ink,true);
+            T("Net "+Signed(Tower.DailyIncome-Tower.DailyCosts)+" kr",x+w,y+22,16,Pine,true,1);
+            T("Rent and sales",x,y+54,14); T(Num(Tower.DailyIncome)+" kr",x+w,y+54,14,Ink,true,1);
+            T("Upkeep and lifts",x,y+77,14); T(Num(Tower.DailyCosts)+" kr",x+w,y+77,14,Ink,true,1);
+            T("Yesterday’s net",x,y+100,14); T(Tower.Day==1?"–":Signed(Tower.LastNet)+" kr",x+w,y+100,14,Ink,true,1);
             R(x,y+116,w,1,0xCDBFA9);
-            T("Avräkning vid midnatt",x,y+h-47,13,Soft);
-            T("Sparas automatiskt",x,y+h-27,13,Soft);
-            Button("reset","Nytt spel",x+w-108,y+h-61,108,46);
+            T("Books close at midnight",x,y+h-47,13,Soft);
+            T(IsDemo ? "Demo · Not saved" : "Saved automatically",x,y+h-27,13,Soft);
+            Button("reset","New game",x+w-108,y+h-61,108,46);
         }
     }
 }
