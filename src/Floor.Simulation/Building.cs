@@ -42,6 +42,7 @@ namespace Floor.Simulation
             {
                 if (Top == -1) return "Start at street level. Build a lobby with a lift.";
                 if (Top == 0) return "Build a home or office on floor 1 to earn rent.";
+                if (Pending && RecommendedCard == CaseCard) return Alert;
                 if (Mail != Letter.None) return PostStatus;
                 if (Waiting >= 4 || MeanWait > 7)
                 {
@@ -62,7 +63,7 @@ namespace Floor.Simulation
             }
         }
 
-        private bool HasTenant => Array.Exists(rooms, r => Rent(r.Kind) > 0);
+        private bool HasTenant => Array.Exists(rooms, r => Rent(r.Kind) > 0 || r.Kind == RoomKind.Hotel);
         private bool LoudHome => Array.Exists(rooms, r => r.Kind == RoomKind.Home && r.Noise >= 12);
 
         private string CheckFunds(int cost, bool firstTenant = false)
@@ -78,6 +79,8 @@ namespace Floor.Simulation
 
         public string Build(RoomKind kind, int floor, int wing = 0)
         {
+            if (kind == RoomKind.Hotel && !Learned(PlanKind.Hotel)) return "Unlock the quay hotel in Plans.";
+            if (kind == RoomKind.Library && !Learned(PlanKind.Library)) return "Unlock the library in Plans.";
             int price = Price(kind);
             if (price == 0) return "Choose a room to build.";
             if (floor < 0 || floor > FloorLimit || wing < 0 || wing > 1)
@@ -93,6 +96,7 @@ namespace Floor.Simulation
             Top = Math.Max(Top, floor);
             Room room = RoomAt(floor, wing);
             room.Kind = kind;
+            room.Ready = kind == RoomKind.Hotel;
             room.Start = Minute;
             if (kind == RoomKind.Lobby) lifts.Add(new Lift(450));
             else Populate(kind, floor, wing);
@@ -211,7 +215,7 @@ namespace Floor.Simulation
         private static int Noise(RoomKind kind) => kind switch
         {
             RoomKind.Cafe => 16, RoomKind.Shop => 12, RoomKind.Office => 6,
-            RoomKind.Garden => -16, _ => 0
+            RoomKind.Garden => -16, RoomKind.Library => -12, RoomKind.Hotel => 4, _ => 0
         };
 
         private void RefreshRents()
@@ -222,7 +226,7 @@ namespace Floor.Simulation
                 if (r.Kind == RoomKind.Empty) continue;
                 int f = id / 2, w = id % 2;
                 r.Noise = Math.Max(0, Noise(KindAt(f, 1 - w)) + Noise(KindAt(f + 1, w))
-                    + Noise(KindAt(f - 1, w)) - (r.Lined ? 24 : 0));
+                    + Noise(KindAt(f - 1, w)) - (r.Lined ? 24 : 0) - (HasPads(id) ? 12 : 0));
                 int trust = 0, count = 0;
                 foreach (Person p in people)
                 {
@@ -234,6 +238,7 @@ namespace Floor.Simulation
                 if (r.Kind == RoomKind.Home) rate = Math.Max(30, rate - r.Noise);
                 r.Revenue = Rent(r.Kind) * rate * r.Minutes / 144000 + r.Sales + r.Balance;
             }
+            Revisit();
         }
 
         private void CloseBooks()
@@ -248,8 +253,8 @@ namespace Floor.Simulation
             for (RoomKind kind = RoomKind.Home; kind <= RoomKind.Garden; kind++)
             {
                 int n = 0;
-                foreach (Room room in rooms) if (room.Kind == kind) n++;
-                if (kind == RoomKind.Garden) garden = n > 0;
+                foreach (Room room in rooms) if (room.Kind == kind || (kind == RoomKind.Home && room.Kind == RoomKind.Hotel)) n++;
+                if (kind == RoomKind.Garden) garden = n > 0 || Array.Exists(rooms, r => r.Kind == RoomKind.Library);
                 else if (n > 0) { tenants += n; types++; }
             }
 
@@ -262,20 +267,23 @@ namespace Floor.Simulation
                 if (types == 4 && garden && Top >= 8 && LastNet >= 1600 && MeanWait <= 6) earned = 5;
                 Stars = Math.Max(Stars, earned);
             }
+            EarnIdeas();
             Publish();
             Day++;
             Minute = 0;
             Note("Daily net " + (LastNet >= 0 ? "+" : "") + LastNet + " kr. Average wait " + MeanWait + " min.");
             if (Stars != before) Note("The tower earned " + Stars + " stars!");
-            totalWait = Trips = MaxWait = StairTrips = 0;
+            totalWait = Trips = MaxWait = StairTrips = Transfers = 0;
             foreach (Room room in rooms)
             {
                 room.LastRevenue = room.Revenue;
+                if (room.Kind == RoomKind.Hotel && room.Visits > 0) room.Ready = false;
                 room.Visits = room.Sales = room.Start = room.Balance = 0;
             }
             foreach (Person p in people)
             {
-                p.Savings = Math.Min(9999, p.Savings + (p.Visitor ? 52 : 75));
+                int allowance = !p.Visitor ? 75 : p.Role == RoomKind.Hotel ? NightRate : 52;
+                p.Savings = Math.Min(9999, p.Savings + allowance);
                 int noise = p.Resident ? rooms[p.Origin].Noise / 3 : 0;
                 int glasshouseBonus = Roof == RoofPlan.Glasshouse && !p.Visitor ? 5 : 0;
                 p.Happiness = Math.Clamp(p.Happiness + 3 + glasshouseBonus - noise, 0, 100);

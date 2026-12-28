@@ -26,10 +26,24 @@ The lobby opens at 06.30 with 12,000 kr before construction. A house has two bay
 | Shop | 1,500 | 110 | 70 | An attendant and customers, 26 kr per staffed sale |
 | Café | 1,400 | 100 | 60 | 21 kr per staffed sale, seats and lunchtime traffic |
 | Winter garden | 1,100 | 0 | 40 | Breaks, sound buffer and the final rating |
+| Hotel | 2,600 | 0 | 180 | 225 kr per guest at check-in. Housekeeping and evening traffic |
+| Library | 1,300 | 0 | 55 | 15 kr grant per reader, quieter homes and a path to night school |
 
 Construction timing, noise, location, staffing, customer savings and actual visits affect returns. See [building economics](../src/Floor.Simulation/Building.cs) and [daily routines](../src/Floor.Simulation/Neighbours.cs). One tick advances one game minute. A lift holds three or six people, plus two if the house chooses wider cars. A second shaft can skip the bottom three upper floors once there are four. Keep a local service. Test the morning and evening separately. A poor express split can make a short journey take longer.
 
-Stars record the best result at a daily close. Two leased rooms and a surplus earn two. Three tenant types with mean wait at most 12 minutes earn three. All four types, five floors, at least 1,200 kr net and at most eight minutes mean wait earn four. For five, reach eight floors with all types, a winter garden, at least 1,600 kr net and no more than six minutes mean wait.
+Stars record the best result at a daily close. Two leased rooms and a surplus earn two. Three tenant types with mean wait at most 12 minutes earn three. All four types, five floors, at least 1,200 kr net and at most eight minutes mean wait earn four. For five, reach eight floors with all types, a garden or library, at least 1,600 kr net and no more than six minutes mean wait. Hotels count towards the housing category.
+
+## Development plans
+
+The [six plans](../src/Floor.Simulation/Plans.cs) form three paths. Spend one idea on the first plan in a row and two on the second. Earn one per profitable day, up to nine in hand. Unlocking a design lets you place it from Build at its usual cost. Services apply across the tower.
+
+| First plan | Second plan | Effect |
+| --- | --- | --- |
+| Quay hotel, 2 stars | Laundry, 3 stars | Guests travel in after 16.00, pay from their own savings and leave in the morning. Housekeeping reopens the rooms. Laundry raises capacity from three to four. |
+| Library, 1 star | Night school, 2 stars | A library visit adds ten happiness. With night school, one or more visits yield one additional idea at midnight. |
+| Sky lobby, 3 stars | Rush dispatch, 4 stars | Express passengers can change on floor 4. During the afternoon rush idle lift B waits upstairs for the journey home. |
+
+[Open house](../tools/open-house.mjs) plays the published WebAssembly from an empty plot during packaging. The result is a disposable visit with a real unresolved proposal. The player validates it through the ordinary transfer reader. The demo has no access to the browser’s save keys.
 
 ## Five ways the house remembers
 
@@ -52,7 +66,7 @@ When all bays on floors 1–8 are occupied, **Tower mail** offers wider lifts or
 | World | [Floor.Simulation](../src/Floor.Simulation) owns position in thousandths of width and quarter floors, movement, money and decisions. No scene objects, network clock or model calls. |
 | View | [Shared](../unity/Assets/Floor.Host/Shared) maps the same IDs to taps, native button targets and keyboard commands. Time, camera and focus are local presentation state. |
 | Platforms | [Unity](../unity/Assets/Floor.Host/FloorPlayer.cs) draws through IMGUI. [Web](../web/Player.cs) sends one batched command buffer per frame, updates native controls and exposes an on-demand text overview. |
-| Save | [Snapshot](../src/Floor.Simulation/Snapshot.cs) persists lift occupancy and passenger order, journeys, daily ledgers and history. V4 reads V1–V3 and [translates the stored history](../src/Floor.Simulation/LegacyText.cs) without replaying those events. All saved games on the same origin use a new key, leaving the original snapshot readable by older cached clients. A checksum catches damage. A save is never proof of authority. |
+| Save | [Snapshot](../src/Floor.Simulation/Snapshot.cs) persists lift occupancy and passenger order, journeys, daily ledgers and history. V5 preserves proposals, votes, trial effects, hotel readiness, plans and transfers. It reads V1–V4 and [translates the stored history](../src/Floor.Simulation/LegacyText.cs) without replaying those events. All saved games on the same origin use a new key, leaving the original snapshot readable by older cached clients. A checksum catches damage. A save is never proof of authority. |
 | Transfer | [TowerTransfer](../unity/Assets/Floor.Network/TowerTransfer.cs) reopens a candidate, checks the summary against actual state and replays at most 120 minutes on a remote resume. File transfers have no authority over a remote revision. |
 | Network | [TowerClient](../unity/Assets/Floor.Network/TowerClient.cs) supplies typed HTTPS fetch/save coroutines for Unity. [Worker](../worker/src/index.ts) controls access, versions, alarms and hibernating watch sockets. The public browser game uses local saves only. |
 
@@ -62,7 +76,7 @@ A private tower is currently a checkpoint and event stream. Sparse alarms accrue
 
 Keep the river and quay visible until the camera follows the roof. The shafts are the spine of the composition. At dawn use cool shadows, apricot reflected light and a path of lamps. At noon let the sky brighten behind silhouettes. At dusk keep the windows warm while the water and sky cool. A café needs chairs, crockery and a lit counter. An office needs a recognisable rhythm of desks. A home needs books, plants and a lamp independent of its neighbours. People must stay on the floor, in the car or on a visible path.
 
-The pilot draws the changing sky, trees, water, street, interiors, people and moving cars. Its target is 30 frames per second, with a four-megapixel browser canvas ceiling. Use a split view in landscape and a lower control shelf in portrait. Preserve safe areas and text reflow at 320 CSS pixels. Expose facts through native controls and text. Announce actions and changes of day. Avoid speaking every tick. Keep visible focus, cancel-first destructive actions, forced-colour text mode and reduced decorative movement.
+In whole-tower view the camera recomputes scale from the roof, street, construction guide and visible play area. Detailed view retains manual panning and room following. The pilot draws the changing sky, trees, water, street, interiors, people and moving cars. Its target is 30 frames per second, with a four-megapixel browser canvas ceiling. Use a split view in landscape and a lower control shelf in portrait. Preserve safe areas and text reflow at 320 CSS pixels. Expose facts through native controls and text. Announce actions and changes of day. Avoid speaking every tick. Keep visible focus, cancel-first destructive actions, forced-colour text mode and reduced decorative movement.
 
 Next, derive weather, tree colour and window decorations from the day and season. Show coats in wet weather, warm pools of light after sunset and an occupied counter with visible stock. Add opt-in non-musical ambience, soft lift stops, chatter local to the visible floor and a quiet night bed. Provide independent sound and motion controls. Every cue must have a visual and text equivalent. Pool visible sprites, cull occluded rooms, share materials and profile on a phone and tablet before increasing building height.
 
@@ -71,9 +85,10 @@ Next, derive weather, tree colour and window decorations from the day and season
 | Milestone | Playable change | Acceptance check |
 | --- | --- | --- |
 | Solkajen pilot | Eight upper floors, transport, neighbours, finances, upgrades, newspaper, file transfer and offline play | Reach five stars, convert an office, resume with passengers aboard and undo an import |
+| Open house | Twelve floors, proposals, a hotel, library, sky lobby, three development paths and adaptive zoom | Answer a vote, resume an older personal save and replay the visit offline |
 | Private cloud | Device enrolment and revocation, conflict chooser, HTTPS save, watch notices, bounded replay and a disconnect indicator | Two devices save the same revision. One wins, the other keeps its local tower. Reopening twice grants no extra time. |
 | Neighbourhood | Separate household and employer IDs, commuting, hiring, unemployment, aspirations, family budgets, births, ageing, friendships, partners and disputes | Follow a family through job loss, moving within the building and a new generation without losing its history. |
-| Taller buildings | Hotels, express transfers and sky lobbies. Route by walking time plus predicted waits. Tie sales to staffing and inventory. | A missed transfer is visible. Closing any route preserves a way home. Test rush hour on a low-end phone. |
+| Taller buildings | Route transfers by walking time plus predicted waits. Tie sales to staffing and inventory. | A missed transfer is visible. Closing any route preserves a way home. Test rush hour on a low-end phone. |
 | Renovation campaign | Optional debt start, contractor schedules, tenant votes, investor terms, union requests, inspection visits and loan consequences | A retrofit changes comfort, debt service and future inspections with a visible payback period. Every demand has a refusal path. |
 | Version 1 | Seasonal weather, original ambience, optional generated stories, archives and accessible native builds | Compare with AI off, no network and exhausted quotas. Verify VoiceOver, TalkBack, hardware keyboard, zoom, forced colours and real-device battery use. |
 

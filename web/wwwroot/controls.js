@@ -3,7 +3,7 @@ const stage = byId('stage')
 const buttons = new Map()
 const currency = new Intl.NumberFormat('en-GB')
 const kr = amount => currency.format(amount) + ' kr'
-const isPanel = id => /^tab-[0-4]$/.test(id)
+const isPanel = id => /^tab-[0-5]$/.test(id)
 
 function write(node, value) {
   if (node.textContent !== value) node.textContent = value
@@ -13,7 +13,7 @@ function group(id) {
   if (isPanel(id)) return 'panels'
   if (id === 'access') return 'mode'
   if (id === 'pause' || id === 'speed') return 'clock'
-  if (['up', 'down', 'tab-cash', 'tab-lifts'].includes(id)) return 'navigation'
+  if (['up', 'down', 'fit', 'tab-cash', 'tab-lifts'].includes(id)) return 'navigation'
   return 'actions'
 }
 
@@ -39,6 +39,7 @@ export function controls(json) {
       buttons.set(id, button)
       byId(group(id)).append(button)
     }
+    if (id === 'tab-4' && !button.hasAttribute('aria-describedby')) button.setAttribute('aria-describedby', 'case-alert')
     const inText = stage.classList.contains('text')
     let name = label
     if (inText && id === 'access') name = 'Show picture view'
@@ -58,7 +59,9 @@ export function controls(json) {
     const talkTarget = lostFocus === 'talk' ? buttons.get('talk-back') :
       lostFocus === 'connections' || lostFocus.startsWith('introduce-') ? buttons.get('talk-back') :
       lostFocus === 'talk-back' || lostFocus.startsWith('visit-') ? (buttons.get('talk') || buttons.get('connections')) : null
-    const replacement = talkTarget || buttons.get('post-back') || buttons.get('build-menu') || buttons.get('cancel') || buttons.get('back') || buttons.get('lobby') ||
+    const planTarget = lostFocus.startsWith('plan-') || lostFocus.startsWith('unlock-') ? buttons.get('plans-back') :
+      lostFocus === 'plans-back' ? buttons.get('plan-0') : null
+    const replacement = talkTarget || planTarget || buttons.get('post-back') || buttons.get('build-menu') || buttons.get('cancel') || buttons.get('back') || buttons.get('lobby') ||
       buttons.get('build-2') ||
       byId('actions').querySelector('button') || byId('panels').querySelector('[aria-pressed=true]')
     replacement?.focus()
@@ -113,11 +116,12 @@ export function describe(json) {
   write(byId('numbers'), 'Day ' + t.day + ' · ' + t.time + (t.paused ? ' · paused' : '') +
     ' · ' + kr(t.cash) + ' · ' + t.stars + ' out of 5 stars')
   write(byId('hint'), t.hint)
+  write(byId('case-alert'), t.alert)
   const lifts = t.lifts ? t.lifts + (t.lifts > 1 ? ' lifts' : ' lift') +
     ' with ' + t.capacity + (t.lifts > 1 ? ' places each' : ' places') + (t.express ? ', express service' : '') + '. ' +
     t.waiting + ' waiting. Average wait ' + t.meanWait + ' min, longest ' + t.maxWait +
     ' min. ' + t.trips + ' trips.' : 'The first lift comes with the lobby.'
-  const journeys = lifts + (t.stairs ? ' ' + t.stairTrips + ' trips by stairs today.' : '')
+  const journeys = lifts + (t.skyLobby ? ' Change at the sky lobby on floor 4. ' + t.transfers + ' changes today.' : '') + (t.stairs ? ' ' + t.stairTrips + ' trips by stairs today.' : '')
   const money = 'Income today ' + kr(t.income) + '. Expenses ' + kr(t.expenses) + '. Net ' +
     kr(t.income - t.expenses) + '.' + (t.day > 1 ? ' Yesterday’s net ' + kr(t.net) + '.' : '')
   const room = t.rooms.find(r => r.id === 'room-' + t.room)
@@ -129,6 +133,7 @@ export function describe(json) {
   else if (t.tab === 2) selection = person ? (t.memory ? person.name + '. ' + t.memory : biography(person)) : 'No one has moved in yet.'
   else if (t.tab === 3) selection = money
   else if (t.tab === 4) selection = t.card
+  else if (t.tab === 5) selection = t.plans
   else if (room) selection = room.name + '. ' + room.details
   else if (t.lifts) selection = t.slot < 2 ? t.mail :
     'Build on floor ' + Math.floor(t.slot / 2) + ', ' + (t.slot % 2 ? 'right' : 'left') + '.'

@@ -499,8 +499,119 @@ static void Stress()
     }
 }
 
+static void DirectorCases()
+{
+    var t = Build(Home, Cafe);
+    Until(t, 599);
+    Require(!t.Pending, "Quiet first morning");
+    t.Tick();
+    Require(t.Case == CaseKind.Pads && t.Author!.Id == 1 && t.RecommendedCard == Tower.CaseCard,
+        "An actual neighbour asks about noise");
+    string saved = t.Save();
+    var vote = t.House(Tower.CaseCard);
+    Require(saved == t.Save() && vote.Text.Contains("Alva"), "Reading a case is free");
+    var pass = Tower.Load(saved);
+    Ok(pass.Decide(vote.Alternative));
+    Require(pass.Cash == t.Cash && !pass.Pending && pass.Talk(1)!.Line.Contains("heard me"), "A free refusal is remembered");
+    NoOp(pass, () => pass.Decide(vote.Action));
+    var closed = Tower.Load(saved);
+    Ok(closed.Decide("line-2"));
+    NoOp(closed, () => closed.Decide(vote.Action));
+    var moved = Tower.Load(saved);
+    Ok(moved.Remove(1, 0));
+    Ok(moved.Build(Home, 1));
+    NoOp(moved, () => moved.Decide(vote.Action));
+    var expired = Tower.Load(saved);
+    for (int i = 0; i < 2880; i++) expired.Tick();
+    NoOp(expired, () => expired.Decide(vote.Action));
+    int cash = t.Cash;
+    Ok(t.Decide(vote.Action));
+    Require(t.Cash == cash - 180 && t.RoomAt(1, 0).Noise == 4 && t.Talk(1)!.Line.Contains("river"), "Pads reduce real noise");
+    NoOp(t, () => t.Decide(vote.Action));
+    Until(t, 0);
+    Require(t.Paper.Contains("Felt pads"), "The vote made the paper");
+    var clone = TowerTransfer.OpenFile(TowerTransfer.Capture(t));
+    for (int i = 0; i < 2880; i++) { t.Tick(); clone.Tick(); }
+    Require(t.Save() == clone.Save() && t.RoomAt(1, 0).Noise == 16, "Pads wear off once across saves");
+    Until(t, 600);
+    Require(t.Pending && t.Case != CaseKind.Pads, "Other concerns get a turn");
+    Ok(t.Decide(t.House(Tower.CaseCard).Alternative));
+    t = Tower.Load(t.Save());
+    for (int i = 0; i < 4320; i++) t.Tick();
+    Require(t.CaseScene.StartsWith("pads:1:", StringComparison.Ordinal) &&
+        t.House(Tower.CaseCard).Text.Contains("again"), "Remember the last answer on this subject");
+
+    var rush = Build(Office, Office, Home);
+    Until(rush, 600);
+    Require(rush.Case == CaseKind.Rush, "Offer flexible shifts after an observed rush");
+    int morale = rush.Author!.Happiness;
+    Ok(rush.Decide(rush.House(Tower.CaseCard).Action));
+    Require(rush.People[0].Happiness == Math.Min(morale + 6, 100), "Paid cover helps staff immediately");
+    Until(rush, 0);
+    Require(rush.TrialShifts && !rush.Flex, "Trial leaves policy intact");
+    for (int i = 0; i < 2880; i++) rush.Tick();
+    Require(!rush.TrialShifts && !rush.Flex, "Trial ends");
+
+    var cafe = Build(Cafe);
+    Until(cafe, 600);
+    Require(cafe.Case == CaseKind.Baking, "Busy counter");
+    var standard = Tower.Load(cafe.Save());
+    Ok(cafe.Decide(cafe.House(Tower.CaseCard).Action));
+    Until(cafe, 0); Until(standard, 0);
+    Until(cafe, 1300); Until(standard, 1300);
+    Require(cafe.RoomAt(1, 0).Visits > standard.RoomAt(1, 0).Visits && cafe.DailyIncome > standard.DailyIncome,
+        "Extra evening visits require actual journeys and sales");
+}
+
+static void Innovations()
+{
+    var t = Build(Home, Office);
+    NoOp(t, () => t.Research(PlanKind.Hotel));
+    NoOp(t, () => t.Build(Hotel, 2));
+    NoOp(t, () => t.Research((PlanKind)999));
+    Until(t, 600);
+    Require(t.Case == CaseKind.Shelf, "Small houses get a proposal too");
+    Ok(t.Decide(t.House(Tower.CaseCard).Action));
+    Require(t.Ideas == 1, "An accepted shelf gives one idea");
+    Until(t, 0);
+    Require(t.Stars == 2 && t.Ideas == 2, "Ideas from a profitable day");
+    NoOp(t, () => t.Research(PlanKind.Laundry));
+    Ok(t.Research(PlanKind.Hotel));
+    NoOp(t, () => t.Research(PlanKind.Hotel));
+    Ok(t.Research(PlanKind.Library));
+    Ok(t.Build(Hotel, 2));
+    Ok(t.Build(Library, 2, 1));
+    int wallets = t.People.Where(p => p.Role == Hotel && p.Visitor).Sum(p => p.Savings);
+    Until(t, 1380);
+    Require(t.RoomAt(2, 0).Visits == 3 && t.RoomAt(2, 0).Revenue == 675 &&
+        t.People.Count(p => p.State == Activity.Sleeping) == 3, "Only three guests pay and sleep");
+    Require(wallets - t.People.Where(p => p.Role == Hotel && p.Visitor).Sum(p => p.Savings) == 675,
+        "Each occupied bed has a paying guest");
+    Require(t.RoomAt(2, 1).Visits > 0 && t.RoomAt(2, 1).Revenue == t.RoomAt(2, 1).Visits * 15, "Readers earn a grant");
+    t = Tower.Load(t.Save());
+    Until(t, 0);
+    Require(!t.RoomAt(2, 0).Ready && t.RoomAt(2, 0).LastRevenue == 675, "Guests and linen across midnight");
+    Until(t, 720);
+    Require(t.RoomAt(2, 0).Ready && !t.People.Any(p => p.State == Activity.Sleeping), "Check-out and housekeeping");
+    Ok(t.Build(Shop, 3));
+    Until(t, 0);
+    Ok(t.Research(PlanKind.Laundry));
+    Until(t, 1380);
+    Require(t.RoomAt(2, 0).Visits == 4, "A fourth guest can stay");
+    Ok(t.Remove(2, 0));
+    CheckTransit(Tower.Load(t.Save()));
+    var tower = AtCapacity();
+    Ok(tower.Research(PlanKind.Interchange));
+    Ok(tower.SetExpress(true));
+    Require(tower.SkyLobby, "Express interchange enabled");
+    Until(tower, 1360);
+    Require(tower.Transfers > 0 && tower.Waiting == 0, "Cross-zone trips can change at the sky lobby");
+    Require(tower.Save() == Tower.Load(tower.Save()).Save(), "New routing persists");
+}
+
 var tests = new (string Name, Action Run)[]
 {
+    (nameof(DirectorCases), DirectorCases), (nameof(Innovations), Innovations),
     (nameof(Conversation), Conversation), (nameof(Letters), Letters), (nameof(Transfer), Transfer), (nameof(Construction), Construction), (nameof(Economy), Economy),
     (nameof(Snapshots), Snapshots), (nameof(Rush), Rush),
     (nameof(Conversion), Conversion), (nameof(FullTower), FullTower),

@@ -1,14 +1,24 @@
 # FLOOR STORIES
 
-[Play Solkajen](https://enkeldesign.github.io/FLOOR/en/) · [Design and architecture](docs/design.md) · [Cloudflare setup](docs/cloudflare.md) · [Story engine and evaluation](docs/stories.md)
+[Play Solkajen](https://enkeldesign.github.io/FLOOR/en/plans/) · [Design and architecture](docs/design.md) · [Cloudflare setup](docs/cloudflare.md) · [Story engine and evaluation](docs/stories.md)
 
 Build a small Swedish waterfront tower. Follow a neighbour on the way home, see who gets stuck at the lift, and decide whether the next rent payment should go towards soundproofing, a second lift or a winter garden. Start with eight upper floors and a five-star goal. Fill the building and answer your **Tower mail** to grow to twelve. The game is in English. Solkajen keeps its Swedish names and currency.
 
+## An evening on the twelfth floor
+
+[Visit a full tower](https://enkeldesign.github.io/FLOOR/en/plans/gemma/?visit=1). The lifts are packed. An office worker wants to change the shifts. Choose **Back it** or **Pass**, review the terms and confirm. Press play to see how the house responds. This visit starts paused, keeps its progress in memory and resets on reload. **Go to my tower** returns to the saved game in this browser.
+
+In your own tower, watch for the exclamation mark on **Tower** from 10:00. Neighbours can propose quieter chairs, staggered shifts, an evening batch of buns or a book swap. The writer remembers your answer. Read tomorrow’s paper or find them in **People**.
+
+Spend ideas under **Plans**. Each profitable day earns one. A hotel needs a housekeeper to arrive in time for the next guests. A library can host night school. A sky lobby lets passengers change between express and local lifts on floor 4. Unlock the first plan in a row to reach the next.
+
+Tap **Fit** once to keep the roof and the lobby in view as you build or turn the phone. Tap **+** on the picture to return to the detailed view.
+
 ## A minute with Alva
 
-[Visit Alva in the Gemma demo](https://enkeldesign.github.io/FLOOR/en/gemma/). Ask **What’s on your mind?**, then **What would make your day better?**. Choose **Soundproof demo flat** and ask again. The demo plays a separate tower in memory. Closing it leaves your own tower alone.
+[Visit Alva in the Gemma demo](https://enkeldesign.github.io/FLOOR/en/plans/gemma/). Ask **What’s on your mind?**, then **What would make your day better?**. Choose **Soundproof demo flat** and ask again. The demo plays a separate tower in memory. Closing it leaves your own tower alone.
 
-[Open your own tower with dialogue enabled](https://enkeldesign.github.io/FLOOR/en/gemma/?tower=1) in the same browser. Choose **People → Talk → Gemma**. Only tapping a question can send a short scene code to Cloudflare. The pilot shares a daily cache and allows one new scene per minute across players. It labels generated, reused and local replies. Your name, neighbours’ names and save file stay on your device.
+[Open your own tower with dialogue enabled](https://enkeldesign.github.io/FLOOR/en/plans/gemma/?tower=1) in the same browser. Choose **People → Talk → Gemma**. Only tapping a question can send a short scene code to Cloudflare. The pilot shares a daily cache and allows one new scene per minute across players. It labels generated, reused and local replies. Your name, neighbours’ names and save file stay on your device.
 
 On either build, try **People → Talk → Neighbours → Introduce them**. Two eligible neighbours become friends and remember the introduction. Conversations pause time. If you have friends in a larger house, watch for an invitation to light lanterns or exchange postcards.
 
@@ -18,7 +28,7 @@ On either build, try **People → Talk → Neighbours → Introduce them**. Two 
 2. Open **Tower**. A café above a home can prompt a noise complaint. Insulate the home or change the layout. Under **People**, look for Alva’s memories.
 3. Use **12×** to see a day pass. Open **The Quay Times** in **Tower** after midnight. Compare the morning rush with staggered shifts before spending money on another lift.
 
-The list icon opens the full text interface. Use **P** to pause, **1–5** to switch panels, left and right to browse, and **+** and **−** to change speed. Single-key shortcuts can be disabled. Tab and Enter operate the controls.
+The list icon opens the full text interface. Use **P** to pause, **Z** to change the zoom, **1–6** to switch panels, left and right to browse, and **+** and **−** to change speed. Single-key shortcuts can be disabled. Tab and Enter operate the controls.
 
 ## Keeping a tower
 
@@ -54,4 +64,4 @@ For Unity, add `unity/` in Unity Hub with 6000.3.26f1. Allow package resolution,
 
 The [checks workflow](.github/workflows/verify.yml) independently tests the game and Worker. A passing push of code to main publishes only the browser build to GitHub Pages. Pull requests produce a downloadable web artifact. No Cloudflare credentials, live inference, analytics, background sync or remote deployment are part of this workflow.
 
-This is an early playable release. The isolated Cloudflare backend and Unity client are available for development. Live generated text is limited to the separate browser dialogue pilot. Public accounts, automatic sync, generational households and generated Director proposals remain future work.
+This is an early playable release. The isolated Cloudflare backend and Unity client are available for development. The Director raises proposals and checks decisions on the device. Asking Gemma for two sides of a vote requires version 3 of the separate pilot Worker. Older deployments, invalid replies and exhausted budgets use local responses. Public accounts, automatic sync, generational households and model-authored events remain future work.

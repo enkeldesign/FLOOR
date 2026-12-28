@@ -80,6 +80,8 @@ button {
   white-space: nowrap;
   -webkit-tap-highlight-color: transparent;
 }
+/* The zoom and pan controls sit over the edge of the right-hand building bay. */
+#stage:not(.text) #navigation button { z-index: 1; }
 #stage:not(.text) button:focus-visible {
   outline: 3px solid white;
   outline-offset: -6px;

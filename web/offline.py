@@ -3,12 +3,15 @@ import hashlib
 import json
 import shutil
 from pathlib import Path
+import subprocess
 import sys
 
 
 def package(root):
     root = root.resolve()
     template = Path(__file__).with_name("offline.js").read_text()
+    # Generate the visit from this build so smoke tests cover the published save format.
+    subprocess.run(["node", Path(__file__).resolve().parents[1] / "tools/open-house.mjs", root], check=True)
     entries = []
     digest = hashlib.sha256(template.encode())
     for path in sorted(root.rglob("*")):
@@ -31,7 +34,8 @@ def package(root):
     # The first visit to /en/ skips the old cache-first Swedish builds even
     # when an installed tab remains open. Old bookmarks still receive updates.
     # Only the visited scope is precached. All paths share the same origin.
-    for folder in ("gemma", "en", "en/gemma"):
+    # The same applies to the whole-tower visit and the V5 release.
+    for folder in ("gemma", "en", "en/gemma", "en/plans", "en/plans/gemma"):
         for name in entries + ["sw.js"]:
             target = root / folder / name
             target.parent.mkdir(exist_ok=True, parents=True)

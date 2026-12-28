@@ -7,15 +7,17 @@ const stage = document.querySelector('#stage')
 const canvas = document.querySelector('#city')
 const shortcuts = document.querySelector('#shortcuts')
 // Keep earlier versions intact for cached clients during the upgrade.
-const storageKey = 'floor-stories.tower.v4'
+const storageKey = 'floor-stories.tower.v5'
+const fitKey = 'floor-stories.fit'
 const readTower = (suffix = '') => load(storageKey + suffix) ??
-  load('floor-stories.tower.v3' + suffix) ?? load('floor-stories.tower.v1' + suffix)
+  load('floor-stories.tower.v4' + suffix) ?? load('floor-stories.tower.v3' + suffix) ?? load('floor-stories.tower.v1' + suffix)
 const viewKey = 'floor-stories.mode'
 const keysKey = 'floor-stories.shortcuts'
 const pilot = new URL('.', location.href).pathname.endsWith('/gemma/')
 const options = new URLSearchParams(location.search)
 // Older links used ?torn=1. Keep them pointing to the same personal save.
 const demo = pilot && (options.get('tower') ?? options.get('torn')) !== '1'
+const openHouse = demo && options.get('visit') === '1'
 const temporary = new Map()
 
 function warn(message) {
@@ -45,10 +47,11 @@ function store(key, value) {
   }
 }
 
-function run(player) {
+function run(player, example) {
   const savedMode = load(viewKey)
   let textMode = savedMode === 'text' || (!savedMode && matchMedia('(forced-colors: active)').matches)
   let snapshot = readTower()
+  let fit = openHouse || load(fitKey) === 'on'
   let width, height, lastFrame = 0, lastSummary = 0, gesture
   let conflict = false
 
@@ -66,6 +69,10 @@ function run(player) {
 
   function draw(dt = 0) {
     if (player.Render(dt, width, height, !textMode)) save()
+    if (!dt && player.Fits() !== fit) {
+      fit = player.Fits()
+      store(fitKey, fit ? 'on' : 'off')
+    }
     if (textMode && (dt === 0 || performance.now() - lastSummary > 950)) {
       describe(player.Describe())
       lastSummary = performance.now()
@@ -93,9 +100,10 @@ function run(player) {
   const quiet = matchMedia('(prefers-reduced-motion: reduce)').matches
   function start(value) {
     player.Start(value, quiet)
+    player.SetFit(fit)
     if (pilot) player.EnableVoices(demo)
   }
-  start(snapshot || '')
+  start(example || snapshot || '')
   const dialogue = document.querySelector('#dialogue')
   const openVoice = pilot && voices(player, dialogue, demo)
   if (demo) {
@@ -112,7 +120,13 @@ function run(player) {
     const measure = () => stage.style.setProperty('--demo', banner.offsetHeight + 'px')
     measure()
     new ResizeObserver(measure).observe(banner)
-    for (const id of ['lobby', 'build-2', 'build-5', 'tab-2', 'talk']) player.Invoke(id)
+    if (openHouse) {
+      banner.firstChild.textContent = 'Open house · Not saved '
+      player.Invoke('pause')
+      player.Invoke('tab-4')
+    } else {
+      for (const id of ['lobby', 'build-2', 'build-5', 'tab-2', 'talk']) player.Invoke(id)
+    }
   }
   // Keep one last copy if the current version could not use the stored snapshot.
   if (snapshot && snapshot !== player.Save()) store(storageKey + '.recovery', snapshot)
@@ -134,7 +148,7 @@ function run(player) {
   stage.hidden = false
   changeMode(textMode)
   resize()
-  if (demo) openVoice()
+  if (demo && !openHouse) openVoice()
 
   stage.addEventListener('click', event => {
     const button = event.target.closest('button')
@@ -159,10 +173,10 @@ function run(player) {
     if (event.target.matches('input, summary') || event.defaultPrevented) return
     const key = event.key
     if (!shortcuts.checked && key !== 'Escape') return
-    const camera = ['ArrowUp', 'ArrowDown', 'Home', 'End'].includes(key)
+    const camera = ['ArrowUp', 'ArrowDown', 'Home', 'End', 'z', 'Z'].includes(key)
     const pause = key === ' ' && event.target === document.body && !textMode
     if (!pause && !(camera && !textMode) &&
-        !['p', 'P', '1', '2', '3', '4', '5', '+', '=', '-', 'ArrowLeft', 'ArrowRight', 'Escape'].includes(key)) return
+        !['p', 'P', '1', '2', '3', '4', '5', '6', '+', '=', '-', 'ArrowLeft', 'ArrowRight', 'Escape'].includes(key)) return
     event.preventDefault()
     if (event.repeat && !key.startsWith('Arrow')) return
     player.Key(key)
@@ -215,7 +229,14 @@ try {
   const runtime = await dotnet.create()
   runtime.setModuleImports('floor', { paint, controls, announce })
   const exports = await runtime.getAssemblyExports(runtime.getConfig().mainAssemblyName)
-  run(exports.Floor.Web.Player)
+  const player = exports.Floor.Web.Player
+  let example
+  if (openHouse) {
+    const file = await fetch('./open-house.json')
+    if (!file.ok) throw new Error('Missing open house')
+    example = JSON.parse(player.InspectFile(await file.text())).save
+  }
+  run(player, example)
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     // Registration is optional. No failed install should stop the simulation.
     navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })

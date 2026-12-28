@@ -32,17 +32,22 @@ internal static partial class Player
     [JSExport] public static void Key(string key) => view.Key(key);
     [JSExport] public static void Tap(double x, double y) => view.Tap((float)x, (float)y);
     [JSExport] public static void Scroll(double delta) => view.Scroll((float)delta);
+    [JSExport] public static bool Fits() => view.FitTower;
+    [JSExport] public static void SetFit(bool value) => view.FitTower = value;
+    [JSExport] public static bool IsProposal() => view.DirectorScene;
+    [JSExport] public static void Reading(bool value) => view.Reading = value;
     [JSExport] public static string Save() => view.Save();
 
     [JSExport] public static void EnableVoices(bool demo) { view.CanNarrate = true; view.IsDemo = demo; }
-    [JSExport] public static string VoiceName() => view.Talking?.Speaker.Name ?? "";
-    [JSExport] public static string VoiceDetail() => view.Talking?.Detail ?? "";
-    [JSExport] public static string VoiceLocal() => view.ConversationText;
+    [JSExport] public static string VoiceName() => view.DirectorScene ? view.ActiveCard.Title : view.Talking?.Speaker.Name ?? "";
+    [JSExport] public static string VoiceDetail() => view.DirectorScene ? view.ActiveCard.Text : view.Talking?.Detail ?? "";
+    [JSExport] public static string VoiceLocal() => view.DirectorScene ? view.Tower.LocalDebate : view.ConversationText;
     [JSExport] public static string LiningLabel() =>
         view.LiningAction == "" ? "" : $"Soundproof demo flat · {Tower.LiningPrice} kr";
     [JSExport]
     public static string VoiceScene()
     {
+        if (view.CanNarrate && view.DirectorScene) return view.Tower.CaseScene;
         var talk = view.Talking;
         if (!view.CanNarrate || talk == null) return "";
         var p = talk.Speaker;
@@ -119,6 +124,7 @@ internal static partial class Player
         Activity.Stairs => $"Taking the stairs to floor {person.Destination}",
         Activity.Riding => $"Riding to floor {person.Destination}",
         Activity.Home => "At home",
+        Activity.Sleeping => "Staying overnight",
         Activity.Working => "Working",
         Activity.Shopping => "Shopping",
         Activity.Eating => "Eating",
@@ -138,16 +144,19 @@ internal static partial class Player
                 Room r = t.RoomAt(f, w);
                 string label = $"Floor {f}, {(w == 0 ? "left" : "right")} · {Tower.Label(r.Kind)}";
                 rooms.Add(new RoomText("room-" + (f * 2 + w), label, r.Kind == RoomKind.Empty ? "" :
-                    $"Today’s income {r.Revenue} kr. Visits today {r.Visits}. Daily upkeep {r.Cost} kr."));
+                    $"Today’s income {r.Revenue} kr. Visits today {r.Visits}. Daily upkeep {r.Cost} kr." +
+                    (r.Kind == RoomKind.Hotel ? $" {r.Visits} of {t.Beds} check-ins. " +
+                        (r.Ready ? "Ready for guests." : "Awaiting housekeeping.") : "")));
             }
         var people = new List<PersonText>();
         foreach (var p in t.People)
-            people.Add(new PersonText(p.Id, p.Name, ActivityText(p), p.Happiness, p.Story, p.Visitor ? "Visitor" : Tower.Label(p.Role), p.Floor, p.Savings));
+            people.Add(new PersonText(p.Id, p.Name, ActivityText(p), p.Happiness, p.Story, p.Role == RoomKind.Hotel ? (p.Visitor ? "Hotel guest" : "Housekeeper") : p.Visitor ? "Visitor" : Tower.Label(p.Role), p.Floor, p.Savings));
         var data = new Overview(t.Day, $"{t.Minute/60:00}:{t.Minute%60:00}", t.Cash, t.Stars, t.Hint,
             t.DailyIncome, t.DailyCosts, t.LastNet, t.Lifts.Count, t.Capacity, t.Waiting, t.MeanWait,
             t.MaxWait, t.Trips, t.Express, rooms, people, new List<string>(t.Journal),
             view.ActiveTab, view.ActiveSlot, view.ActivePerson, view.ActiveRoom, view.Paused,
-            view.ActiveCard.Title + ". " + view.ActiveCard.Text, view.MemoryText, t.Paper, t.PostStatus, t.StairTrips, t.Transit == TransitPlan.Stairs, view.ConversationText);
+            view.ActiveCard.Title + ". " + view.ActiveCard.Text, view.MemoryText, t.Paper, t.PostStatus, t.StairTrips, t.Transit == TransitPlan.Stairs, view.ConversationText,
+            view.PlanSummary, t.SkyLobby, t.Transfers, t.Alert);
         return JsonSerializer.Serialize(data, WebJson.Default.Overview);
     }
 }
@@ -157,7 +166,8 @@ internal record RoomText(string Id, string Name, string Details);
 internal record Overview(int Day, string Time, int Cash, int Stars, string Hint, int Income, int Expenses,
     int Net, int Lifts, int Capacity, int Waiting, int MeanWait, int MaxWait, int Trips, bool Express,
     List<RoomText> Rooms, List<PersonText> People, List<string> Journal, int Tab, int Slot, int Person,
-    int Room, bool Paused, string Card, string Memory, string Paper, string Mail, int StairTrips, bool Stairs, string Conversation);
+    int Room, bool Paused, string Card, string Memory, string Paper, string Mail, int StairTrips, bool Stairs, string Conversation,
+    string Plans, bool SkyLobby, int Transfers, string Alert);
 
 [JsonSerializable(typeof(List<Hit>))]
 [JsonSerializable(typeof(Overview))]

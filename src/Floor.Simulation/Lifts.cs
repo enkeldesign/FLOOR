@@ -26,8 +26,11 @@ namespace Floor.Simulation
         private int NextLeg(Person p)
         {
             int from = p.Height / 4;
-            if (Express && from > 0 && p.Destination > 0 && (from < 4) != (p.Destination < 4))
-                return 0;
+            if (Express && from > 0 && p.Destination > 0 && (from < Junction) != (p.Destination < Junction))
+            {
+                if (!SkyLobby) return 0;
+                if (from != Junction) return Junction;
+            }
             return p.Destination;
         }
 
@@ -35,7 +38,12 @@ namespace Floor.Simulation
         {
             if (p.State != Activity.Waiting) return false;
             if (!Express) return true;
-            return (car == lifts[1]) == (Math.Max(p.Height / 4, NextLeg(p)) >= 4);
+            int from = p.Height / 4, to = NextLeg(p);
+            bool upper = Math.Max(from, to) >= Junction;
+            // A connects the lower floors to the interchange. B still carries
+            // direct lobby journeys to floor four and above.
+            if (SkyLobby && Math.Max(from, to) == Junction && Math.Min(from, to) > 0) upper = false;
+            return (car == lifts[1]) == upper;
         }
 
         private Person? Oldest(Lift car, int floor = -1, int direction = 0)
@@ -96,6 +104,7 @@ namespace Floor.Simulation
                     Person p = car.Riders[i];
                     if (p.Leg != floor) continue;
                     car.Riders.RemoveAt(i);
+                    if (floor != p.Destination && (floor == 0 || floor == Junction)) Transfers++;
                     p.Position = car.Position;
                     p.State = Activity.Walking;
                     car.Open = true;
@@ -110,8 +119,9 @@ namespace Floor.Simulation
                 {
                     // After a quiet spell return to the lobby, ready for the next arrival.
                     car.Destination = floor;
-                    if (++car.Idle < 12 || car.Height == 0) return;
-                    car.Destination = 0;
+                    int park = Learned(PlanKind.Dispatch) && car == lifts[1] && Minute >= 900 && Minute < 1080 ? Top : 0;
+                    if (++car.Idle < 12 || car.Height == park * 4) return;
+                    car.Destination = park;
                 }
                 else
                 {
