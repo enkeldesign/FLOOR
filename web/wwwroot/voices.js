@@ -9,6 +9,7 @@ function valid(data, scene) {
     data.topic === scene.split(':')[0] && ['gateway', 'saved'].includes(data.source) &&
     data.line !== data.wish && [data.line, data.wish].every(line =>
       typeof line === 'string' && line.trim().length >= 5 && line.length <= 160 &&
+      !/\b(?:what(?:['’]?s| is) on (?:your|my) mind|what would make (?:your|my) day better)\b/i.test(line) &&
       /\b(?:i|the|my|a|an|we|you|to|is|it|this|that|some|would|could|me|just|our|for|and|with|on|of|if|here|at|like|there|from|when|please)\b/i.test(line) &&
       !/[<>åäö\d\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]|https?:|www\.|\b(?:kr|kronor|sek)\b/iu.test(line))
 }

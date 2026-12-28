@@ -227,6 +227,8 @@ def conversations(browser, url):
                          line="I hear the clock.", wish="A coffee on my balcony.")
         if len(calls) == 3:
             reply.update(line="An unexpected reply", action="buy")
+        if len(calls) == 4:
+            reply.update(line="What’s on your mind?", wish="What would make your day better?")
         route.fulfill(json=reply, headers={"Access-Control-Allow-Origin": "*"})
 
     page.route("https://**/*", respond)
@@ -278,6 +280,11 @@ def conversations(browser, url):
     expect(page.locator("#source")).to_contain_text("Local reply")
     expect(page.locator("#answer")).not_to_contain_text("unexpected")
     assert len(calls) == 3 and calls[2][2] == "quiet:1:1", calls
+    ask.click()
+    expect(page.locator("#source")).to_contain_text("Local reply")
+    expect(ask).to_have_text("Try Gemma again")
+    expect(page.locator("#answer")).not_to_contain_text("on your mind")
+    assert len(calls) == 4
     page.locator("#leave").click()
     action("access").click()
     expect(page.locator("#transfer")).to_be_hidden()
@@ -295,7 +302,7 @@ def conversations(browser, url):
     expect(page.locator("#source")).to_contain_text("Local reply")
     expect(page.locator("#answer")).not_to_be_empty()
     page.context.set_offline(False)
-    assert len(calls) == 3 and not errors, (calls, errors)
+    assert len(calls) == 4 and not errors, (calls, errors)
 
     # Reproduce a cached older client sharing this origin with the pilot.
     page.goto(url + "gemma/")
@@ -332,7 +339,7 @@ def conversations(browser, url):
     action("memory").click()
     expect(page.locator("#selection")).to_contain_text("introduced me to Inez Lund")
     assert page.evaluate("localStorage.getItem('floor-stories.tower.v3')") == recent
-    assert len(calls) == 3 and not errors, (calls, errors)
+    assert len(calls) == 4 and not errors, (calls, errors)
     page.close()
     print("Gemma demo, isolation, follow-up, cached reply, invalid output and offline fallback passed.")
 

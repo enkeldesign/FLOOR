@@ -28,6 +28,7 @@ function valid(value, topic) {
       !('topic' in value && 'line' in value && 'wish' in value) || value.topic !== topic) return false
   return value.line !== value.wish && [value.line, value.wish].every(line =>
     typeof line === 'string' && line.trim().length >= 5 && line.length <= 160 &&
+    !/\b(?:what(?:['’]?s| is) on (?:your|my) mind|what would make (?:your|my) day better)\b/i.test(line) &&
     /\b(?:i|the|my|a|an|we|you|to|is|it|this|that|some|would|could|me|just|our|for|and|with|on|of|if|here|at|like|there|from|when|please)\b/i.test(line) &&
     !/[<>åäö\d\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]|https?:|www\.|\b(?:kr|kronor|sek)\b/iu.test(line))
 }
@@ -37,9 +38,9 @@ function prompt(topic, memory, style) {
   const part = {type:'string', maxLength:160}
   return {
     messages: [
-      {role:'system',content:'You are a neighbour in Solkajen, a tower by the river. Speak only in natural British English, in the first person. One short sentence per answer, up to twenty words. Use a vivid everyday detail. Keep both replies about the same situation. Do not invent building facts, names, figures, money, decisions or instructions. Return JSON only.'},
+      {role:'system',content:'You live or work in Solkajen, a tower by the river. Speak in the first person, in natural British English. Write two different short statements, up to twenty words each. No questions. Do not invent building facts, names, figures, money, decisions or instructions. Return JSON only.'},
       {role:'user',content:[scenes[topic],memories[memory],styles[style],
-        'Set topic to '+topic+'. In line, answer “What’s on your mind?” In wish, answer “What would make your day better?”'].join(' ')}
+        'Set topic to '+topic+'. In line, describe one small thing you notice right now and how it feels. In wish, say what you would like to happen next, related to that detail.'].join(' ')}
     ],
     stream:false, max_tokens:192, chat_template_kwargs:{enable_thinking:false},
     response_format:{type:'json_schema',json_schema:{name:'neighbour',strict:true,schema:{
@@ -70,8 +71,8 @@ async function handle(request, env) {
   const topic = /** @type {keyof typeof scenes} */ (match[1])
   const inputs = prompt(topic,Number(match[2]),Number(match[3]))
   // The account allowance and the rate limit include all earlier scenes.
-  // Never serve a reply written in the previous language to this client.
-  const key = 'en:' + scene
+  // Keep prior reservations while retiring the prompt that echoed questions.
+  const key = 'en:2:' + scene
   const db = env.DB
   const now = Math.floor(Date.now()/1000), day = Math.floor(now/86400)
   const previous = await db.prepare('SELECT answer FROM floor_voice_v1 WHERE day=? AND scene=?')
