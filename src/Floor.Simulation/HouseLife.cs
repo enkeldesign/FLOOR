@@ -94,7 +94,8 @@ namespace Floor.Simulation
             return best;
         }
 
-        public int RecommendedCard => Mail != Letter.None ? PostCard : Pending ? CaseCard : UnlinedHome() >= 0 ? 1 :
+        public int RecommendedCard => Pending && (Mail == Letter.None || Mail == Letter.Neighbours) ? CaseCard :
+            Mail != Letter.None ? PostCard : UnlinedHome() >= 0 ? 1 :
             !Flex && Math.Max(LastPeak, MaxWait) >= 8 && OfficeCount > 0 ? 2 : 0;
 
         public HouseCard House(int index)

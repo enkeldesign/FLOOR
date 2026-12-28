@@ -42,8 +42,8 @@ namespace Floor.Simulation
             {
                 if (Top == -1) return "Start at street level. Build a lobby with a lift.";
                 if (Top == 0) return "Build a home or office on floor 1 to earn rent.";
+                if (Pending && RecommendedCard == CaseCard) return Alert;
                 if (Mail != Letter.None) return PostStatus;
-                if (Pending) return Alert;
                 if (Waiting >= 4 || MeanWait > 7)
                 {
                     if (!Upgraded) return "Long queue? Double lift speed and add three places.";
@@ -282,7 +282,8 @@ namespace Floor.Simulation
             }
             foreach (Person p in people)
             {
-                p.Savings = Math.Min(9999, p.Savings + (p.Visitor ? 52 : 75));
+                int allowance = !p.Visitor ? 75 : p.Role == RoomKind.Hotel ? NightRate : 52;
+                p.Savings = Math.Min(9999, p.Savings + allowance);
                 int noise = p.Resident ? rooms[p.Origin].Noise / 3 : 0;
                 int glasshouseBonus = Roof == RoofPlan.Glasshouse && !p.Visitor ? 5 : 0;
                 p.Happiness = Math.Clamp(p.Happiness + 3 + glasshouseBonus - noise, 0, 100);

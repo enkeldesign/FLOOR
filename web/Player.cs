@@ -41,7 +41,7 @@ internal static partial class Player
     [JSExport] public static void EnableVoices(bool demo) { view.CanNarrate = true; view.IsDemo = demo; }
     [JSExport] public static string VoiceName() => view.DirectorScene ? view.ActiveCard.Title : view.Talking?.Speaker.Name ?? "";
     [JSExport] public static string VoiceDetail() => view.DirectorScene ? view.ActiveCard.Text : view.Talking?.Detail ?? "";
-    [JSExport] public static string VoiceLocal() => view.DirectorScene ? view.Tower.CaseTerms(false) : view.ConversationText;
+    [JSExport] public static string VoiceLocal() => view.DirectorScene ? view.Tower.LocalDebate : view.ConversationText;
     [JSExport] public static string LiningLabel() =>
         view.LiningAction == "" ? "" : $"Soundproof demo flat · {Tower.LiningPrice} kr";
     [JSExport]

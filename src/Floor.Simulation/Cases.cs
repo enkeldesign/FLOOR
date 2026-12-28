@@ -11,12 +11,14 @@ namespace Floor.Simulation
         private int caseDay, speaker, evidence, nextCaseDay;
         private CaseKind lastCase;
         private int lastSpeaker, answerDay, sales;
+        // Keep the most recent response for each subject, even across intervening votes.
+        private readonly int[] votes = new int[(int)CaseKind.Shelf + 1];
         private bool backed;
         public bool Pending => Case != CaseKind.None;
         public Person? Author => Pending ? people.Find(p => p.Id == speaker) : null;
         public string CaseKey => Pending ? $"case-{caseDay}-{(int)Case}-{speaker}" : "";
         public string CaseScene => Pending ? $"{Topic(Case)}:{(int)Response}:{speaker % 3}" : "";
-        private int Response => lastCase != Case ? 0 : backed ? 1 : 2;
+        private int Response => votes[(int)Case];
         private static string Topic(CaseKind kind) => kind switch
         {
             CaseKind.Pads => "pads", CaseKind.Rush => "rush", CaseKind.Baking => "bake", _ => "shelf"
@@ -27,7 +29,7 @@ namespace Floor.Simulation
         };
         private static string Title(CaseKind kind) => kind switch
         {
-            CaseKind.Pads => "The upstairs chairs", CaseKind.Rush => "The morning crush",
+            CaseKind.Pads => "Scraping chairs", CaseKind.Rush => "The morning crush",
             CaseKind.Baking => "A second batch", _ => "The lending shelf"
         };
         public string Alert => Pending ? "Tower · " + Title(Case) + ". A neighbour needs your decision." : "";
@@ -37,16 +39,27 @@ namespace Floor.Simulation
         private bool ExtraBatch(Person p) => Active(CaseKind.Baking) && Day > answerDay &&
             people.Exists(other => other.Id == lastSpeaker && other.Origin == p.Origin);
 
+        private Person? Writer(Predicate<Person> eligible)
+        {
+            // A different neighbour can speak for the same floor on a later day.
+            for (int i = 0; i < people.Count; i++)
+            {
+                var p = people[(i + Day - 1) % people.Count];
+                if (!p.Visitor && eligible(p)) return p;
+            }
+            return null;
+        }
+
         // Only a simulation tick can raise a case. Looking at the card, asking for
         // a second opinion and reloading do not reroll the speaker or the price.
         private void Observe()
         {
             if (Pending || Day < nextCaseDay || Minute < 600 || Minute > 1140 || Minute % 60 != 0) return;
             int noisy = UnlinedHome();
-            var resident = noisy < 0 ? null : people.Find(p => p.Origin == noisy);
-            var worker = !Flex && MaxWait >= 8 ? people.Find(p => p.Role == RoomKind.Office) : null;
-            var baker = people.Find(p => p.Role == RoomKind.Cafe && !p.Visitor && rooms[p.Origin].Visits >= 2);
-            var host = people.Find(p => !p.Visitor && p.FriendId > 0) ?? people.Find(p => !p.Visitor);
+            var resident = noisy < 0 ? null : Writer(p => p.Origin == noisy);
+            var worker = !Flex && MaxWait >= 8 ? Writer(p => p.Role == RoomKind.Office) : null;
+            var baker = Writer(p => p.Role == RoomKind.Cafe && rooms[p.Origin].Visits >= 2);
+            var host = Writer(p => p.FriendId > 0) ?? Writer(p => true);
             if (host == null) return;
             // Rotate the request when several needs compete. A quiet house can
             // still propose a project, but needn't ask for a shelf every day.
@@ -95,9 +108,14 @@ namespace Floor.Simulation
 
         private string Situation(Person p) => Case switch
         {
-            CaseKind.Pads => $"“We hear every chair on floor {p.Floor}. Could we try felt pads before we line the walls?”",
-            CaseKind.Rush => $"“Our longest wait hit {evidence} min. Could we try spreading office hours for two days?”",
-            CaseKind.Baking => $"“We’ve had {evidence} café sales. Shall I bake a second batch for the evening crowd?”",
+            CaseKind.Pads => Response == 1 ? $"“The felt pads are gone. I can hear the chairs again on floor {p.Floor}. Another set?”" :
+                $"“We hear every chair on floor {p.Floor}. Could we try felt pads before we line the walls?”",
+            CaseKind.Rush => Response == 2 ? $"“We left the shifts alone last time. Someone waited {evidence} min today. Can we try a change?”" :
+                $"“Our longest wait hit {evidence} min. Could we try spreading office hours for two days?”",
+            CaseKind.Baking => Response == 1 ? $"“We’re up to {evidence} sales already. Shall I stay late and put the oven back on?”" :
+                $"“We’ve had {evidence} café sales. Shall I bake a second batch for the evening crowd?”",
+            CaseKind.Shelf when Response == 1 => "“I keep seeing the same books in the lobby. Could we bring in a fresh stack for the swap?”",
+            CaseKind.Shelf when Response == 2 => "“I know we put the book swap on hold. What if I look after the shelf myself?”",
             _ => p.FriendId == 0 ? "“Could we build a book swap in the lobby? I know the books better than my neighbours.”" :
                 $"“{NameFor(p.FriendId)} and I could start a lending shelf in the lobby. Will you help?”"
         };
@@ -118,11 +136,20 @@ namespace Floor.Simulation
             switch (Case)
             {
                 case CaseKind.Pads: return "Reduce noise by 12 in this home until the end of day " + (Day + 2) + ". Permanent lining is still available if needed.";
-                case CaseKind.Rush: return "Stagger office hours for the next two days. Compare the longest wait in Tower. Your regular flexitime policy stays unchanged.";
+                case CaseKind.Rush: return "Stagger shifts for two days. Paid cover adds 6 happiness for office staff. Your usual flexitime policy stays unchanged.";
                 case CaseKind.Baking: return "Invite five regulars back to this café each of the next two evenings. Only customers who reach a staffed counter pay.";
-                default: return "Gain one idea for Plans. Every resident and employee gets 4 happiness points for sharing books.";
+                default: return (Ideas == 9 ? "Your idea bank is full. " : "Gain one idea for Plans. ") +
+                    "Every resident and employee gets 4 happiness points for sharing books.";
             }
         }
+
+        public string LocalDebate => CaseTerms(false) + " " + (Case switch
+        {
+            CaseKind.Pads => "“It’ll get us through the week, but I’d put the money towards proper soundproofing.”",
+            CaseKind.Rush => "“I’d love a quieter lift. It’s finding a time when the whole office can meet that worries me.”",
+            CaseKind.Baking => "“A warm bun on the way home would be lovely. What if the tray’s still full at closing time?”",
+            _ => "“I’d like to know who reads the same books as me. I’m less sure who’ll keep the shelf tidy.”"
+        });
 
         private string Outcome()
         {
@@ -132,7 +159,7 @@ namespace Floor.Simulation
                 CaseKind.Pads => "Felt pads fitted until the end of day " + (answerDay + 2) + ".",
                 CaseKind.Rush => "Trial shifts on days " + (answerDay + 1) + " and " + (answerDay + 2) + ".",
                 CaseKind.Baking => $"Second batch · {sales} extra sales by day {Math.Min(Day,answerDay+2)}.",
-                _ => "The new shelf brought the neighbours together."
+                _ => "The book swap brought the neighbours together."
             };
         }
 
@@ -152,7 +179,11 @@ namespace Floor.Simulation
             answerDay = Day;
             lastSpeaker = speaker;
             backed = accept;
+            votes[(int)Case] = backed ? 1 : 2;
             sales = 0;
+            if (backed && Case == CaseKind.Rush)
+                foreach (var p in people)
+                    if (p.Role == RoomKind.Office) p.Happiness = Math.Min(100, p.Happiness + 6);
             if (backed && Case == CaseKind.Shelf)
             {
                 Ideas = Math.Min(9, Ideas + 1);

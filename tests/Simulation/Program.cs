@@ -533,11 +533,20 @@ static void DirectorCases()
     var clone = TowerTransfer.OpenFile(TowerTransfer.Capture(t));
     for (int i = 0; i < 2880; i++) { t.Tick(); clone.Tick(); }
     Require(t.Save() == clone.Save() && t.RoomAt(1, 0).Noise == 16, "Pads wear off once across saves");
+    Until(t, 600);
+    Require(t.Pending && t.Case != CaseKind.Pads, "Other concerns get a turn");
+    Ok(t.Decide(t.House(Tower.CaseCard).Alternative));
+    t = Tower.Load(t.Save());
+    for (int i = 0; i < 4320; i++) t.Tick();
+    Require(t.CaseScene.StartsWith("pads:1:", StringComparison.Ordinal) &&
+        t.House(Tower.CaseCard).Text.Contains("again"), "Remember the last answer on this subject");
 
     var rush = Build(Office, Office, Home);
     Until(rush, 600);
     Require(rush.Case == CaseKind.Rush, "Offer flexible shifts after an observed rush");
+    int morale = rush.Author!.Happiness;
     Ok(rush.Decide(rush.House(Tower.CaseCard).Action));
+    Require(rush.People[0].Happiness == Math.Min(morale + 6, 100), "Paid cover helps staff immediately");
     Until(rush, 0);
     Require(rush.TrialShifts && !rush.Flex, "Trial leaves policy intact");
     for (int i = 0; i < 2880; i++) rush.Tick();
@@ -572,9 +581,12 @@ static void Innovations()
     Ok(t.Research(PlanKind.Library));
     Ok(t.Build(Hotel, 2));
     Ok(t.Build(Library, 2, 1));
+    int wallets = t.People.Where(p => p.Role == Hotel && p.Visitor).Sum(p => p.Savings);
     Until(t, 1380);
     Require(t.RoomAt(2, 0).Visits == 3 && t.RoomAt(2, 0).Revenue == 675 &&
         t.People.Count(p => p.State == Activity.Sleeping) == 3, "Only three guests pay and sleep");
+    Require(wallets - t.People.Where(p => p.Role == Hotel && p.Visitor).Sum(p => p.Savings) == 675,
+        "Each occupied bed has a paying guest");
     Require(t.RoomAt(2, 1).Visits > 0 && t.RoomAt(2, 1).Revenue == t.RoomAt(2, 1).Visits * 15, "Readers earn a grant");
     t = Tower.Load(t.Save());
     Until(t, 0);

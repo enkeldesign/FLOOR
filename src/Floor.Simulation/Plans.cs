@@ -102,11 +102,12 @@ namespace Floor.Simulation
 
         private void CheckIn(Person p, Room hotel)
         {
-            if (!hotel.Ready || hotel.Visits >= Beds || Minute < 960 || Minute >= 1320)
+            if (!hotel.Ready || hotel.Visits >= Beds || Minute < 960 || Minute >= 1320 || p.Savings < NightRate)
             {
                 Depart(p, 0, Activity.Away);
                 return;
             }
+            p.Savings -= NightRate;
             hotel.Visits++;
             hotel.Sales += NightRate;
             hotel.Revenue += NightRate;

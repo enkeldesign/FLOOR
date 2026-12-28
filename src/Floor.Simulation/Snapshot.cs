@@ -9,7 +9,7 @@ namespace Floor.Simulation
         // Canonical little-endian save. V3 extends the room array and stores the director decisions. Bounded by building capacity, never by play time.
         // Store passenger order, pending journeys, per-room balances and daily counters.
         // V4 has the same layout as V3 and stores history in English.
-        // V5 appends research, hotel readiness and one current and past decision.
+        // V5 appends research, hotel readiness, pending and active cases and one vote per subject.
         private const int Version = 5;
         private const int MaxBytes = 65536;
 
@@ -62,6 +62,7 @@ namespace Floor.Simulation
             foreach (Room room in rooms) w.Write(room.Ready);
             w.Write((int)Case); w.Write(caseDay); w.Write(speaker); w.Write(evidence); w.Write(nextCaseDay);
             w.Write((int)lastCase); w.Write(lastSpeaker); w.Write(answerDay); w.Write(backed); w.Write(sales);
+            for (int i = 1; i < votes.Length; i++) w.Write(votes[i]);
             w.Flush();
             if (stream.Length + 4 > MaxBytes) throw new FormatException("The tower is too large to save.");
             w.Write(Checksum(stream.GetBuffer(), (int)stream.Length));
@@ -254,6 +255,9 @@ namespace Floor.Simulation
                 lastCase = (CaseKind)Number(0, (int)CaseKind.Shelf);
                 lastSpeaker = Number(0, nextId - 1); answerDay = Number(0, Day);
                 backed = reader.ReadBoolean(); sales = Number(0, 10);
+                for (int i = 1; i < votes.Length; i++) votes[i] = Number(0, 2);
+                Check(lastCase == CaseKind.None ? Array.TrueForAll(votes, x => x == 0) :
+                    votes[(int)lastCase] == (backed ? 1 : 2));
                 Check(Pending ? caseDay > 0 && caseDay >= nextCaseDay && StillRelevant(Author) : speaker == 0 && evidence == 0);
                 Check(lastCase == CaseKind.None ? answerDay == 0 && lastSpeaker == 0 && !backed :
                     lastSpeaker > 0 && answerDay > 0 && answerDay <= caseDay);

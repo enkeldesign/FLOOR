@@ -37,7 +37,11 @@ namespace Floor.Simulation
                     p.State = p.Purpose = Activity.Home;
                     p.Story = "Just moved in on floor " + floor + ".";
                 }
-                else if (kind == RoomKind.Hotel) p.Story = p.Visitor ? "Booked a night by the river." : "Joined the housekeeping team.";
+                else if (kind == RoomKind.Hotel)
+                {
+                    if (p.Visitor) p.Savings += NightRate;
+                    p.Story = p.Visitor ? "Booked a night by the river." : "Joined the housekeeping team.";
+                }
                 else p.Story = p.Visitor ? "Heard about the new place." : "Started work on floor " + floor + ".";
                 if (!p.Visitor) p.Remember(Day, p.Story);
                 people.Add(p);
