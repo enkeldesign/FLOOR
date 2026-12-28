@@ -28,7 +28,8 @@ export class AccountBudget extends DurableObject<MeterEnv> {
         !["director","dialogue","reflection"].includes(kind) ||
         typeof id !== "string" || !/^[a-z0-9:-]{1,120}$/.test(id) ||
         (day+1)*dayMs - now < 30_000) return false;
-    const cap = 9000 - external;
+    // Reserve a disjoint 384 neurons for the standalone dev dialogue pilot.
+    const cap = 9000 - external - 384;
     const factor = kind === "reflection" ? .40 : kind === "dialogue" ? .80 : 1;
     return this.ctx.storage.transactionSync(()=>{
       const sql = this.ctx.storage.sql;
