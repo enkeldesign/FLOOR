@@ -18,7 +18,7 @@ namespace Floor.Simulation
         public string Story { get; internal set; } = "";
         public IReadOnlyList<string> Memories => memories;
         internal readonly List<string> memories = new List<string>(3);
-        internal int MetDay;
+        public int MetDay { get; internal set; }
         internal bool FlexToday;
         internal void Remember(int day, string story)
         {

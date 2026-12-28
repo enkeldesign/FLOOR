@@ -217,10 +217,10 @@ namespace Floor.Host
                 {
                     if (talk.CanIntroduce)
                     {
-                        string error = Tower.Introduce(talk.Speaker.Id, talk.Other.Id, Tower.Day);
-                        if (error == "") NeedsSave = true;
+                        string introError = Tower.Introduce(talk.Speaker.Id, talk.Other.Id, Tower.Day);
+                        if (introError == "") NeedsSave = true;
                         Talking = Tower.Talk(ActivePerson);
-                        Status = error == "" ? Tower.Journal[0] : error;
+                        Status = introError == "" ? Tower.Journal[0] : introError;
                         return;
                     }
                     for (int i = 0; i < Tower.People.Count; i++)
