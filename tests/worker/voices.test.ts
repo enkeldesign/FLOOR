@@ -24,6 +24,10 @@ test("dev voice scenes use one bounded D1 hold, no private text and a strict res
     assert.deepEqual(options.gateway,{id:"floor-stories-dev",cacheTtl:300,collectLog:false});
     assert.equal(inputs.response_format.type,"json_schema");
     assert.equal(inputs.response_format.json_schema.strict,true);
+    if(inputs.response_format.json_schema.name==="debate"){
+      assert.deepEqual(inputs.response_format.json_schema.schema.required,["topic","support","objection","lean"]);
+      assert.match(inputs.messages[1].content,/argue FOR.*argue AGAINST/);
+    }
     assert.equal(inputs.chat_template_kwargs.enable_thinking,false);
     assert.match(inputs.messages[0].content,/British English/);
     assert.doesNotMatch(inputs.messages[1].content,/on your mind|make your day better/i);
@@ -89,16 +93,37 @@ test("dev voice scenes use one bounded D1 hold, no private text and a strict res
   assert.equal((await direct("noise:0:1")).status,400);
   assert.equal((await query("pads:0:1")).status,400);
   assert.equal((await direct("shelf:0:1 + words")).status,400);
-  const debate = {topic:"pads",lean:"back",line:"I want a little quiet.",wish:"The felt will wear away."};
+  const support="Yes, I could finally sleep through breakfast.";
+  const objection="No, the felt will wear away.";
+  const debate={topic:"pads",lean:"back",support,objection};
+  const shown={topic:"pads",lean:"back",line:support,wish:objection};
+  const old={topic:"pads",lean:"pass",line:"The felt wears out.",wish:"I would miss the money."};
+  await db.prepare("INSERT INTO floor_voice_v1 VALUES (?,?,?,?,?)")
+    .bind(Math.floor(time/86400000),"gm:1:pads:0:1",Math.floor(time/1000)-61,16,JSON.stringify(old)).run();
   output=debate;
   const before=calls;
-  assert.deepEqual(await (await direct()).json(),{...debate,source:"gateway",scene:"pads:0:1"});
+  assert.deepEqual(await (await direct()).json(),{...shown,source:"gateway",scene:"pads:0:1"});
   assert.equal((await query()).status,429);
-  assert.deepEqual(await (await direct()).json(),{...debate,source:"saved",scene:"pads:0:1"});
+  assert.deepEqual(await (await direct()).json(),{...shown,source:"saved",scene:"pads:0:1"});
   assert.equal(calls,before+1);
+  assert.equal(await db.prepare("SELECT sum(units) AS used FROM floor_voice_v1 WHERE day=?")
+    .bind(Math.floor(time/86400000)).first("used"),32);
+  time+=65000;
+  output={...debate,lean:"pass"};
+  assert.deepEqual(await (await direct("pads:0:2")).json(),
+    {topic:"pads",lean:"pass",line:objection,wish:support,source:"gateway",scene:"pads:0:2"});
   for (const [i,rejected] of [{...debate,lean:"approve"},{...debate,action:"buy"},{...debate,topic:"rush"}].entries()){
     output=rejected;
     time+=65000;
     assert.equal((await direct("pads:1:"+i)).status,502);
+  }
+  time=Date.UTC(2027,0,1,12);
+  for(const [i,rejected] of [old,{...debate,support:"No, I want to save the money."},
+      {...debate,objection:"Yes, it would be lovely."},{...debate,objection:support.replace("Yes,","No,")}].entries()){
+    output=rejected;
+    time+=65000;
+    const scene="pads:"+Math.floor(i/3)+":"+(i%3);
+    assert.equal((await direct(scene)).status,502);
+    assert.equal((await direct(scene)).status,429);
   }
 });

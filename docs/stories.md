@@ -25,7 +25,9 @@ The [local Director](../src/Floor.Simulation/Cases.cs) checks the occupied tower
 | A café with two or more sales | 120 kr to invite regulars back on the next two evenings. Only staffed sales count. |
 | A quieter house with a willing neighbour | 160 kr for a book swap, one idea up to the cap and four happiness for residents and employees |
 
-The simulation remembers the last answer on each subject. Only the optional **Ask the Director** action sends a code to `/v2/director`. The three fields encode a subject (`pads`, `rush`, `bake` or `shelf`), its previous answer (none, back or pass) and a viewpoint. The pilot returns a lean, one argument and its counterpoint. It shares the dialogue ledger and rate limit, using a distinct `gm:1:` cache prefix. Reading the other side costs no extra request. The model has no authority over the proposal, price, vote or outcome. A local response with a trade-off is available if the endpoint is absent or fails validation.
+The simulation remembers the last answer on each subject. Only the optional **Ask the Director** action sends a code to `/v2/director`. The three fields encode a subject (`pads`, `rush`, `bake` or `shelf`), its previous answer (none, back or pass) and a viewpoint. The model has no authority over the proposal, price, vote or outcome. A local response with a trade-off is available if the endpoint is absent or fails validation.
+
+The first live rush debate produced two objections. The Worker now asks separately for support and an objection in the same response, giving each speaker a different stake. It checks for distinct reasons and opposite Yes and No openings, then orders the arguments by the model’s lean. These checks cannot guarantee the meaning of free prose. The new `gm:2:` cache keys exclude older replies while preserving their usage against the same budget. Reading the other side costs no extra request.
 
 ## Private checkpoint backend
 
