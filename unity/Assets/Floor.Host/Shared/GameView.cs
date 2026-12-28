@@ -362,7 +362,7 @@ namespace Floor.Host
                 case "up": Scroll(level * scale * 1.5f); return;
                 case "down": Scroll(-level * scale * 1.5f); return;
                 case "back": room = -1; follow = true; Status = Tower.Hint; return;
-                case "reset": restart = true; Status = "Replace your saved tower?"; return;
+                case "reset": restart = true; Status = IsDemo ? "Restart the demo?" : "Replace your saved tower?"; return;
                 case "cancel": restart = false; Status = "You kept your tower."; return;
                 case "confirm":
                     if (!restart) return;
