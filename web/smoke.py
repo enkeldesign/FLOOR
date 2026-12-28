@@ -17,6 +17,88 @@ class StaticHost(SimpleHTTPRequestHandler):
             super().log_message(fmt, *args)
 
 
+def lantern_night(browser, url):
+    errors = []
+    page = browser.new_page(viewport={"width": 390, "height": 780}, is_mobile=True, has_touch=True,
+                            device_scale_factor=2, reduced_motion="reduce")
+    page.on("pageerror", lambda exc: errors.append(str(exc)))
+    page.on("response", lambda r: errors.append(r.url) if r.status >= 400 else None)
+    page.on("request", lambda r: errors.append(r.url) if not r.url.startswith(url) else None)
+    page.goto(url + "play/")
+    find = page.locator
+    expect(find("#count")).to_have_text("0/6")
+    page.evaluate("localStorage.setItem('floor-stories.tower.v5','protected')")
+    page.evaluate("localStorage.setItem('floor-stories.tower.v4','also protected')")
+    expect(find("#seats button").first).to_have_accessible_name("Take Alva to floor 1")
+    assert page.evaluate("""() => document.documentElement.scrollWidth <= innerWidth &&
+        document.querySelector('#seats').getBoundingClientRect().bottom <= innerHeight &&
+        document.querySelector('[data-floor="3"]').getBoundingClientRect().height >= 43""")
+    find("#seats button").last.tap()
+    expect(find("#distance")).to_have_text("4")
+    find("#undo").tap()
+    expect(find("#distance")).to_have_text("0")
+    find("#help").tap()
+    find("#keys").uncheck()
+    find("#back").tap()
+    page.keyboard.press("1")
+    expect(find("#count")).to_have_text("0/6")
+    find("#help").tap()
+    find("#keys").check()
+    find("#back").tap()
+    find("#language").tap()
+    expect(find("html")).to_have_attribute("lang", "sv")
+    page.keyboard.press("1")
+    expect(find("#count")).to_have_text("1/6")
+    page.set_viewport_size({"width": 844, "height": 390})
+    for floor in [3, 5, 4, 2, 0]:
+        find(f'[data-floor="{floor}"]').tap()
+    expect(find("#award")).to_contain_text("★★★")
+    expect(find("#distance")).to_have_text("10")
+    find("#next").tap()
+    expect(find("#count")).to_have_text("0/8")
+    page.set_viewport_size({"width": 320, "height": 568})
+    expect(find("#seats button").first).to_be_in_viewport()
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    if browser.browser_type.name == "chromium":
+        page.wait_for_function("!!navigator.serviceWorker.controller")
+        page.context.set_offline(True)
+        page.reload()
+        expect(find("#count")).to_have_text("0/8")
+        expect(find("html")).to_have_attribute("lang", "sv")
+        page.context.set_offline(False)
+    page.set_viewport_size({"width": 390, "height": 780})
+    for floor in [3, 2, 1, 2, 5, 4, 3, 0]:
+        page.keyboard.press(str(floor))
+    expect(find("#award")).to_contain_text("★★★")
+    find("#next").tap()
+    for floor in [2, 5, 4, 2, 1, 0, 3, 4, 3]:
+        page.keyboard.press(str(floor))
+    expect(find("#count")).to_have_text("10/10")
+    expect(find("#award")).to_contain_text("★★★")
+    find("#tomorrow").tap()
+    action = lambda key: find(f'[data-action="{key}"]')
+    expect(action("upgrade")).to_be_visible(timeout=20_000)
+    expect(action("pause")).to_have_text("Resume")
+    expect(find("#rush")).to_be_visible()
+    action("upgrade").tap()
+    action("access").tap()
+    expect(find("#lifts")).to_contain_text("6 places")
+    expect(find("#rooms li")).to_have_count(10)
+    expect(find("#numbers")).to_contain_text("3,316 kr")
+    action("pause").tap()
+    expect(find("#rush")).to_be_hidden()
+    page.reload()
+    expect(action("pause")).to_be_visible(timeout=20_000)
+    expect(find("#lifts")).to_contain_text("6 places")
+    expect(find("#rush")).to_be_hidden()
+    assert page.evaluate("!!localStorage.getItem('floor-stories.quay.v1')")
+    assert page.evaluate("localStorage.getItem('floor-stories.tower.v5')") == "protected"
+    assert page.evaluate("localStorage.getItem('floor-stories.tower.v4')") == "also protected"
+    assert not errors, errors
+    page.close()
+    print("Three lantern routes, language, offline chapter, morning queue and isolated saves passed.")
+
+
 def play(browser, url):
     errors = []
     page = browser.new_page(
@@ -498,6 +580,7 @@ if __name__ == "__main__":
                 sys.exit("Choose chromium or webkit")
             print("Playing in", name, flush=True)
             with getattr(p, name).launch(executable_path=os.getenv(name.upper() + "_PATH")) as browser:
+                lantern_night(browser, f"http://127.0.0.1:{server.server_port}/{root.name}/")
                 open_house(browser, f"http://127.0.0.1:{server.server_port}/{root.name}/")
                 proposals(browser, f"http://127.0.0.1:{server.server_port}/{root.name}/")
                 conversations(browser, f"http://127.0.0.1:{server.server_port}/{root.name}/")

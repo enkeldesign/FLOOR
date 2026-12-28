@@ -200,3 +200,17 @@ button {
 #ask { margin: 1.25rem 0 .65rem; background: var(--pine); color: white; }
 #ask[aria-disabled=true] { cursor: progress; background: #425f5e; }
 #line-home { background: var(--gold); margin-bottom: .65rem; }
+
+#rush {
+  background: var(--gold);
+  color: var(--navy);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: env(safe-area-inset-top) var(--edge) 0;
+  gap: .75rem;
+  font-size: .9rem;
+  font-weight: 650;
+}
+#rush button { width: 44px; flex-shrink: 0; padding: 0; background: none; font-size: 1.4rem; border: 0; }
+#rush:not([hidden]) ~ #stage:not(.text) { top: var(--rush); }
