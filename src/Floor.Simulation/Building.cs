@@ -45,7 +45,7 @@ namespace Floor.Simulation
                 if (Mail != Letter.None) return PostStatus;
                 if (Waiting >= 4 || MeanWait > 7)
                 {
-                    if (!Upgraded) return "Hisskö! Uppgradera till sex platser och dubbel fart.";
+                    if (!Upgraded) return "Hisskö! Uppgradera för tre platser till och dubbel fart.";
                     if (lifts.Count == 1) return "Köerna växer. En andra hiss kan avlasta rusningen.";
                     if (Top >= 4) return Express
                         ? "Ojämna köer? Låt båda hissarna stanna på alla plan."
@@ -104,12 +104,12 @@ namespace Floor.Simulation
         public string UpgradeLift()
         {
             if (Top < 0) return "Bygg först en lobby med hiss.";
-            if (Upgraded) return "Hissarna har redan sex platser.";
+            if (Upgraded) return $"Hissarna har redan {Capacity} platser.";
             string error = CheckFunds(UpgradePrice);
             if (error.Length != 0) return error;
             Cash -= UpgradePrice;
             Upgraded = true;
-            Note("Nya hissmotorer och plats för sex per korg.");
+            Note($"Nya hissmotorer och plats för {Capacity} per korg.");
             return "";
         }
 

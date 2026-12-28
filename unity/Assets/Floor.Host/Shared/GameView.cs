@@ -409,7 +409,7 @@ namespace Floor.Host
             level = 77 * unit;
             float plaza = Math.Min(70, stageH * .15f);
             int highest = slot >= 2 ? Math.Max(Tower.Top, slot / 2) : Tower.Top;
-            maxScroll = Math.Max(0, (highest + 1.28f) * level + plaza + 29 - stageH);
+            maxScroll = Math.Max(0, (highest + 1.5f) * level + plaza + 29 - stageH);
             if (follow)
             {
                 if (tab == 0 && slot < 2 && room < 2) scroll = maxScroll;
