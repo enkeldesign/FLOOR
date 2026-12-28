@@ -428,6 +428,61 @@ def proposals(browser, url):
     print("Fit, vote, controlled Director responses, research and hotel persistence passed.")
 
 
+def open_house(browser, url):
+    page = browser.new_page(viewport={"width": 320, "height": 568}, has_touch=True)
+    calls, errors = [], []
+    page.on("pageerror", lambda exc: errors.append(str(exc)))
+    page.route("https://**/*", lambda route: (calls.append(route.request.url), route.abort()))
+    page.goto(url + "en/plans/gemma/?visit=1")
+    action = lambda key: page.locator(f'[data-action="{key}"]')
+    expect(page.locator("#demo")).to_contain_text("Open house", timeout=20_000)
+    legacy = (Path(__file__).parents[1] / "tests" / "Simulation" / "tower-v4.txt").read_text().strip()
+    page.evaluate("file => localStorage.setItem('floor-stories.tower.v4', file)", legacy)
+    original = page.evaluate("JSON.stringify(localStorage)")
+    expect(action("pause")).to_have_text("Resume")
+    expect(action("fit")).to_have_text("Zoom in to detailed view")
+    expect(page.locator("#panels button")).to_have_count(6)
+    for w, h in [(852, 393), (320, 568)]:
+        page.set_viewport_size({"width": w, "height": h})
+        expect(action("up")).to_have_count(0)
+        action("fit").tap()
+        expect(action("up")).to_be_visible()
+        page.keyboard.press("z")
+        expect(action("fit")).to_have_text("Zoom in to detailed view")
+    action("access").tap()
+    expect(page.locator("#rooms button")).to_have_count(24)
+    expect(page.locator("#rooms")).to_contain_text("Floor 12")
+    expect(page.locator("#selection")).to_contain_text("morning crush")
+    expect(page.locator("#lifts")).to_contain_text("sky lobby")
+    page.locator('[data-action^="case-"][data-action$="-a"]').tap()
+    page.locator('[data-action^="sign-case-"]').tap()
+    expect(page.locator("#selection")).to_contain_text("Trial shifts")
+    expect(page.locator("#transfer")).to_be_hidden()
+    offline = browser.browser_type.name == "chromium"
+    if offline:
+        page.wait_for_function("!!navigator.serviceWorker.controller")
+        page.context.set_offline(True)
+    page.reload()
+    expect(page.locator('[data-action^="case-"]')).to_have_count(2, timeout=20_000)
+    if offline:
+        page.context.set_offline(False)
+    assert page.evaluate("JSON.stringify(localStorage)") == original
+    page.locator("#demo a").tap()
+    expect(page.locator("#stage")).to_be_visible(timeout=20_000)
+    expect(page.locator("#demo")).to_be_hidden()
+    action("pause").tap()
+    action("access").tap()
+    expect(page.locator("#rooms button")).to_have_count(3)
+    expect(page.locator("#numbers")).to_contain_text("Day 1")
+    page.reload()
+    expect(page.locator("#rooms button")).to_have_count(3, timeout=20_000)
+    assert page.evaluate("localStorage.getItem('floor-stories.tower.v4')") == legacy
+    assert page.evaluate("!!localStorage.getItem('floor-stories.tower.v5')")
+    assert not calls and not errors, (calls, errors)
+    page.close()
+    print("Open house, adaptive zoom, demo isolation and V4 upgrade passed.")
+
+
 if __name__ == "__main__":
     root = Path(sys.argv[1]).resolve()
     if not (root / "index.html").is_file():
@@ -441,6 +496,7 @@ if __name__ == "__main__":
                 sys.exit("Choose chromium or webkit")
             print("Playing in", name, flush=True)
             with getattr(p, name).launch(executable_path=os.getenv(name.upper() + "_PATH")) as browser:
+                open_house(browser, f"http://127.0.0.1:{server.server_port}/{root.name}/")
                 proposals(browser, f"http://127.0.0.1:{server.server_port}/{root.name}/")
                 conversations(browser, f"http://127.0.0.1:{server.server_port}/{root.name}/")
                 play(browser, f"http://127.0.0.1:{server.server_port}/{root.name}/en/")

@@ -17,6 +17,7 @@ const pilot = new URL('.', location.href).pathname.endsWith('/gemma/')
 const options = new URLSearchParams(location.search)
 // Older links used ?torn=1. Keep them pointing to the same personal save.
 const demo = pilot && (options.get('tower') ?? options.get('torn')) !== '1'
+const openHouse = demo && options.get('visit') === '1'
 const temporary = new Map()
 
 function warn(message) {
@@ -46,11 +47,11 @@ function store(key, value) {
   }
 }
 
-function run(player) {
+function run(player, example) {
   const savedMode = load(viewKey)
   let textMode = savedMode === 'text' || (!savedMode && matchMedia('(forced-colors: active)').matches)
   let snapshot = readTower()
-  let fit = load(fitKey) === 'on'
+  let fit = openHouse || load(fitKey) === 'on'
   let width, height, lastFrame = 0, lastSummary = 0, gesture
   let conflict = false
 
@@ -102,7 +103,7 @@ function run(player) {
     player.SetFit(fit)
     if (pilot) player.EnableVoices(demo)
   }
-  start(snapshot || '')
+  start(example || snapshot || '')
   const dialogue = document.querySelector('#dialogue')
   const openVoice = pilot && voices(player, dialogue, demo)
   if (demo) {
@@ -119,7 +120,13 @@ function run(player) {
     const measure = () => stage.style.setProperty('--demo', banner.offsetHeight + 'px')
     measure()
     new ResizeObserver(measure).observe(banner)
-    for (const id of ['lobby', 'build-2', 'build-5', 'tab-2', 'talk']) player.Invoke(id)
+    if (openHouse) {
+      banner.firstChild.textContent = 'Open house · Not saved '
+      player.Invoke('pause')
+      player.Invoke('tab-4')
+    } else {
+      for (const id of ['lobby', 'build-2', 'build-5', 'tab-2', 'talk']) player.Invoke(id)
+    }
   }
   // Keep one last copy if the current version could not use the stored snapshot.
   if (snapshot && snapshot !== player.Save()) store(storageKey + '.recovery', snapshot)
@@ -141,7 +148,7 @@ function run(player) {
   stage.hidden = false
   changeMode(textMode)
   resize()
-  if (demo) openVoice()
+  if (demo && !openHouse) openVoice()
 
   stage.addEventListener('click', event => {
     const button = event.target.closest('button')
@@ -222,7 +229,14 @@ try {
   const runtime = await dotnet.create()
   runtime.setModuleImports('floor', { paint, controls, announce })
   const exports = await runtime.getAssemblyExports(runtime.getConfig().mainAssemblyName)
-  run(exports.Floor.Web.Player)
+  const player = exports.Floor.Web.Player
+  let example
+  if (openHouse) {
+    const file = await fetch('./open-house.json')
+    if (!file.ok) throw new Error('Missing open house')
+    example = JSON.parse(player.InspectFile(await file.text())).save
+  }
+  run(player, example)
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     // Registration is optional. No failed install should stop the simulation.
     navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })
