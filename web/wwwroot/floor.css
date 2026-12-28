@@ -197,3 +197,4 @@ button {
 .conversation button { display: block; width: 100%; }
 #ask { margin: 1.25rem 0 .65rem; background: var(--pine); color: white; }
 #ask[aria-disabled=true] { cursor: progress; background: #425f5e; }
+#line-home { background: var(--gold); margin-bottom: .65rem; }

@@ -12,9 +12,10 @@ function valid(data, scene) {
       !/[<>\d\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]|https?:|www\.|\b(?:kr|kronor|sek)\b/iu.test(line))
 }
 
-export function voices(player, dialog) {
+export function voices(player, dialog, demo) {
   const box = id => dialog.querySelector('#' + id)
   const ask = box('ask')
+  const lining = box('line-home')
   const history = new Map()
   const day = () => Math.floor(Date.now() / 86400000)
   let scene, controller, reply, followUp, saved
@@ -25,6 +26,7 @@ export function voices(player, dialog) {
       (wish ? ' · följdfråga' : '')
     box('answer').textContent = '”' + (wish ? reply.wish : reply.line) + '”'
     ask.textContent = wish ? 'Läs första svaret igen' : next
+    lining.hidden = !lining.textContent
   }
 
   function local(limit) {
@@ -33,6 +35,7 @@ export function voices(player, dialog) {
       : 'Lokalt svar · Gemma är inte tillgänglig just nu.'
     box('answer').textContent = player.VoiceLocal()
     ask.textContent = 'Försök igen med Gemma'
+    lining.hidden = !lining.textContent
   }
 
   ask.onclick = async () => {
@@ -42,6 +45,7 @@ export function voices(player, dialog) {
     if (!navigator.onLine) return local(false)
     const request = controller = new AbortController()
     const timer = setTimeout(() => request.abort(), 16000)
+    lining.hidden = true
     ask.setAttribute('aria-disabled', 'true')
     box('answer').textContent = ''
     box('source').textContent = 'Funderar en stund…'
@@ -77,7 +81,9 @@ export function voices(player, dialog) {
 
   return function open() {
     scene = player.VoiceScene()
-    if (!/^[a-z]{3,8}:[0-2]:[0-2]$/.test(scene) || dialog.open) return
+    if (!/^[a-z]{3,8}:[0-2]:[0-2]$/.test(scene)) return
+    lining.hidden = true
+    lining.textContent = demo ? player.LiningLabel() : ''
     box('speaker').textContent = player.VoiceName()
     box('situation').textContent = player.VoiceDetail()
     ask.removeAttribute('aria-disabled')
@@ -88,7 +94,13 @@ export function voices(player, dialog) {
     saved = Boolean(reply)
     box('privacy').hidden = saved
     if (reply) speak(false)
-    dialog.showModal()
+    if (dialog.open) {
+      if (!reply) {
+        box('source').textContent = 'Husmötet har sagt ja. Fråga igen och hör vad som har ändrats.'
+        ask.textContent = 'Vad tänker du på nu?'
+      }
+      ask.focus()
+    } else dialog.showModal()
     dialog.scrollTop = 0
   }
 }

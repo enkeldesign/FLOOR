@@ -62,6 +62,16 @@ namespace Floor.Host
         }
         public string TalkAction => Talking?.Other == null ? "" :
             (Talking.CanIntroduce ? "introduce-" : "visit-") + Talking.Speaker.Id + "-" + Talking.Other.Id + "-" + Tower.Day;
+        public string LiningAction
+        {
+            get
+            {
+                if (Talking?.Topic != "noise" || Tower.Cash < Tower.LiningPrice) return "";
+                var p = Talking.Speaker;
+                string action = "line-" + (p.Floor * 2 + p.Wing);
+                return Tower.House(1).Action == action ? action : "";
+            }
+        }
         public string Status { get; private set; } = "";
         public bool NeedsSave { get; private set; }
         public bool ShowAccess { get; set; }
@@ -208,6 +218,18 @@ namespace Floor.Host
             if (Talking != null)
             {
                 var talk = Talking;
+                if (id == "line-home")
+                {
+                    if (connections || LiningAction == "") return;
+                    string problem = Tower.Decide(LiningAction);
+                    if (problem == "")
+                    {
+                        NeedsSave = true;
+                        Talking = Tower.Talk(ActivePerson);
+                    }
+                    Status = problem == "" ? Tower.Journal[0] : problem;
+                    return;
+                }
                 if (id == "connections" || id == "talk-back" && connections)
                 {
                     connections = id == "connections";

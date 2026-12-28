@@ -219,7 +219,10 @@ def conversations(browser, url):
         calls.append((req.url, req.method, req.post_data, req.headers.get("referer"), req.headers.get("cookie")))
         reply = dict(scene="noise:0:1", topic="noise", source="gateway",
                      line="Jag känner igen varje stol.", wish="En mjuk matta i kaféet.")
-        if len(calls) > 1:
+        if len(calls) >= 2:
+            reply.update(scene=req.post_data, topic="quiet", source="saved",
+                         line="Nu hör jag väggklockan.", wish="En kopp kaffe på balkongen.")
+        if len(calls) == 3:
             reply.update(line="Oväntad replik", action="buy")
         route.fulfill(json=reply, headers={"Access-Control-Allow-Origin": "*"})
 
@@ -252,8 +255,16 @@ def conversations(browser, url):
     expect(action("voice")).to_be_focused()
     action("voice").click()
     expect(page.locator("#source")).to_contain_text("sparat svar")
-    page.locator("#leave").click()
+    page.locator("#line-home").click()
+    expect(ask).to_be_focused()
+    expect(page.locator("#situation")).to_contain_text("ljudisolering")
+    expect(page.locator("#answer")).to_be_empty()
     assert calls == [(endpoint, "POST", "noise:0:1", None, None)], calls
+    ask.click()
+    expect(page.locator("#answer")).to_contain_text("väggklockan")
+    expect(page.locator("#line-home")).to_be_hidden()
+    assert calls[1] == (endpoint, "POST", "quiet:0:1", None, None)
+    page.locator("#leave").click()
 
     action("connections").click()
     page.locator('[data-action^="introduce-"]').click()
@@ -262,7 +273,7 @@ def conversations(browser, url):
     ask.click()
     expect(page.locator("#source")).to_contain_text("Lokalt svar")
     expect(page.locator("#answer")).not_to_contain_text("Oväntad")
-    assert len(calls) == 2 and calls[1][2] == "noise:1:1", calls
+    assert len(calls) == 3 and calls[2][2] == "quiet:1:1", calls
     page.locator("#leave").click()
     action("access").click()
     expect(page.locator("#transfer")).to_be_hidden()
@@ -280,7 +291,25 @@ def conversations(browser, url):
     expect(page.locator("#source")).to_contain_text("Lokalt svar")
     expect(page.locator("#answer")).not_to_be_empty()
     page.context.set_offline(False)
-    assert len(calls) == 2 and not errors, (calls, errors)
+    assert len(calls) == 3 and not errors, (calls, errors)
+
+    # Reproduce a cached older client sharing this origin with the pilot.
+    page.goto(url + "gemma/")
+    expect(speaker).to_be_visible(timeout=20_000)
+    legacy = (Path(__file__).parents[1] / "tests" / "Simulation" / "tower-v2.txt").read_text().strip()
+    page.evaluate("""file => {
+        localStorage.removeItem('floor-stories.tower.v3')
+        localStorage.setItem('floor-stories.tower.v1', file)
+    }""", legacy)
+    page.goto(url + "gemma/?torn=1")
+    expect(page.locator("#numbers")).to_contain_text("Dag 17", timeout=20_000)
+    expect(page.locator("#people li")).to_have_count(22)
+    action("pause").click()
+    page.goto(url + "gemma/")
+    expect(speaker).to_be_visible(timeout=20_000)
+    assert page.evaluate("localStorage.getItem('floor-stories.tower.v1')") == legacy
+    assert page.evaluate("!!localStorage.getItem('floor-stories.tower.v3')")
+    assert len(calls) == 3 and not errors, (calls, errors)
     page.close()
     print("Gemma demo, isolation, follow-up, cached reply, invalid output and offline fallback passed.")
 

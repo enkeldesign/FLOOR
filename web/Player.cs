@@ -38,6 +38,8 @@ internal static partial class Player
     [JSExport] public static string VoiceName() => view.Talking?.Speaker.Name ?? "";
     [JSExport] public static string VoiceDetail() => view.Talking?.Detail ?? "";
     [JSExport] public static string VoiceLocal() => view.ConversationText;
+    [JSExport] public static string LiningLabel() =>
+        view.LiningAction == "" ? "" : $"Ljudisolera i provtornet · {Tower.LiningPrice} kr";
     [JSExport]
     public static string VoiceScene()
     {
