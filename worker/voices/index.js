@@ -88,7 +88,10 @@ async function handle(request, env) {
   const result = await env.AI.run(model,inputs,{
     gateway:{id:gateway,cacheTtl:300,collectLog:false},signal:AbortSignal.timeout(12000)
   })
-  if (result.model && result.model !== model) return reply(502)
+  // Observed on Workers Free via the binding. Only this exact response alias
+  // is allowed. Always request the canonical model above.
+  if (result.model !== undefined && result.model !== model &&
+      result.model !== '@cf/google/gemma-4-26b-a4b-it-external') return reply(502)
   const choice = result.choices?.[0]
   if (choice?.finish_reason && choice.finish_reason !== 'stop') return reply(502)
   const content = choice?.message?.content ?? result.response

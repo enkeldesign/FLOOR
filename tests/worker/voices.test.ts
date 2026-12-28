@@ -17,7 +17,7 @@ test("dev voice scenes use one bounded D1 hold, no private text and a strict res
   t.mock.method(Date,"now",()=>time);
   const local="https://enkeldesign.github.io";
   const valid={topic:"noise",line:"Jag hör varje stol.",wish:"En stunds ro, bara."};
-  let calls=0, output:any=valid;
+  let calls=0, output:any=valid, reported=gemma+"-external";
   const env = {DB:db,AI:{async run(model:string,inputs:any,options:any) {
     calls++;
     assert.equal(model,gemma);
@@ -27,7 +27,7 @@ test("dev voice scenes use one bounded D1 hold, no private text and a strict res
     assert.equal(inputs.chat_template_kwargs.enable_thinking,false);
     assert.equal(inputs.stream,false);
     assert.ok(JSON.stringify(inputs).length<2500);
-    return {choices:[{message:{content:JSON.stringify(output)}}],usage:{prompt_tokens:316,completion_tokens:63}};
+    return {model:reported,choices:[{finish_reason:"stop",message:{content:JSON.stringify(output)}}],usage:{prompt_tokens:316,completion_tokens:63}};
   }}};
   const query=(body="noise:0:1",origin=local)=>pilot.fetch(new Request("https://voices.test/v1/voice",{
     method:"POST",headers:{Origin:origin,"Content-Type":"text/plain","Content-Length":String(body.length)},body
@@ -59,4 +59,12 @@ test("dev voice scenes use one bounded D1 hold, no private text and a strict res
   output=valid;
   assert.equal((await query()).status,200);
   assert.equal(calls,7);
+  for (const other of [gemma+"-external-extra","@cf/zai-org/glm-4.7-flash",""]) {
+    time+=65000;
+    reported=other;
+    assert.equal((await query("noise:1:"+(calls-7))).status,502);
+  }
+  time+=65000;
+  reported=gemma;
+  assert.equal((await query("noise:2:1")).status,200);
 });

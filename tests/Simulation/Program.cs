@@ -413,6 +413,11 @@ static void Letters()
 
 static void Conversation()
 {
+    // Generated with bcc69c2's published WebAssembly on a clean synthetic tower.
+    var old = Tower.Load(System.IO.File.ReadAllText(System.IO.Path.Combine(AppContext.BaseDirectory, "tower-v2.txt")).Trim());
+    Require(old.Day == 17 && old.People.Count == 22 && old.Talk(1)!.Topic == "quiet" &&
+        TowerTransfer.OpenFile(TowerTransfer.Capture(old)).Save() == old.Save(), "V2 residents and insulation survive V3");
+
     var t = Build(Home);
     Require(t.Talk(1)!.Other == null, "Don't introduce flatmates");
     Ok(t.Build(Office, 1, 1));
