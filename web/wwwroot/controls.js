@@ -11,8 +11,8 @@ function write(node, value) {
 
 function group(id) {
   if (isPanel(id)) return 'panels'
-  if (id === 'access') return 'mode'
-  if (id === 'pause' || id === 'speed') return 'clock'
+  if (id === 'access' || id === 'towers') return 'mode'
+  if (id === 'pause' || id === 'speed' || id === 'city') return 'clock'
   if (['up', 'down', 'fit', 'tab-cash', 'tab-lifts'].includes(id)) return 'navigation'
   return 'actions'
 }
@@ -22,6 +22,20 @@ export function controls(json) {
   targets = JSON.parse(json)
   const ids = new Set(targets.map(t => t.id))
   const lostFocus = document.activeElement?.dataset.action
+  const listing = ids.has('talk') || ids.has('talk-back')
+  stage.classList.toggle('directory', listing)
+  const list = byId('directory')
+  list.hidden = !listing
+  if (listing) {
+    const first = targets.find(t => t.id === 'tab-0')
+    const last = targets.find(t => t.id === 'tab-5')
+    list.style.left = first.x + 'px'
+    list.style.top = first.y + first.h + 'px'
+    list.style.width = last.x + last.w - first.x + 'px'
+  }
+  const actions = byId('actions')
+  if (listing && !list.contains(actions)) byId('profile').append(byId('selection'), actions)
+  if (!listing && list.contains(actions)) list.before(byId('selection'), actions)
   for (const [id, button] of buttons) {
     if (!ids.has(id)) {
       button.remove()
@@ -111,8 +125,7 @@ function biography(person) {
     person.activity + '. Happiness ' + person.happiness + '%. Savings ' + kr(person.savings) + '. ' + person.story
 }
 
-export function describe(json) {
-  const t = JSON.parse(json)
+export function describe(t) {
   write(byId('numbers'), 'Day ' + t.day + ' · ' + t.time + (t.paused ? ' · paused' : '') +
     ' · ' + kr(t.cash) + ' · ' + t.stars + ' out of 5 stars')
   write(byId('hint'), t.hint)
@@ -146,7 +159,7 @@ export function describe(json) {
   const redundant = last === t.conversation || last === t.card || last === t.hint || (heading && last.startsWith(heading + '. ')) ||
     (person && last.startsWith(person.name + '. ')) || (!buttons.has('confirm-remove') && last.startsWith('Floor '))
   feedback.classList.toggle('quiet', Boolean(redundant))
-  write(byId('selection'), selection)
+  if (!stage.classList.contains('directory')) write(byId('selection'), selection)
   write(byId('lifts'), journeys)
   write(byId('money'), money)
   write(byId('paper'), t.paper || 'The first issue comes out at midnight.')

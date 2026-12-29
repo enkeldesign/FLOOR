@@ -160,6 +160,16 @@ def lantern_night(browser, url):
     print("Three lantern routes, language, offline chapter, morning queue and isolated saves passed.")
 
 
+def start_tower(page, name="Solkajen"):
+    field = page.locator("#tower-name")
+    expect(field).to_be_visible(timeout=20_000)
+    expect(field).to_have_value("Solkajen")
+    field.fill(name)
+    page.locator("#build-tower").click()
+    expect(page.locator("#towers")).to_be_hidden()
+    expect(page.locator('[data-action="towers"]')).to_contain_text(name)
+
+
 def play(browser, url):
     errors = []
     page = game_page(browser,
@@ -169,6 +179,7 @@ def play(browser, url):
     page.on("pageerror", lambda exc: errors.append(str(exc)))
     page.on("response", lambda r: errors.append(f"{r.status} {r.url}") if r.status >= 400 else None)
     page.goto(url)
+    start_tower(page)
     button = lambda name: page.get_by_role("button", name=name, exact=True)
     action = lambda key: page.locator(f'[data-action="{key}"]')
     status = page.get_by_role("status")
@@ -227,6 +238,14 @@ def play(browser, url):
     expect(page.locator('[data-room="room-3"]')).to_contain_text("Home")
     page.keyboard.press("3")
     expect(button("People")).to_have_attribute("aria-pressed", "true")
+    expect(action("prev")).to_have_count(0)
+    expect(action("next")).to_have_count(0)
+    person = page.locator(".resident").first
+    expect(person).to_contain_text("Alva")
+    expect(person).to_contain_text("Floor 1")
+    person.focus()
+    page.keyboard.press("Enter")
+    expect(person).to_have_attribute("aria-expanded", "true")
     action("memory").tap()
     expect(page.locator("#selection")).to_contain_text("soundproof walls")
     first = page.locator("#selection").inner_text()
@@ -264,6 +283,7 @@ def play(browser, url):
 
     expect(page.locator("#paper")).to_contain_text("Day 1")
     page.keyboard.press("3")
+    page.locator(".resident").first.tap()
     action("memory").tap()
     expect(page.locator("#selection")).to_contain_text("introduced me")
     action("memory").tap()
@@ -310,17 +330,37 @@ def play(browser, url):
     page.keyboard.press("Enter")
     expect(page.locator('[data-room="room-4"]')).to_contain_text("Vacant")
 
-    # Narrow text reflows. Reset needs confirmation, and cancelling preserves the tower.
+    # Separate slots keep the first game and its backup, even on a narrow phone.
     page.set_viewport_size({"width": 320, "height": 590})
     if page.evaluate("document.documentElement.scrollWidth > innerWidth"):
         raise AssertionError("The text interface overflows horizontally")
     page.keyboard.press("4")
-    action("reset").click()
-    expect(action("cancel")).to_be_focused()
-    page.keyboard.press("Enter")
+    action("new-tower").click()
+    page.keyboard.press("Escape")
     expect(page.locator("#rooms li")).to_have_count(4)
-    action("reset").click()
-    action("confirm").click()
+    action("towers").click()
+    page.locator("#save-now").click()
+    expect(page.locator("#save-message")).to_contain_text("Saved")
+    page.locator("#another").click()
+    page.locator("#tower-name").fill("solkajen")
+    page.locator("#build-tower").click()
+    expect(page.locator("#save-message")).to_contain_text("already")
+    page.locator("#tower-name").fill("Björk & Ek")
+    page.keyboard.press("Enter")
+    expect(action("lobby")).to_be_visible()
+    action("towers").click()
+    page.locator("#rename").click()
+    page.locator("#tower-name").fill("Ängen")
+    page.locator("#build-tower").click()
+    expect(action("towers")).to_contain_text("Ängen")
+    page.reload()
+    expect(action("towers")).to_contain_text("Ängen", timeout=20_000)
+    action("towers").click()
+    page.locator("#saved-towers button", has_text="Solkajen").click()
+    expect(page.locator("#numbers")).to_contain_text("Day 2")
+    expect(page.locator('[data-room="room-4"]')).to_contain_text("Vacant")
+    action("towers").click()
+    page.locator("#saved-towers button", has_text="Ängen").click()
     expect(action("lobby")).to_be_visible()
     transfer.click()
     select_file(data)
@@ -350,7 +390,7 @@ def play(browser, url):
     expect(page.locator("#warning")).to_be_hidden()
     if errors:
         raise AssertionError(errors)
-    print("Tower, earnings, access, lifts, conversion, save/restore and reset passed.")
+    print("Tower, earnings, access, lifts, conversion, save/restore and multiple towers passed.")
 
 
 def conversations(browser, url):
@@ -376,11 +416,13 @@ def conversations(browser, url):
     page.route("https://**/*", respond)
     action = lambda key: page.locator(f'[data-action="{key}"]')
     page.goto(url)
+    start_tower(page)
     action("lobby").click(timeout=20_000)
     action("pause").click()
     action("build-2").click()
     action("access").click()
     action("tab-2").click()
+    page.locator(".resident").first.click()
     action("talk").click()
     expect(action("voice")).to_have_count(0)
     original = page.evaluate("JSON.stringify(localStorage)")
@@ -452,6 +494,7 @@ def conversations(browser, url):
     expect(page.locator("#people li")).to_have_count(3)
     expect(page.locator("#demo")).to_be_hidden()
     action("tab-2").click()
+    page.locator(".resident").first.click()
     action("talk").click()
     page.context.set_offline(True)
     action("voice").click()
@@ -469,6 +512,7 @@ def conversations(browser, url):
     expect(speaker).to_be_visible(timeout=20_000)
     legacy = (Path(__file__).parents[1] / "tests" / "Simulation" / "tower-v2.txt").read_text().strip()
     page.evaluate("""file => {
+        localStorage.removeItem('floor-stories.tower.v6')
         localStorage.removeItem('floor-stories.tower.v5')
         localStorage.removeItem('floor-stories.tower.v4')
         localStorage.removeItem('floor-stories.tower.v3')
@@ -482,11 +526,12 @@ def conversations(browser, url):
     page.goto(url + "gemma/")
     expect(speaker).to_be_visible(timeout=20_000)
     assert page.evaluate("localStorage.getItem('floor-stories.tower.v1')") == legacy
-    assert page.evaluate("!!localStorage.getItem('floor-stories.tower.v5')")
+    assert page.evaluate("!!localStorage.getItem('floor-stories.tower.v6')")
 
     # The last pre-English build takes precedence over a stale V2 copy.
     recent = (Path(__file__).parents[1] / "tests" / "Simulation" / "tower-v3.txt").read_text().strip()
     page.evaluate("""file => {
+        localStorage.removeItem('floor-stories.tower.v6')
         localStorage.removeItem('floor-stories.tower.v5')
         localStorage.removeItem('floor-stories.tower.v4')
         localStorage.setItem('floor-stories.tower.v3', file)
@@ -496,6 +541,7 @@ def conversations(browser, url):
     expect(page.locator("#journal")).to_contain_text("Café opens on floor 1.")
     action("pause").click()
     action("tab-2").click()
+    page.locator(".resident").first.click()
     action("memory").click()
     expect(page.locator("#selection")).to_contain_text("soundproof walls")
     action("memory").click()
@@ -523,6 +569,7 @@ def proposals(browser, url):
     page.route("https://**/*", respond)
     action = lambda key: page.locator(f'[data-action="{key}"]')
     page.goto(url + "en/gemma/?tower=1")
+    start_tower(page, "Höjden")
     action("lobby").click(timeout=20_000)
     action("build-2").click()
     action("build-5").click()
@@ -567,6 +614,15 @@ def proposals(browser, url):
     action("speed").click()
     expect(page.locator("#numbers")).to_contain_text("Day 2", timeout=45_000)
     action("pause").click()
+    action("city").click()
+    expect(page.locator("#selection")).to_contain_text("Liv Falk")
+    action("city-1-a").click()
+    expect(page.locator("#selection")).to_contain_text("one idea")
+    action("post-back").click()
+    action("city-1-a").click()
+    action("sign-city-1-a").click()
+    expect(action("city")).to_have_count(0)
+    expect(page.locator("#selection")).to_contain_text("Next visit")
     page.keyboard.press("6")
     expect(page.locator("#selection")).to_contain_text("idea")
     action("plan-1").click()
@@ -601,6 +657,30 @@ def open_house(browser, url):
     expect(action("pause")).to_have_text("Resume")
     expect(action("fit")).to_have_text("Zoom in to detailed view")
     expect(page.locator("#panels button")).to_have_count(6)
+    action("tab-2").tap()
+    expect(page.locator(".resident")).to_have_count(102)
+    expect(page.locator(".resident[aria-expanded=true]")).to_have_count(0)
+    page.locator("#find-person").fill("floor 12")
+    expect(page.locator(".resident:visible").first).to_contain_text("Floor 12")
+    selected = page.locator(".resident:visible").first
+    selected.tap()
+    expect(selected).to_have_attribute("aria-expanded", "true")
+    expect(page.locator("#profile")).to_be_visible()
+    assert page.evaluate("""async () => {
+        const image = new Image()
+        image.src = './portraits.webp'
+        await image.decode()
+        return image.naturalWidth >= 800 && image.naturalWidth === image.naturalHeight
+    }""")
+    action("talk").tap()
+    expect(action("voice")).to_be_visible()
+    action("talk-back").tap()
+    selected.tap()
+    expect(page.locator("#profile")).to_be_hidden()
+    page.locator("#find-person").fill("")
+    page.locator(".resident").nth(7).tap()
+    expect(page.locator("#residents li").nth(7).locator("#profile")).to_be_visible()
+    action("tab-4").tap()
     for w, h in [(852, 393), (320, 568)]:
         page.set_viewport_size({"width": w, "height": h})
         expect(action("up")).to_have_count(0)
@@ -641,7 +721,7 @@ def open_house(browser, url):
     expect(page.locator("#rooms button")).to_have_count(4, timeout=20_000)
     expect(page.locator('[data-room="room-5"]')).to_contain_text("Vacant")
     assert page.evaluate("localStorage.getItem('floor-stories.tower.v4')") == legacy
-    assert page.evaluate("!!localStorage.getItem('floor-stories.tower.v5')")
+    assert page.evaluate("!!localStorage.getItem('floor-stories.tower.v6')")
     assert not calls and not errors, (calls, errors)
     page.close()
     print("Open house, adaptive zoom, demo isolation and V4 upgrade passed.")

@@ -1,3 +1,4 @@
+import { portrait } from './directory.js'
 import { moments } from './moments.js'
 
 const endpoint = 'https://floor-stories-voices-dev.erik-jansson-ux.workers.dev/'
@@ -81,8 +82,9 @@ export function voices(player, dialog, demo) {
       return
     }
     const pair = data || story
-    box('answer').textContent = (story ? ' ' : '“') + pair.line + '”'
-    answer = '“' + pair.wish + '”'
+    const here = line => line.replaceAll('Solkajen', () => player.TowerName())
+    box('answer').textContent = (story ? ' ' : '“') + here(pair.line) + '”'
+    answer = '“' + here(pair.wish) + '”'
     if (!story || ask.hidden) box('follow').textContent = answer
   }
 
@@ -129,7 +131,11 @@ export function voices(player, dialog, demo) {
     player.Reading(debate)
     const facts = debate ? null : JSON.parse(player.VoiceContext())
     const story = direct && !debate
-    box('byline').textContent = debate ? 'Solkajen · Tower meeting' : 'Solkajen · Floor ' + facts.floor
+    const face = dialog.querySelector('.portrait')
+    face.hidden = debate
+    dialog.querySelector('img').hidden = !debate
+    if (!debate) portrait(face, facts.id)
+    box('byline').textContent = player.TowerName() + (debate ? ' · Tower meeting' : ' · Floor ' + facts.floor)
     box('speaker').textContent = player.VoiceName()
     box('situation').textContent = story ? '' : player.VoiceDetail()
     leave.textContent = debate ? 'Back to the vote' : 'Back to the conversation'
@@ -145,7 +151,7 @@ export function voices(player, dialog, demo) {
       const turn = turns.get(key) || 0
       turns.set(key, turn + 1)
       moment = pickMoment(facts, turn)
-      box('opening').textContent = '“' + moment.opening
+      box('opening').textContent = '“' + moment.opening.replaceAll('Solkajen', () => player.TowerName())
       answer = '…'
       ask.textContent = moment.question
       ask.onclick = () => {

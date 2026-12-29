@@ -22,7 +22,7 @@ export function transfer(player, backup, adopt) {
     const url = URL.createObjectURL(new Blob([data], { type: 'application/json' }))
     const link = document.createElement('a')
     link.href = url
-    link.download = 'Solkajen-day-' + day + '.json'
+    link.download = player.TowerName().replace(/[\\/:*?"<>|]/g, '-') + '-day-' + day + '.json'
     link.click()
     setTimeout(() => URL.revokeObjectURL(url), 60_000)
   }
@@ -58,4 +58,8 @@ export function transfer(player, backup, adopt) {
     file.focus()
   }
   recover.onclick = () => preview(player.InspectBackup(backup() || ''))
+  return () => {
+    finish('')
+    recover.hidden = !backup()
+  }
 }

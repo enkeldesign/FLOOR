@@ -10,7 +10,8 @@ namespace Floor.Simulation
         // Store passenger order, pending journeys, per-room balances and daily counters.
         // V4 has the same layout as V3 and stores history in English.
         // V5 appends research, hotel readiness, pending and active cases and one vote per subject.
-        private const int Version = 5;
+        // V6 appends the tower name and last response to a city visitor.
+        private const int Version = 6;
         private const int MaxBytes = 65536;
 
         public string Save()
@@ -63,6 +64,7 @@ namespace Floor.Simulation
             w.Write((int)Case); w.Write(caseDay); w.Write(speaker); w.Write(evidence); w.Write(nextCaseDay);
             w.Write((int)lastCase); w.Write(lastSpeaker); w.Write(answerDay); w.Write(backed); w.Write(sales);
             for (int i = 1; i < votes.Length; i++) w.Write(votes[i]);
+            w.Write(Name); w.Write(cityDay); w.Write(cityAlternative);
             w.Flush();
             if (stream.Length + 4 > MaxBytes) throw new FormatException("The tower is too large to save.");
             w.Write(Checksum(stream.GetBuffer(), (int)stream.Length));
@@ -264,6 +266,14 @@ namespace Floor.Simulation
                 Check(sales == 0 || backed && lastCase == CaseKind.Baking);
             }
             else Ideas = Math.Min(Stars, Day - 1);
+            if (version >= 6)
+            {
+                Check(Rename(reader.ReadString()));
+                cityDay = Number(0, Day);
+                cityAlternative = reader.ReadBoolean();
+                Check(cityDay == 0 ? !cityAlternative :
+                    cityDay % 3 != 0 && (cityDay != Day || Day % 3 != 1 || Minute >= 720));
+            }
             CountQueue();
         }
     }

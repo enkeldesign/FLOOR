@@ -613,9 +613,52 @@ static void Innovations()
     Require(tower.Save() == Tower.Load(tower.Save()).Save(), "New routing persists");
 }
 
+static void CityVisitors()
+{
+    var t = Build(Home, Office);
+    Require(t.Rename("Höjden & Ån") && !t.Rename(" ") && !t.Rename("A\nB") &&
+        !t.Rename(new string('x', 25)), "Tower name validation");
+    t = TowerTransfer.OpenFile(TowerTransfer.Capture(t));
+    Require(t.Name == "Höjden & Ån" && !t.CityVisit, "New name travels with a save");
+    Until(t, 720);
+    var first = t.House(Tower.CityCard);
+    Require(first.Title == "Architect" && t.CityVisit, "First noon visit");
+    var other = Tower.Load(t.Save());
+    int cash = t.Cash;
+    int mood = t.People[0].Happiness;
+    Ok(t.Decide(first.Alternative));
+    Require(t.Cash == cash - 220 && t.People[0].Happiness == Math.Min(100, mood + 9), "Lobby investment");
+    t = Tower.Load(t.Save());
+    NoOp(t, () => t.Decide(first.Action));
+    Ok(other.Decide(first.Action));
+    Require(other.Ideas == 1 && other.Cash == cash, "Free design idea");
+    Until(t, 0);
+    Require(t.Paper.Contains("reading nook") && !t.CityVisit, "Print the outcome and remember the decision");
+    while (t.Day < 4) UntilNext(t);
+    Until(t, 720);
+    var drill = t.House(Tower.CityCard);
+    Require(drill.Title == "Fire inspector", "Second season");
+    var expired = Tower.Load(t.Save());
+    NoOp(t, () => t.Decide(first.Action));
+    cash = t.Cash;
+    Ok(t.Decide(drill.Alternative));
+    Require(t.Cash == cash - 160, "Smaller groups");
+    while (expired.Day < 6) UntilNext(expired);
+    NoOp(expired, () => expired.Decide(drill.Action));
+    while (t.Day < 7) UntilNext(t);
+    Until(t, 720);
+    var fair = t.House(Tower.CityCard);
+    Require(fair.Title == "Councillor", "A request from the council");
+    cash = t.Cash;
+    Ok(t.Decide(fair.Action));
+    Require(t.Cash == cash + 360 && t.Save() == Tower.Load(t.Save()).Save(), "Council payment persists once");
+
+    static void UntilNext(Tower tower) { tower.Tick(); Until(tower, 0); }
+}
+
 var tests = new (string Name, Action Run)[]
 {
-    (nameof(DirectorCases), DirectorCases), (nameof(Innovations), Innovations),
+    (nameof(CityVisitors), CityVisitors), (nameof(DirectorCases), DirectorCases), (nameof(Innovations), Innovations),
     (nameof(Conversation), Conversation), (nameof(Letters), Letters), (nameof(Transfer), Transfer), (nameof(Construction), Construction), (nameof(Economy), Economy),
     (nameof(Snapshots), Snapshots), (nameof(Rush), Rush),
     (nameof(Conversion), Conversion), (nameof(FullTower), FullTower),

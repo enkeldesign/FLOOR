@@ -58,6 +58,14 @@ namespace Floor.Host
         void Navigation()
         {
             if (Tower.Top < 0) return;
+            if (Tower.CityVisit && !(tab == 4 && card == Tower.CityCard) && !restart)
+            {
+                R(8,stageTop+8,151,35,Dark,12);
+                Dot(24,stageTop+25,5,Gold);
+                T(Tower.VisitorTitle,36,stageTop+25,14,Paper,true);
+                Chevron(145,stageTop+25,1,0,Gold);
+                Target("city",Tower.VisitorTitle + " in the lobby. Review invitation",6,stageTop+3,156,45);
+            }
             bool canScroll = maxScroll >= 1;
             float x = stageW - 45, y = stageTop + (stageH - (canScroll ? 139 : 44)) * .5f;
             R(x+1,y,40,42,FitTower ? Gold : Dark,13,.98f);
@@ -86,9 +94,20 @@ namespace Floor.Host
             float x = panelX, w = panelW;
             if (split) R(x-6,0,6,H,Ink,0,.12f);
             R(x,0,w,head,Dark);
-            Logo(x+17,13);
-            T("FLOOR",x+56,19,15,Paper,true);
-            T("STORIES",x+56,36,15,Paper,true);
+            if (CanManage)
+            {
+                R(x+7,5,w-220,44,Ink2,10);
+                T("My towers",x+16,17,12,Gold,true);
+                Chevron(x+w-229,17,0,1,Gold);
+                T(SignName,x+16,35,SignName.Length >= 9 ? 13 : 15,Paper,true);
+                Target("towers","My towers · " + Tower.Name,x+7,5,w-220,44);
+            }
+            else
+            {
+                Logo(x+17,13);
+                T("FLOOR",x+56,19,15,Paper,true);
+                T("STORIES",x+56,36,15,Paper,true);
+            }
             if (ShowAccess)
             {
                 float ax = x + w - 188;
@@ -414,7 +433,7 @@ namespace Floor.Host
                 Wrap("Build your first room. Tap someone in the tower to follow their day.",x,y+66,w,15,3); return;
             }
             var p=Tower.People[person];
-            Picker(x,y,w,p.Name,"person");
+            if (!ShowAccess) Picker(x,y,w,p.Name,"person");
             if (Talking != null)
             {
                 Wrap(ConversationText,x,y+61,w,14,4,Ink);
@@ -454,7 +473,8 @@ namespace Floor.Host
             R(x,y+116,w,1,0xCDBFA9);
             T("Books close at midnight",x,y+h-47,13,Soft);
             T(IsDemo ? "Visit · Not saved" : "Saved automatically",x,y+h-27,13,Soft);
-            Button("reset","New game",x+w-108,y+h-61,108,46);
+            if (CanManage) Button("new-tower","New tower",x+w-108,y+h-61,108,46);
+            else Button("reset","New game",x+w-108,y+h-61,108,46);
         }
     }
 }

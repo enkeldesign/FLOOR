@@ -38,6 +38,28 @@ internal static partial class Player
     [JSExport] public static void Reading(bool value) => view.Reading = value;
     [JSExport] public static string Save() => view.Save();
 
+    [JSExport] public static void EnableLibrary() => view.CanManage = true;
+    [JSExport] public static string TowerName() => view.Tower.Name;
+    [JSExport] public static bool Rename(string name) => view.Tower.Rename(name);
+    [JSExport]
+    public static string NewSave(string name)
+    {
+        var t = new Tower();
+        return t.Rename(name) ? t.Save() : "";
+    }
+
+    [JSExport]
+    public static string InspectTower(string save)
+    {
+        try
+        {
+            var t = Tower.Load(save);
+            var info = new TowerInfo(t.Name, t.Day, t.Top + 1, t.People.Count);
+            return JsonSerializer.Serialize(info, WebJson.Default.TowerInfo);
+        }
+        catch (FormatException) { return ""; }
+    }
+
     [JSExport] public static void EnableVoices(bool demo) { view.CanNarrate = true; view.IsDemo = demo; }
     [JSExport] public static string VoiceName() => view.DirectorScene ? view.ActiveCard.Title : view.Talking?.Speaker.Name ?? "";
     [JSExport] public static string VoiceDetail() => view.DirectorScene ? view.ActiveCard.Text : view.Talking?.Detail ?? "";
@@ -154,6 +176,15 @@ internal static partial class Player
         return view.NeedsSave;
     }
 
+    static string Occupation(Person p) => p.Role switch
+    {
+        RoomKind.Hotel => p.Visitor ? "Hotel guest" : "Housekeeper",
+        RoomKind.Shop => p.Visitor ? "Shop customer" : "Shopkeeper",
+        RoomKind.Cafe => p.Visitor ? "Café guest" : "Barista",
+        RoomKind.Office => "Office worker",
+        _ => p.Id % 3 == 0 ? "Works from home" : "Commuter"
+    };
+
     static string ActivityText(Person person) => person.State switch
     {
         Activity.Away => "Outside the tower",
@@ -188,7 +219,8 @@ internal static partial class Player
             }
         var people = new List<PersonText>();
         foreach (var p in t.People)
-            people.Add(new PersonText(p.Id, p.Name, ActivityText(p), p.Happiness, p.Story, p.Role == RoomKind.Hotel ? (p.Visitor ? "Hotel guest" : "Housekeeper") : p.Visitor ? "Visitor" : Tower.Label(p.Role), p.Floor, p.Savings));
+            people.Add(new PersonText(p.Id, p.Name, ActivityText(p), p.Happiness, p.Story, Occupation(p),
+                p.Floor, p.Savings, p.Wing, p.FriendId, p.MetDay));
         var data = new Overview(t.Day, $"{t.Minute/60:00}:{t.Minute%60:00}", t.Cash, t.Stars, t.Hint,
             t.DailyIncome, t.DailyCosts, t.LastNet, t.Lifts.Count, t.Capacity, t.Waiting, t.MeanWait,
             t.MaxWait, t.Trips, t.Express, rooms, people, new List<string>(t.Journal),
@@ -202,7 +234,8 @@ internal static partial class Player
 internal record VoiceFacts(int Id, int Day, int Minute, string Topic, string Role, int Floor, int Wait,
     int DestinationFloor, string Friend, bool MetToday, string Peer, string Clerk, string Regular,
     int Customer, int RegularIndex, int Cafe, int Shop, int Library, int Garden, int Junction, string Tonight);
-internal record PersonText(int Id, string Name, string Activity, int Happiness, string Story, string Role, int Floor, int Savings);
+internal record TowerInfo(string Name, int Day, int Floors, int People);
+internal record PersonText(int Id, string Name, string Activity, int Happiness, string Story, string Role, int Floor, int Savings, int Wing, int FriendId, int MetDay);
 internal record RoomText(string Id, string Name, string Details);
 internal record Overview(int Day, string Time, int Cash, int Stars, string Hint, int Income, int Expenses,
     int Net, int Lifts, int Capacity, int Waiting, int MeanWait, int MaxWait, int Trips, bool Express,
@@ -214,5 +247,6 @@ internal record Overview(int Day, string Time, int Cash, int Stars, string Hint,
 [JsonSerializable(typeof(Overview))]
 [JsonSerializable(typeof(VoiceFacts))]
 [JsonSerializable(typeof(Checkpoint))]
+[JsonSerializable(typeof(TowerInfo))]
 [JsonSourceGenerationOptions(IncludeFields = true, UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow, PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
 internal partial class WebJson : JsonSerializerContext {}

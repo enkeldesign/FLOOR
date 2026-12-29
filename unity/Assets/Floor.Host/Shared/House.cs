@@ -268,7 +268,7 @@ namespace Floor.Host
                     {
                         Window(9,8,56,47);
                         Plant(19,63,1.03f);
-                        Block(75,12,78,17,Ink,2); Mark("SOLKAJEN",114,20.5f,11,Paper);
+                        Block(75,12,78,17,Ink,2); Mark(SignName.ToUpperInvariant(),114,20.5f,SignName.Length > 8 ? 9 : 11,Paper);
                         Block(70,43,89,20,Wood,1); Block(66,40,96,5,0xFAE0AB,1);
                         for (int i=0;i<9;i++) Block(74+i*10,46,3,15,0x9E6647);
                         Block(90,31,15,9,Ink,1); Block(138,36,7,4,Gold,2);

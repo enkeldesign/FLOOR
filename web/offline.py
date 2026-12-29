@@ -16,7 +16,7 @@ def package(root):
     digest = hashlib.sha256(template.encode())
     for path in sorted(root.rglob("*")):
         if not path.is_file() or path.suffix not in {
-            ".html", ".js", ".css", ".svg", ".wasm", ".json", ".webmanifest", ".dat", ".dll", ".pdb"
+            ".html", ".js", ".css", ".svg", ".webp", ".wasm", ".json", ".webmanifest", ".dat", ".dll", ".pdb"
         } or path == root / "sw.js":
             continue
         name = path.relative_to(root).as_posix()
