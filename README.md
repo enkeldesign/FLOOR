@@ -28,11 +28,11 @@ Tap **Fit** once to keep the roof and the lobby in view as you build or turn the
 
 [Visit Alva](https://enkeldesign.github.io/FLOOR/en/plans/gemma/). Choose **Ask more** and listen to what’s keeping her awake. Try **Soundproof the flat** and hear what’s changed. Visiting leaves your own tower alone.
 
-[Open your own tower with neighbour stories](https://enkeldesign.github.io/FLOOR/en/plans/gemma/?tower=1) in the same browser. Choose **People → Talk → Ask more**. Ask about the wind-up bird at the shop, a colleague’s new hours or a friend’s plans for supper. Visit the other side of the counter to hear the story from a different angle. At a meeting, choose **Debate** to hear both sides.
+[Open your own tower with neighbour stories](https://enkeldesign.github.io/FLOOR/en/plans/gemma/?tower=1) in the same browser. Choose **People**, expand a portrait and choose **Talk → Ask more**. Ask about the wind-up bird at the shop, a colleague’s new hours or a friend’s plans for supper. Visit the other side of the counter to hear the story from a different angle. At a meeting, choose **Debate** to hear both sides.
 
 Only **Ask more** and **Debate** can send a short scene code to Cloudflare. The follow-up is ready in the same exchange. Your neighbours’ names and your save stay on your device. Conversations also work offline.
 
-On either build, try **People → Talk → Neighbours → Introduce them**. Two eligible neighbours become friends and remember the introduction. Conversations pause time. If you have friends in a larger house, watch for an invitation to light lanterns or exchange postcards.
+In a person’s card, try **Talk → Neighbours → Introduce them**. Two eligible neighbours become friends and remember the introduction. Conversations pause time. If you have friends in a larger house, watch for an invitation to light lanterns or exchange postcards.
 
 ## A first morning
 
@@ -42,7 +42,11 @@ On either build, try **People → Talk → Neighbours → Introduce them**. Two 
 
 The list icon opens the full text interface. Use **P** to pause, **Z** to change the zoom, **1–6** to switch panels, left and right to browse, and **+** and **−** to change speed. Single-key shortcuts can be disabled. Tab and Enter operate the controls.
 
+Once tenants move in, look for a visitor in the lobby from midday on day one and every three days after that. The architect, fire inspector and councillor each have two proposals. You have through the following day to choose. You can let an invitation expire without a charge.
+
 ## Keeping a tower
+
+Name your first plot or continue an existing game as Solkajen. Open **My towers** to save now, rename or start another tower. Each game keeps its own history. Pick another name in the list to resume that tower. Under **People**, search by name, job or floor. Tap a portrait to open the person’s card in place.
 
 The public browser build runs on the device. It saves in the current browser and pauses while closed. Wait for the offline confirmation in the text view’s help before travelling. Clearing site data, private browsing and opening the game in a separate home-screen app can leave you without that save.
 

@@ -13,6 +13,9 @@ namespace Floor.Host
         public int ActivePerson => tab == 2 && person < Tower.People.Count ? Tower.People[person].Id : -1;
         public int ActiveRoom => room;
         string reply = "";
+        bool RequiresReply => card == Tower.PostCard || card == Tower.CaseCard || card == Tower.CityCard;
+        public bool CanManage { get; set; }
+        string SignName => Tower.Name.Length > 10 ? Tower.Name.Substring(0, 9) + "…" : Tower.Name;
         public HouseCard ActiveCard
         {
             get
@@ -21,7 +24,8 @@ namespace Floor.Host
                 if (reply == "") return page;
                 bool b = reply == page.Alternative;
                 if (!b && reply != page.Action) return page;
-                return new HouseCard(b ? page.OtherLabel : page.Label, card == Tower.CaseCard ? Tower.CaseTerms(b) : Tower.LetterTerms(b),
+                return new HouseCard(b ? page.OtherLabel : page.Label, card == Tower.CityCard ? Tower.CityTerms(b) :
+                    card == Tower.CaseCard ? Tower.CaseTerms(b) : Tower.LetterTerms(b),
                     "post-back", "Back", "sign-" + reply, "Confirm");
             }
         }
@@ -126,13 +130,14 @@ namespace Floor.Host
             while (remainder >= 1)
             {
                 remainder -= 1;
-                bool pending = Tower.Pending;
+                bool pending = Tower.Pending, visiting = Tower.CityVisit;
                 Tower.Tick();
                 if (!pending && Tower.Pending)
                 {
                     NeedsSave = true;
                     Say(Tower.Alert);
                 }
+                if (!visiting && Tower.CityVisit) Say(Tower.VisitorTitle + " in the lobby. Review the invitation in Tower.");
                 if (Tower.Minute % 60 == 0) NeedsSave = true;
                 if (Tower.Minute == 0)
                     Say(Tower.Mail == Letter.Neighbours ? Tower.PostStatus :
@@ -243,6 +248,22 @@ namespace Floor.Host
                 Status = FitTower ? "Whole tower view. Zoom adjusts as you build." : "Detailed view.";
                 return;
             }
+            if (tab == 2 && id.StartsWith("person-", StringComparison.Ordinal) && int.TryParse(id.Substring(7), out int selected))
+            {
+                for (int i = 0; i < Tower.People.Count; i++)
+                {
+                    if (Tower.People[i].Id != selected) continue;
+                    person = i;
+                    Talking = null;
+                    memory = -1;
+                    connections = false;
+                    follow = true;
+                    toastTime = 0;
+                    Status = Tower.People[i].Name + ". " + Tower.People[i].Story;
+                    break;
+                }
+                return;
+            }
             bool wasPaused = Paused;
             if (Talking != null)
             {
@@ -296,6 +317,7 @@ namespace Floor.Host
                 Status = Talking.Speaker.Name + ". " + ConversationText;
                 return;
             }
+            if (id == "city" && Tower.CityVisit) { Invoke("tab-4"); card = Tower.CityCard; Status = ActiveCard.Title + ". " + ActiveCard.Text; return; }
             if (id == "post") { Invoke("tab-4"); card = Tower.PostCard; Status = ActiveCard.Title + ". " + ActiveCard.Text; return; }
             if (reply != "")
             {
@@ -304,7 +326,7 @@ namespace Floor.Host
                 if (id == "post-back") { Status = ActiveCard.Text; return; }
                 if (id == "sign-" + pending)
                 {
-                    if (tab != 4 || (card != Tower.PostCard && card != Tower.CaseCard)) return;
+                    if (tab != 4 || !RequiresReply) return;
                     string problem = Tower.Decide(pending);
                     if (problem == "")
                     {
@@ -315,9 +337,9 @@ namespace Floor.Host
                     return;
                 }
             }
-            if (id.StartsWith("post-", StringComparison.Ordinal) || id.StartsWith("case-", StringComparison.Ordinal))
+            if (id.StartsWith("post-", StringComparison.Ordinal) || id.StartsWith("case-", StringComparison.Ordinal) || id.StartsWith("city-", StringComparison.Ordinal))
             {
-                if (tab != 4 || (card != Tower.PostCard && card != Tower.CaseCard) || (id != ActiveCard.Action && id != ActiveCard.Alternative)) return;
+                if (tab != 4 || !RequiresReply || (id != ActiveCard.Action && id != ActiveCard.Alternative)) return;
                 reply = id;
                 Status = ActiveCard.Title + ". " + ActiveCard.Text;
                 return;
@@ -388,7 +410,7 @@ namespace Floor.Host
             string error, result;
             if (id.StartsWith("decide-", StringComparison.Ordinal))
             {
-                if (tab != 4 || card == Tower.PostCard || card == Tower.CaseCard || id != "decide-" + ActiveCard.Action) return;
+                if (tab != 4 || RequiresReply || id != "decide-" + ActiveCard.Action) return;
                 error = Tower.Decide(id.Substring(7));
                 if (error == "") NeedsSave = true;
                 Say(error == "" ? Tower.Journal[0] : error);
@@ -479,6 +501,8 @@ namespace Floor.Host
             panelX = W - panelW;
             head = H < 425 ? 98 : 108;
             body = split ? Clamp(H - head, 242, 310) : Clamp(H * .32f, 246, 289);
+            if (ShowAccess && tab == 2 && Tower.People.Count > 0)
+                body = split ? H - head : Clamp(H * .62f, 308, H - head - 122);
             panelY = split ? head : H - body;
             stageW = split ? panelX : W;
             stageTop = split ? 0 : head;

@@ -53,7 +53,17 @@ The [six plans](../src/Floor.Simulation/Plans.cs) form three paths. Spend one id
 4. **Flex and night controls.** Stagger office starts and finishes for 45 kr per full day. Shift changes apply on the next schedule. Spend 1,250 kr on controls to save up to 18 kr per business per full night. Compare actual daily energy and peak wait. Numbers are game abstractions.
 5. **The Quay Times.** The midnight issue selects a real friendship, lift incident, sale count or journey total and prints the actual result and energy. The issue survives a restart. Optional future prose follows the [story contract](stories.md).
 
+## My towers
+
+On a personal link, name the first plot or pick up the last tower on this device. **My towers** pauses the clock for naming, manual saves, renaming or switching. Each slot contains an independent game and its own file backup. The old primary save stays in place. The active pointer is only a preference, so a failed read or stale tab cannot silently redirect a save. Quay and the unsaved visits are separate.
+
+## City visits
+
+The [city](../src/Floor.Simulation/City.cs) sends an architect, a fire inspector and a councillor in rotation. Once there are tenants, look in the lobby from noon on day one and every three days after that. Each invitation expires at the end of the following day. Review the terms and confirm either choice, or let the visit pass for free. Effects cover cash, happiness, rental rates and ideas. A witness keeps a memory. City proposals run alongside the neighbours’ votes.
+
 ## Neighbours and growth
+
+The web player’s People panel has an inline list with 64 recurring portraits linked to stable person IDs. Search by name, occupation or floor. Expand any entry to find their activity, savings, friendships, memories and conversation. The portrait stays with the person in the conversation. All names and portraits stay on the device.
 
 **Talk** pauses the simulation and selects a topic from the selected person's current activity, housing conditions and social history. **Neighbours** suggests one eligible neighbour. Proximity, roles and the existing pairs in this tower influence the suggestion. Each person can have one reciprocal friend. An introduction rechecks the pair and day, creates two memories and can make tomorrow’s paper. Leaving ends the active link. The [optional dialogue pilot](stories.md) can write the two lines a player hears.
 
@@ -66,7 +76,7 @@ When all bays on floors 1–8 are occupied, **Tower mail** offers wider lifts or
 | World | [Floor.Simulation](../src/Floor.Simulation) owns position in thousandths of width and quarter floors, movement, money and decisions. No scene objects, network clock or model calls. |
 | View | [Shared](../unity/Assets/Floor.Host/Shared) maps the same IDs to taps, native button targets and keyboard commands. Time, camera and focus are local presentation state. |
 | Platforms | [Unity](../unity/Assets/Floor.Host/FloorPlayer.cs) draws through IMGUI. [Web](../web/Player.cs) sends one batched command buffer per frame, updates native controls and exposes an on-demand text overview. |
-| Save | [Snapshot](../src/Floor.Simulation/Snapshot.cs) persists lift occupancy and passenger order, journeys, daily ledgers and history. V5 preserves proposals, votes, trial effects, hotel readiness, plans and transfers. It reads V1–V4 and [translates the stored history](../src/Floor.Simulation/LegacyText.cs) without replaying those events. All saved games on the same origin use a new key, leaving the original snapshot readable by older cached clients. A checksum catches damage. A save is never proof of authority. |
+| Save | [Snapshot](../src/Floor.Simulation/Snapshot.cs) persists lift occupancy and passenger order, journeys, daily ledgers and history. V6 adds the tower name and last city decision to the proposals, votes, trial effects, hotel readiness, plans and transfers of V5. It reads V1–V5 and [translates the stored history](../src/Floor.Simulation/LegacyText.cs) without replaying those events. All saved games on the same origin use a new key, leaving the original snapshot readable by older cached clients. A checksum catches damage. A save is never proof of authority. |
 | Transfer | [TowerTransfer](../unity/Assets/Floor.Network/TowerTransfer.cs) reopens a candidate, checks the summary against actual state and replays at most 120 minutes on a remote resume. File transfers have no authority over a remote revision. |
 | Network | [TowerClient](../unity/Assets/Floor.Network/TowerClient.cs) supplies typed HTTPS fetch/save coroutines for Unity. [Worker](../worker/src/index.ts) controls access, versions, alarms and hibernating watch sockets. The public browser game uses local saves only. |
 

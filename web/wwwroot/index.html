@@ -36,6 +36,18 @@
     <p id="feedback" role="status" aria-atomic="true"></p>
     <p class="inText" id="selection"></p>
     <div id="actions" role="group" aria-label="Actions"></div>
+    <div id="directory" hidden>
+      <div class="find">
+        <input type="search" id="find-person" placeholder="Name, job or floor" aria-label="Find a person by name, job or floor" autocomplete="off">
+        <span id="matches" aria-live="polite"></span>
+      </div>
+      <ul id="residents" aria-label="People in the tower"></ul>
+      <div id="profile" hidden>
+        <p id="activity"></p>
+        <p id="wellbeing"></p>
+        <p id="friend"></p>
+      </div>
+    </div>
     <div class="inText">
       <p id="hint"></p>
       <details>
@@ -48,10 +60,10 @@
           <li>In picture view, press <kbd>Z</kbd> or choose Fit to keep the whole tower in view. Press again to zoom in. In detailed view the up and down arrows move the camera. <kbd>Home</kbd> and <kbd>End</kbd> take you to the lobby and the roof.</li>
         </ul>
         <p>Build a lobby, then choose your rooms. Homes and businesses pay rent. Shops and cafés also earn money from visitors. Long lift queues lower happiness. The books close at midnight. Earn one idea per profitable day to spend in Plans. Each row has two designs. Unlock the first to reach the second.</p>
-        <p>From 10:00, check Tower for a neighbour’s proposal. Review either choice before confirming. You can pass for free. Only your decision changes the tower.</p>
+        <p>From 10:00, check Tower for a neighbour’s proposal. Every third day at noon a city visitor comes to the lobby. Tap their title to hear them out. Review either choice before confirming. You can pass for free. Only your decision changes the tower.</p>
         <p id="chat-help" hidden>Ask more and Debate can look up extra dialogue online. Names and saved games stay on this device. You can still chat offline.</p>
         <p id="offline">You can play as long as this page stays open.</p>
-        <p id="save-help">Your tower is saved in this browser. Time stops when you leave.</p>
+        <p id="save-help">Your towers are saved in this browser. Time stops when you leave. Open My towers to save, rename or start another tower.</p>
       </details>
       <details id="transfer">
         <summary>Move or back up your tower</summary>
@@ -71,12 +83,39 @@
       <section><h2>Floors</h2><ul id="rooms"></ul></section>
       <section><h2>The Quay Times</h2><p id="paper"></p></section>
       <section><h2>Around the tower</h2><ol id="journal"></ol></section>
-      <section><h2>People</h2><ul id="people"></ul></section>
+      <section id="census"><h2>People</h2><ul id="people"></ul></section>
     </div>
   </main>
+  <dialog id="towers" aria-labelledby="towers-title">
+    <div class="window">
+      <img src="./window.svg" width="70" height="76" alt="">
+      <div><p>Floor Stories</p><h2 id="towers-title">My towers</h2></div>
+    </div>
+    <div class="shelf">
+      <div id="library">
+        <p id="current-name"></p>
+        <p id="current-details"></p>
+        <div class="pair">
+          <button type="button" id="save-now">Save now</button>
+          <button type="button" id="rename">Rename</button>
+        </div>
+        <button type="button" id="another" class="primary">New tower</button>
+        <ul id="saved-towers" aria-label="Other towers"></ul>
+      </div>
+      <form id="create-tower">
+        <label for="tower-name">Tower name</label>
+        <input id="tower-name" maxlength="24" autocomplete="off" required aria-describedby="name-hint">
+        <p id="name-hint"></p>
+        <button class="primary" type="submit" id="build-tower">Start building</button>
+      </form>
+      <p id="save-message" aria-live="polite" aria-atomic="true"></p>
+      <button type="button" id="tower-back">Back to game</button>
+    </div>
+  </dialog>
   <dialog id="dialogue" aria-labelledby="speaker" aria-describedby="situation speech">
     <div class="window">
       <img src="./window.svg" width="70" height="76" alt="">
+      <span class="portrait" hidden aria-hidden="true"></span>
       <div>
         <p id="byline">Solkajen · Neighbours</p>
         <h2 id="speaker"></h2>

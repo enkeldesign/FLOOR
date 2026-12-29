@@ -1,3 +1,5 @@
+import { directory } from './directory.js'
+import { towers, slots, primary, current } from './towers.js'
 import { transfer } from './transfer.js'
 import { paint, sizeCanvas } from './painting.js'
 import { announce, changeMode, controls, describe, focusActions } from './controls.js'
@@ -8,11 +10,13 @@ const canvas = document.querySelector('#city')
 const shortcuts = document.querySelector('#shortcuts')
 // Keep earlier versions intact for cached clients during the upgrade.
 const quay = new URL('.', location.href).pathname.endsWith('/quay/')
-const storageKey = quay ? 'floor-stories.quay.v1' : 'floor-stories.tower.v5'
+let storageKey = quay ? 'floor-stories.quay.v1' : primary
 const settings = quay ? 'floor-stories.quay.' : 'floor-stories.'
 const fitKey = settings + 'fit'
-const readTower = (suffix = '') => quay ? load(storageKey + suffix) : load(storageKey + suffix) ??
-  load('floor-stories.tower.v4' + suffix) ?? load('floor-stories.tower.v3' + suffix) ?? load('floor-stories.tower.v1' + suffix)
+const readSlot = (key, suffix = '') => key !== primary ? load(key + suffix) :
+  load(primary + suffix) ?? load('floor-stories.tower.v5' + suffix) ?? load('floor-stories.tower.v4' + suffix) ??
+  load('floor-stories.tower.v3' + suffix) ?? load('floor-stories.tower.v1' + suffix)
+const readTower = (suffix = '') => readSlot(storageKey, suffix)
 const viewKey = settings + 'mode'
 const keysKey = settings + 'shortcuts'
 const pilot = new URL('.', location.href).pathname.endsWith('/gemma/')
@@ -52,7 +56,15 @@ function store(key, value) {
 function run(player, example) {
   const savedMode = load(viewKey)
   let textMode = savedMode === 'text' || (!savedMode && matchMedia('(forced-colors: active)').matches)
+  const personal = !demo && !quay
+  if (personal) {
+    const keys = slots(), last = load(current)
+    const valid = key => player.InspectTower(readSlot(key) || '')
+    storageKey = keys.includes(last) && valid(last) ? last : keys.find(valid) || primary
+  }
   let snapshot = readTower()
+  let welcome = personal && !player.InspectTower(snapshot || '')
+  const people = directory(player, draw)
   let fit = openHouse || (quay && !snapshot) || load(fitKey) === 'on'
   let width, height, lastFrame = 0, lastSummary = 0, gesture
   let conflict = false, tipObserver
@@ -64,15 +76,18 @@ function run(player, example) {
   }
 
   function save() {
+    if (welcome) return false
     // A backgrounded tab must not overwrite progress made in another one.
     if (readTower() !== snapshot) {
-      if (conflict) return
+      if (conflict) return false
       conflict = true
       warn('Your tower changed in another tab. Reload to use that save.')
-      return
+      return false
     }
     const value = player.Save()
-    if (store(storageKey, value)) snapshot = value
+    if (!store(storageKey, value)) return false
+    snapshot = value
+    return true
   }
 
   function draw(dt = 0) {
@@ -82,8 +97,12 @@ function run(player, example) {
       fit = player.Fits()
       store(fitKey, fit ? 'on' : 'off')
     }
-    if (textMode && (dt === 0 || performance.now() - lastSummary > 950)) {
-      describe(player.Describe())
+    const listing = stage.classList.contains('directory')
+    if (!listing) people.reset()
+    if ((textMode || listing) && (dt === 0 || performance.now() - lastSummary > 950)) {
+      const state = JSON.parse(player.Describe())
+      if (textMode) describe(state)
+      if (listing) people.render(state)
       lastSummary = performance.now()
     }
   }
@@ -107,8 +126,13 @@ function run(player, example) {
   }
 
   const quiet = matchMedia('(prefers-reduced-motion: reduce)').matches
+  const dialogue = document.querySelector('#dialogue')
+  let openVoice
   function start(value) {
+    people.reset()
     player.Start(value, quiet)
+    if (personal) player.EnableLibrary()
+    if (pilot) openVoice = voices(player, dialogue, demo)
     player.SetFit(fit)
     if (pilot) player.EnableVoices(demo)
   }
@@ -127,9 +151,7 @@ function run(player, example) {
       stage.querySelector('[data-action="pause"]')?.focus()
     }
   }
-  const dialogue = document.querySelector('#dialogue')
   document.querySelector('#chat-help').hidden = !pilot
-  const openVoice = pilot && voices(player, dialogue, demo)
   if (demo) {
     document.querySelector('#transfer').hidden = true
     document.querySelector('#save-help').hidden = true
@@ -152,19 +174,56 @@ function run(player, example) {
       for (const id of ['lobby', 'build-2', 'build-5', 'tab-2', 'talk']) player.Invoke(id)
     }
   }
-  // Keep one last copy if the current version could not use the stored snapshot.
-  if (snapshot && snapshot !== player.Save()) store(storageKey + '.recovery', snapshot)
-  // A file can replace local progress only after confirmation and backup.
-  const backupKey = storageKey + '.previous'
-  if (!demo) transfer(player, () => readTower('.previous'), candidate => {
-    if (conflict || readTower() !== snapshot) return false
-    const before = player.Save()
-    if (!store(backupKey, before) || !store(storageKey, candidate)) return false
+  // Keep the original key untouched when upgrading older saves.
+  if (snapshot && !player.InspectTower(snapshot)) {
+    store(storageKey + '.recovery', snapshot)
+    warn('This save couldn’t be opened. Your original tower has been kept.')
+  } else if (personal && snapshot && !load(storageKey)) save()
+
+  function loadGame(key, candidate, written = candidate) {
+    storageKey = key
+    snapshot = written
+    conflict = welcome = false
     start(candidate)
-    snapshot = candidate
+    resetTransfer?.()
     lastFrame = 0
     draw()
     return true
+  }
+  // A file can replace local progress only after confirmation and a per-tower backup.
+  const resetTransfer = !demo ? transfer(player, () => readTower('.previous'), candidate => {
+    if (conflict || readTower() !== snapshot) return false
+    const before = player.Save()
+    if (!store(storageKey + '.previous', before) || !store(storageKey, candidate)) return false
+    return loadGame(storageKey, candidate)
+  }) : null
+
+  const manage = personal && towers(player, {
+    key: () => storageKey, read: readSlot, save,
+    refresh() { lastFrame = 0; draw() },
+    resume(key) {
+      if (!save()) return false
+      const candidate = readSlot(key)
+      if (!candidate || !player.InspectTower(candidate) || !store(current, key)) return false
+      return loadGame(key, candidate)
+    },
+    create(candidate, first) {
+      if (!first && !save()) return false
+      const key = first && readSlot(primary) === null ? primary : primary + '.' + crypto.randomUUID()
+      if (readSlot(key) !== null) return false
+      if (!store(key, candidate)) {
+        // With storage disabled the first game is still playable until close.
+        if (!first) return false
+        return loadGame(key, candidate, null)
+      }
+      if (!store(current, key)) {
+        if (!first) {
+          try { localStorage.removeItem(key) } catch { /* the new plot remains in the list */ }
+          return false
+        }
+      }
+      return loadGame(key, candidate)
+    }
   })
   shortcuts.checked = load(keysKey) !== 'off'
   shortcuts.addEventListener('change', () => store(keysKey, shortcuts.checked ? 'on' : 'off'))
@@ -173,11 +232,17 @@ function run(player, example) {
   changeMode(textMode)
   resize()
   if (demo && !openHouse) openVoice()
+  if (welcome) manage('welcome')
 
   stage.addEventListener('click', event => {
     const button = event.target.closest('button')
     if (!button || button.closest('#transfer')) return
     const { action, room } = button.dataset
+    if (!action && !room) return
+    if (manage && (action === 'towers' || action === 'new-tower')) {
+      manage(action === 'new-tower' ? 'new' : '')
+      return
+    }
     if (action === 'voice' && pilot) { openVoice(true); return }
     if (action === 'access') {
       textMode = !textMode
@@ -192,7 +257,7 @@ function run(player, example) {
   })
 
   addEventListener('keydown', event => {
-    if (dialogue.open) return
+    if (dialogue.open || document.getElementById('towers').open) return
     if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey && event.key !== '+') return
     if (event.target.matches('input, summary') || event.defaultPrevented) return
     const key = event.key
@@ -226,6 +291,7 @@ function run(player, example) {
     if (!gesture.moved) {
       const rect = canvas.getBoundingClientRect()
       player.Tap(event.clientX - rect.x, event.clientY - rect.y)
+      people.follow()
       draw()
     }
     gesture = null

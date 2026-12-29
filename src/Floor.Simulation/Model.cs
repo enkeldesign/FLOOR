@@ -72,6 +72,21 @@ namespace Floor.Simulation
         public const int MaxFloor = 12, UpgradePrice = 2400, LiftPrice = 4200, ConversionPrice = 850;
         public int Top { get; private set; } = -1;
         public int Cash { get; private set; } = 12000;
+        public string Name { get; private set; } = "Solkajen";
+        public bool Rename(string name)
+        {
+            if (string.IsNullOrWhiteSpace(name) || name.Length > 24 || name != name.Trim()) return false;
+            bool readable = false;
+            foreach (char c in name)
+            {
+                if (char.IsLetterOrDigit(c)) readable = true;
+                else if (c != ' ' && !char.IsPunctuation(c) && !char.IsSymbol(c)) return false;
+            }
+            if (!readable) return false;
+            Name = name;
+            return true;
+        }
+
         public int Day { get; private set; } = 1;
         public int Minute { get; private set; } = 390;
         public int Stars { get; private set; } = 1;

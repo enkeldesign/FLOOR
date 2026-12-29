@@ -86,7 +86,7 @@ namespace Floor.Simulation
         }
 
         private string EveningReport => Evening == Gathering.Lanterns
-            ? $"Lantern night at Solkajen! {EveningCount} neighbours lit up their windows."
+            ? $"Lantern night at {Name}! {EveningCount} neighbours lit up their windows."
             : $"Friends in the tower received {EveningCount} handwritten postcards.";
 
         private HouseCard LetterCard()

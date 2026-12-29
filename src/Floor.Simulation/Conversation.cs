@@ -90,7 +90,7 @@ namespace Floor.Simulation
             {
                 if (IsLit && !p.Visitor)
                     return ("lanterns", Variant("Look down at the water. There’s a whole other tower down there, upside down.",
-                        "I was going to bed early. Now I want to see the last lantern go out."), "It’s lantern night at Solkajen.");
+                        "I was going to bed early. Now I want to see the last lantern go out."), $"It’s lantern night at {Name}.");
                 if (Evening == Gathering.Postcards && p.memories.Exists(s => s.StartsWith($"Day {Day} · Got a postcard", StringComparison.Ordinal)))
                     return ("postcard", "I kept looking at the handwriting. Funny how you can know a voice so well and never have seen the writing.",
                         "Got a postcard this evening.");
