@@ -432,9 +432,9 @@ def community(browser, url):
         expect(panel).to_be_hidden()
 
     change("job-4")
-    expect(person).to_contain_text("Work Floor 2 left")
+    expect(person).to_contain_text("Work on Floor 2 left")
     change("home-5")
-    expect(person).to_contain_text("Home Floor 2 right")
+    expect(person).to_contain_text("Home on Floor 2 right")
     assert page.evaluate("key => localStorage.getItem(key)", key) == legacy
     assert page.evaluate("key => !!localStorage.getItem(key)", key.replace("v6", "v7"))
     page.reload()
@@ -443,8 +443,8 @@ def community(browser, url):
     page.locator('[data-room="room-4"]').tap()
     action("room-people").tap()
     expect(page.locator(".resident:visible")).to_have_count(8)
-    expect(person).to_contain_text("Home Floor 2 right")
-    expect(person).to_contain_text("Work Floor 2 left")
+    expect(person).to_contain_text("Home on Floor 2 right")
+    expect(person).to_contain_text("Work on Floor 2 left")
     assert person.locator(".portrait").get_attribute("style") == face
     person.tap()
     expect(page.locator("#friend")).to_contain_text("Inez")

@@ -214,14 +214,16 @@ export function directory(player, draw) {
   byId('life-back').onclick = () => panel.close()
   panel.onclose = () => {
     player.Reading(false)
+    const gone = changed && !JSON.parse(player.Describe()).people.some(p => p.id === selected)
     if (changed) {
       room = 0
       scope.hidden = true
       field.value = ''
-      pending = true
+      pending = !gone
+      if (gone) { previous = -1; selected = 0 }
     }
     draw()
-    if (changed && !rows.has(subject?.id)) field.focus()
+    if (gone) field.focus()
     else if (!opener.hidden) opener.focus()
   }
 
@@ -248,8 +250,8 @@ export function directory(player, draw) {
       const row = rows.get(p.id) || createRow(p)
       row.rooms = [p.homeId, p.workId, p.visitId].filter(id => id > 0)
       const details = p.role + ' · ' + (p.visitId ? address(p.visitId) : p.homeId ?
-        'Home ' + address(p.homeId) + (p.workId > 0 ? ' · Work ' + job(p) : '') :
-        'Work ' + job(p) + ' · Commutes in')
+        'Home on ' + address(p.homeId) + (p.workId > 0 ? ' · Work on ' + job(p) : '') :
+        'Work on ' + job(p) + ' · Commutes in')
       write(row.details, details)
       row.terms = normal(p.name + ' ' + details)
       const open = selected === p.id

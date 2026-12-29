@@ -114,7 +114,8 @@ internal static partial class Player
             regular == null ? "" : Given(regular), customers.IndexOf(p), customers.IndexOf(regular),
             Nearby(RoomKind.Cafe), Nearby(RoomKind.Shop), Nearby(RoomKind.Library), Nearby(RoomKind.Garden),
             t.SkyLobby ? Tower.Junction : 0,
-            !p.Visitor && t.Day == t.EveningDay && t.Minute < 1140 ? t.Evening.ToString() : "");
+            !p.Visitor && t.Day == t.EveningDay && t.Minute < 1140 ? t.Evening.ToString() : "",
+            p.HomeId / 2, p.WorkId > 0 ? p.WorkId / 2 : 0, p.Seeking, p.LastSupport);
         return JsonSerializer.Serialize(facts, WebJson.Default.VoiceFacts);
     }
 
@@ -204,6 +205,22 @@ internal static partial class Player
         _ => ""
     };
 
+    static string BudgetDetails(Tower t)
+    {
+        int vacancies = 0, searching = 0, careful = 0, help = 0;
+        for (int i = 2; i < (t.Top + 1) * 2; i++) vacancies += t.Vacancies(i);
+        foreach (var p in t.People)
+        {
+            if (p.Seeking) searching++;
+            if (p.CuttingBack) careful++;
+            help += Math.Max(0, p.LastSupport);
+        }
+        string total = t.LastShortfall == 0 ? "" : $" Unpaid rent reduced yesterday’s income by {t.LastShortfall} kr.";
+        if (help > 0) total += $" Neighbours shared {help} kr to cover bills.";
+        if (careful > 0) total += $" {careful} cutting back on café and shop visits.";
+        return $"Books close at midnight. {vacancies} job openings. {searching} looking for work." + total;
+    }
+
     // An on-demand snapshot. No recurring speech for the clock or moving people.
     [JSExport]
     public static string Describe()
@@ -237,14 +254,15 @@ internal static partial class Player
             t.MaxWait, t.Trips, t.Express, rooms, people, new List<string>(t.Journal),
             view.ActiveTab, view.ActiveSlot, view.ActivePerson, view.ActiveRoom, view.Paused,
             view.ActiveCard.Title + ". " + view.ActiveCard.Text, view.MemoryText, t.Paper, t.PostStatus, t.StairTrips, t.Transit == TransitPlan.Stairs, view.ConversationText,
-            view.PlanSummary, t.SkyLobby, t.Transfers, t.Alert, departed, t.BudgetHeadline);
+            view.PlanSummary, t.SkyLobby, t.Transfers, t.Alert, departed, BudgetDetails(t));
         return JsonSerializer.Serialize(data, WebJson.Default.Overview);
     }
 }
 
 internal record VoiceFacts(int Id, int Day, int Minute, string Topic, string Role, int Floor, int Wait,
     int DestinationFloor, string Friend, bool MetToday, string Peer, string Clerk, string Regular,
-    int Customer, int RegularIndex, int Cafe, int Shop, int Library, int Garden, int Junction, string Tonight);
+    int Customer, int RegularIndex, int Cafe, int Shop, int Library, int Garden, int Junction, string Tonight,
+    int HomeFloor, int WorkFloor, bool Seeking, int Support);
 internal record TowerInfo(string Name, int Day, int Floors, int People);
 internal record PersonText(int Id, string Name, string Activity, int Happiness, string Story, string Role, int Floor, int Savings, int Wing, int FriendId, int MetDay,
     int HomeId, int WorkId, int VisitId, int HouseholdId, bool CuttingBack);
@@ -254,7 +272,7 @@ internal record Overview(int Day, string Time, int Cash, int Stars, string Hint,
     int Net, int Lifts, int Capacity, int Waiting, int MeanWait, int MaxWait, int Trips, bool Express,
     List<RoomText> Rooms, List<PersonText> People, List<string> Journal, int Tab, int Slot, int Person,
     int Room, bool Paused, string Card, string Memory, string Paper, string Mail, int StairTrips, bool Stairs, string Conversation,
-    string Plans, bool SkyLobby, int Transfers, string Alert, List<FormerText> Former, string BudgetHeadline);
+    string Plans, bool SkyLobby, int Transfers, string Alert, List<FormerText> Former, string BudgetDetails);
 
 [JsonSerializable(typeof(List<Hit>))]
 [JsonSerializable(typeof(Overview))]

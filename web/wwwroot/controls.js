@@ -145,7 +145,7 @@ export function describe(t) {
   else if (t.tab === 1) selection = journeys
   else if (t.tab === 2 && person && t.conversation) selection = person.name + '. ' + t.conversation
   else if (t.tab === 2) selection = person ? (t.memory ? person.name + '. ' + t.memory : biography(person)) : 'No one has moved in yet.'
-  else if (t.tab === 3) selection = money + ' ' + t.budgetHeadline + '.'
+  else if (t.tab === 3) selection = money + ' ' + t.budgetDetails
   else if (t.tab === 4) selection = t.card
   else if (t.tab === 5) selection = t.plans
   else if (room) selection = room.name + '. ' + room.details
@@ -162,7 +162,7 @@ export function describe(t) {
   feedback.classList.toggle('quiet', Boolean(redundant))
   if (!stage.classList.contains('directory')) write(byId('selection'), selection)
   write(byId('lifts'), journeys)
-  write(byId('money'), money + ' ' + t.budgetHeadline + '.')
+  write(byId('money'), money + ' ' + t.budgetDetails)
   write(byId('paper'), t.paper || 'The first issue comes out at midnight.')
   renderList('rooms', t.rooms, 'No floors built yet.', roomRow)
   renderList('people', t.people, 'No one has moved in.', (node, p) => write(node, biography(p)))

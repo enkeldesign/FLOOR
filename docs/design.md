@@ -21,8 +21,8 @@ The lobby opens at 06.30 with 12,000 kr before construction. A house has two bay
 | Room | Build | Base rent per day | Upkeep | Reason to place it |
 | --- | ---: | ---: | ---: | --- |
 | Lobby | 1,600 | 0 | 110 | Starts the first lift and connects to the street |
-| Home | 1,800 | 420 | 60 | Three residents value quiet and nearby greenery |
-| Office | 2,200 | 670 | 130 | Seven commuters create two rush periods |
+| Home | 1,800 | 420 | 60 | Three initial residents, space for a fourth and up to four household budgets |
+| Office | 2,200 | 670 | 130 | Seven initial commuters and one vacant desk |
 | Shop | 1,500 | 110 | 70 | An attendant and customers, 26 kr per staffed sale |
 | Café | 1,400 | 100 | 60 | 21 kr per staffed sale, seats and lunchtime traffic |
 | Winter garden | 1,100 | 0 | 40 | Breaks, sound buffer and the final rating |
@@ -61,6 +61,18 @@ On a personal link, name the first plot or pick up the last tower on this device
 
 The [city](../src/Floor.Simulation/City.cs) sends an architect, a fire inspector and a councillor in rotation. Once there are tenants, look in the lobby from noon on day one and every three days after that. Each invitation expires at the end of the following day. Review the terms and confirm either choice, or let the visit pass for free. Effects cover cash, happiness, rental rates and ideas. A witness keeps a memory. City proposals run alongside the neighbours’ votes.
 
+## Homes, jobs and bills
+
+[Community](../src/Floor.Simulation/Community.cs) keeps an arrival ID, household, front door and job separately. A job or a home can be across the river. Customers and overnight guests have a visit destination instead. Each new flat begins with a pair sharing costs and one independent tenant. Adults can pool bills or separate budgets in the same flat. Moving out of a shared household starts a separate budget. An empty flat earns no residential rent and welcomes new neighbours at 06:00.
+
+A resident can take a vacant job, work from home or commute. Losing a home leaves local employment intact. Losing a job ends the shift and keeps the home. Passengers finish the leg already in progress. Anyone who loses their last connection leaves the active simulation. The directory keeps the last 48 departures with their original ID, day, address, savings, household, friend and latest memory. Reusing the bay never reuses their identity.
+
+At 06:00 on the following day, people looking for work compare vacancies by journey and pay. Individual priorities weight distance, noise, company, affordability or career. Ties follow room order, with earlier arrivals choosing first. After two mornings without a vacancy they commute to an outside job. Noise and a friend’s presence influence where to spend a break. No assignments require daily player input.
+
+[Livelihood](../src/Floor.Simulation/Livelihood.cs) accrues wages for time actually worked. Each minute earns hundredths of a krona, rounded down once at midnight. Offices pay 61, counters 34, housekeeping 90, working at home 54 and external employers 48. Employers fund wages independently of tower accounts. Shops and cafés remit actual staffed sales. Only visitors receive an outside spending allowance. Residents who lose a job or run short cut optional purchases first.
+
+The midnight ledger uses current occupancy. Split each home’s earned rent among its residents in arrival order, with the final shares absorbing the integer remainder. Earlier office income from conversion stays separate. External housing costs 105 kr a day. Household members help cover one another’s rent and 78 kr of daily essentials from any surplus. Transfers sum to zero. Rent comes first and only collected housing rent enters the tower’s books. Unmet costs are reported as hardship with no eviction or accumulating debt. Savings change by pay plus net help, less rent, essentials and purchases. Purchases leave the wallet at the till and appear on the statement without being charged again.
+
 ## Neighbours and growth
 
 The web player’s People panel has an inline list with 64 recurring portraits. Each first name has a set of illustrations. A neighbour’s original arrival ID selects one, so two neighbours with the same first name can look different. Search by name, occupation or floor. Expand any entry to find their activity, savings, friendships, memories and conversation. The portrait stays with the person in the conversation and when reopening a save. All names and portraits stay on the device.
@@ -76,7 +88,7 @@ When all bays on floors 1–8 are occupied, **Tower mail** offers wider lifts or
 | World | [Floor.Simulation](../src/Floor.Simulation) owns position in thousandths of width and quarter floors, movement, money and decisions. No scene objects, network clock or model calls. |
 | View | [Shared](../unity/Assets/Floor.Host/Shared) maps the same IDs to taps, native button targets and keyboard commands. Time, camera and focus are local presentation state. |
 | Platforms | [Unity](../unity/Assets/Floor.Host/FloorPlayer.cs) draws through IMGUI. [Web](../web/Player.cs) sends one batched command buffer per frame, updates native controls and exposes an on-demand text overview. |
-| Save | [Snapshot](../src/Floor.Simulation/Snapshot.cs) persists lift occupancy and passenger order, journeys, daily ledgers and history. V6 adds the tower name and last city decision to the proposals, votes, trial effects, hotel readiness, plans and transfers of V5. It reads V1–V5 and [translates the stored history](../src/Floor.Simulation/LegacyText.cs) without replaying those events. All saved games on the same origin use a new key, leaving the original snapshot readable by older cached clients. A checksum catches damage. A save is never proof of authority. |
+| Save | [Snapshot](../src/Floor.Simulation/Snapshot.cs) persists lift occupancy and passenger order, journeys, daily ledgers and history. V7 separates households, homes, employment and visits, retains V6 names and city decisions, and saves the day’s earnings, budgets and recent departures. The binary limit stays at 64 KiB with bounded DEFLATE for crowded towers. It reads V1–V6 and [translates the stored history](../src/Floor.Simulation/LegacyText.cs) without replaying those events. All saved games on the same origin use a new key, leaving the original snapshot readable by older cached clients. A checksum catches damage. A save is never proof of authority. |
 | Transfer | [TowerTransfer](../unity/Assets/Floor.Network/TowerTransfer.cs) reopens a candidate, checks the summary against actual state and replays at most 120 minutes on a remote resume. File transfers have no authority over a remote revision. |
 | Network | [TowerClient](../unity/Assets/Floor.Network/TowerClient.cs) supplies typed HTTPS fetch/save coroutines for Unity. [Worker](../worker/src/index.ts) controls access, versions, alarms and hibernating watch sockets. The public browser game uses local saves only. |
 
@@ -97,7 +109,7 @@ Next, derive weather, tree colour and window decorations from the day and season
 | Solkajen pilot | Eight upper floors, transport, neighbours, finances, upgrades, newspaper, file transfer and offline play | Reach five stars, convert an office, resume with passengers aboard and undo an import |
 | Open house | Twelve floors, proposals, a hotel, library, sky lobby, three development paths and adaptive zoom | Answer a vote, resume an older personal save and replay the visit offline |
 | Private cloud | Device enrolment and revocation, conflict chooser, HTTPS save, watch notices, bounded replay and a disconnect indicator | Two devices save the same revision. One wins, the other keeps its local tower. Reopening twice grants no extra time. |
-| Neighbourhood | Separate household and employer IDs, commuting, hiring, unemployment, aspirations, family budgets, births, ageing, friendships, partners and disputes | Follow a family through job loss, moving within the building and a new generation without losing its history. |
+| Neighbourhood | Homes, jobs and shared budgets are playable. Births, ageing, deeper friendships, partners and disputes come later. | Follow a family through job loss, moving within the building and a new generation without losing its history. |
 | Taller buildings | Route transfers by walking time plus predicted waits. Tie sales to staffing and inventory. | A missed transfer is visible. Closing any route preserves a way home. Test rush hour on a low-end phone. |
 | Renovation campaign | Optional debt start, contractor schedules, tenant votes, investor terms, union requests, inspection visits and loan consequences | A retrofit changes comfort, debt service and future inspections with a visible payback period. Every demand has a refusal path. |
 | Version 1 | Seasonal weather, original ambience, optional generated stories, archives and accessible native builds | Compare with AI off, no network and exhausted quotas. Verify VoiceOver, TalkBack, hardware keyboard, zoom, forced colours and real-device battery use. |

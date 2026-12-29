@@ -319,8 +319,8 @@ namespace Floor.Host
                 T("Income today",x,y+58,14); T(Num(r.Revenue)+" kr",x+w,y+58,15,Pine,true,1);
                 if (ShowAccess && (Tower.Rent(r.Kind)>0 || r.Kind==RoomKind.Hotel))
                 {
-                    string detail = r.Kind == RoomKind.Home ? Tower.Occupants(room) + " of 4 at home" :
-                        r.Kind == RoomKind.Office ? Tower.Vacancies(room) + " free desks" :
+                    string detail = r.Kind == RoomKind.Home ? Tower.Occupants(room) + " of 4 places taken" :
+                        r.Kind == RoomKind.Office ? (Tower.Vacancies(room) == 1 ? "1 free desk" : Tower.Vacancies(room) + " free desks") :
                         r.Kind == RoomKind.Hotel ? (r.Ready ? r.Visits + " of " + Tower.Beds + " stays" : "Housekeeping due") :
                         r.Visits + " visits today";
                     T("Upkeep " + Num(r.Cost) + " kr",x,y+76,13,Soft);

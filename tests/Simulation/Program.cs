@@ -477,6 +477,14 @@ static void Stress()
     for (int i = 0; i < 1440 * 8; i++)
     {
         if (i % 7 == 0) t.SetExpress(!t.Express);
+        if (i % 59 == 0 && t.People.Count > 0)
+        {
+            var p = t.People[rng.Next(t.People.Count)];
+            int slot = rng.Next(2, 18);
+            if (t.KindAt(slot / 2, slot % 2) == Home) t.MoveHome(p.Id, slot);
+            else if (p.Resident && i % 2 == 0) t.TakeJob(p.Id, slot);
+            else if (p.WorksHere && p.Resident) t.MoveHome(p.Id, Person.Elsewhere);
+        }
         if (i % 103 == 0)
         {
             int floor = rng.Next(1, 9);
@@ -722,6 +730,44 @@ static void Community()
         "Finish promised lift leg before returning home");
 }
 
+static void CrowdedCommunity()
+{
+    var t = AtCapacity();
+    Ok(t.Decide(t.House(Tower.PostCard).Alternative));
+    for (int id = 18; id < 22; id++) Ok(t.Build(Office, id / 2, id % 2));
+    Ok(t.Decide(t.House(Tower.PostCard).Action));
+    for (int i = 0; i < 1440 * 8; i++) t.Tick();
+    for (int id = 2; id < 25; id++)
+    {
+        if (t.KindAt(id / 2, id % 2) != Empty) Ok(t.Remove(id / 2, id % 2));
+        Ok(t.Build(Office, id / 2, id % 2));
+    }
+    for (int id = 2; id < 25; id++)
+    {
+        if (t.Occupants(25) == 0)
+        {
+            if (t.KindAt(12, 1) != Empty) Ok(t.Remove(12, 1));
+            Ok(t.Build(Home, 12, 1));
+        }
+        var resident = t.People.First(a => a.HomeId == 25);
+        Ok(t.TakeJob(resident.Id, id));
+        Ok(t.MoveHome(resident.Id, 0));
+    }
+    var host = t.People.First(a => a.HomeId == 25);
+    foreach (var p in t.People.Where(a => a.WorksHere))
+    {
+        Ok(t.MoveHome(p.Id, 25));
+        Ok(t.ShareHousehold(p.Id, host.Id));
+        Ok(t.MoveHome(p.Id, 0));
+    }
+    Require(t.Former.Count == 48 && t.People.Count > 180, "Bounded history at full occupancy");
+    var file = TowerTransfer.Capture(t);
+    Require(file.save.Length <= 87384 && TowerTransfer.OpenFile(file).Save() == file.save,
+        "Crowded histories fit the portable format");
+    for (int i = 0; i < 1440; i++) { t.Tick(); CheckTransit(t); }
+    Require(t.Save() == Tower.Load(t.Save()).Save(), "Crowded commutes survive a day");
+}
+
 static void HouseholdBooks()
 {
     var t = Build(Home, Office, Home, Shop, Office);
@@ -760,6 +806,16 @@ static void HouseholdBooks()
         replay = TowerTransfer.OpenFile(TowerTransfer.Capture(replay));
     }
 
+    var pair = Build(Home, Office);
+    Ok(pair.TakeJob(1, 3));
+    Ok(pair.Remove(1, 1));
+    Until(pair, 0);
+    var helped = pair.People[0];
+    Require(helped.LastSupport > 0 && helped.LastSupport == -pair.People[1].LastSupport &&
+        pair.People[2].LastSupport == 0 && helped.LastDue == helped.LastRent,
+        "Only the person sharing bills covers a shortfall");
+    Require(pair.Save() == Tower.Load(pair.Save()).Save(), "Shared budget carries over exactly once");
+
     var tight = Build(Home, Shop);
     Ok(tight.MoveHome(2, 0));
     Ok(tight.MoveHome(3, 0));
@@ -771,7 +827,7 @@ static void HouseholdBooks()
 
 var tests = new (string Name, Action Run)[]
 {
-    (nameof(Community), Community), (nameof(HouseholdBooks), HouseholdBooks),
+    (nameof(Community), Community), (nameof(HouseholdBooks), HouseholdBooks), (nameof(CrowdedCommunity), CrowdedCommunity),
     (nameof(CityVisitors), CityVisitors), (nameof(DirectorCases), DirectorCases), (nameof(Innovations), Innovations),
     (nameof(Conversation), Conversation), (nameof(Letters), Letters), (nameof(Transfer), Transfer), (nameof(Construction), Construction), (nameof(Economy), Economy),
     (nameof(Snapshots), Snapshots), (nameof(Rush), Rush),
