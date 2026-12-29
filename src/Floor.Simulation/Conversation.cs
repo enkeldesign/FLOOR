@@ -121,7 +121,7 @@ namespace Floor.Simulation
                 return ("visit", p.Role == RoomKind.Cafe ? "I hope the window seat is free. The river’s good company."
                     : "I’m looking for a present that’ll make someone laugh before they’ve even unwrapped it.", $"Often visits the {(p.Role == RoomKind.Cafe ? "café" : "shop")} on floor {p.Floor}.");
             if (p.Role == RoomKind.Office)
-                return ("office", p.FlexToday ? "I like starting at different times. Someone gets a chance to miss you before you’re even late."
+                return (TrialShifts ? "shifts" : p.FlexToday ? "flex" : "office", TrialShifts || p.FlexToday ? "I like starting at different times. Someone gets a chance to miss you before you’re even late."
                     : Variant("If we started at different times, I might get a chance to say a proper hello.",
                               "I bet we all wake up thinking the same thing. Can I beat the others to the lift?"),
                     TrialShifts ? "The office is trying staggered shifts." :

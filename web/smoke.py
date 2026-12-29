@@ -18,15 +18,59 @@ class GameServer(ThreadingHTTPServer):
 
 
 class StaticHost(SimpleHTTPRequestHandler):
+    # Reuse connections when WebKit requests many assemblies at once.
+    protocol_version = "HTTP/1.1"
+    disable_nagle_algorithm = True
+
     def log_message(self, fmt, *args):
         if int(args[1]) >= 400:
             super().log_message(fmt, *args)
 
 
+def game_page(browser, **options):
+    page = browser.new_page(**options)
+    # Distinguish boot errors from a failed save upgrade or a missing control.
+    page.on("console", lambda m: print("Browser error", m.text[:300], flush=True) if m.type == "error" else None)
+    page.on("requestfailed", lambda r: print("Asset failed", r.url, r.failure, flush=True)
+            if "/_framework/" in r.url else None)
+    return page
+
+
+def runtime_recovery(browser, url):
+    # Cover both runtime failures. On a second failure, offer a manual retry
+    # without entering a reload loop or overwriting the player's save.
+    page = browser.new_page(service_workers="block")
+    starts = []
+
+    def load_runtime(route):
+        starts.append(route.request.url)
+        if len(starts) <= 2:
+            failure = ("throw new WebAssembly.RuntimeError('startup')" if browser.browser_type.name == "chromium"
+                       else "throw {name: 'ExitStatus', status: 1}")
+            route.fulfill(content_type="text/javascript", body=failure)
+        else:
+            route.continue_()
+
+    page.route("**/_framework/dotnet.js", load_runtime)
+    page.add_init_script("""if (!history.state?.floorBootRetry)
+        localStorage.setItem('floor-stories.tower.v5', 'protected')""")
+    page.goto(url + "en/plans/gemma/?visit=1", wait_until="commit")
+    retry = page.get_by_role("button", name="Try again")
+    expect(retry).to_be_visible(timeout=10_000)
+    assert len(starts) == 2, starts
+    assert page.evaluate("localStorage.getItem('floor-stories.tower.v5')") == "protected"
+    retry.click()
+    expect(page.locator("#demo")).to_contain_text("Open house", timeout=20_000)
+    assert len(starts) == 3 and not page.evaluate("history.state?.floorBootRetry")
+    assert page.evaluate("localStorage.getItem('floor-stories.tower.v5')") == "protected"
+    page.close()
+    print("One automatic restart, manual recovery and save protection passed.")
+
+
 def lantern_night(browser, url):
     errors = []
-    page = browser.new_page(viewport={"width": 390, "height": 780}, is_mobile=True, has_touch=True,
-                            device_scale_factor=2, reduced_motion="reduce")
+    page = game_page(browser, viewport={"width": 390, "height": 780}, is_mobile=True, has_touch=True,
+                     device_scale_factor=2, reduced_motion="reduce")
     page.on("pageerror", lambda exc: errors.append(str(exc)))
     page.on("response", lambda r: errors.append(r.url) if r.status >= 400 else None)
     page.on("request", lambda r: errors.append(r.url) if not r.url.startswith(url) else None)
@@ -118,7 +162,7 @@ def lantern_night(browser, url):
 
 def play(browser, url):
     errors = []
-    page = browser.new_page(
+    page = game_page(browser,
         viewport={"width": 393, "height": 852}, is_mobile=True, has_touch=True,
         device_scale_factor=2, reduced_motion="reduce", locale="sv-SE"
     )
@@ -311,7 +355,7 @@ def play(browser, url):
 
 def conversations(browser, url):
     # Intercept every external request. CI never reaches Workers AI.
-    page = browser.new_page(viewport={"width": 320, "height": 590}, service_workers="block")
+    page = game_page(browser, viewport={"width": 320, "height": 590}, service_workers="block")
     calls, errors = [], []
     page.on("pageerror", lambda exc: errors.append(str(exc)))
     endpoint = "https://floor-stories-voices-dev.erik-jansson-ux.workers.dev/v2/voice"
@@ -347,6 +391,8 @@ def conversations(browser, url):
     expect(speaker).to_be_visible(timeout=20_000)
     expect(ask).to_be_focused()
     expect(ask).to_have_text("What’s on your mind?")
+    expect(action("voice")).to_have_text("Ask more")
+    expect(page.locator("#byline")).to_have_text("Solkajen · Neighbours")
     expect(page.locator("#situation")).to_contain_text("Noise")
     assert not calls
     assert speaker.evaluate("e => e.scrollWidth <= e.clientWidth")
@@ -359,7 +405,7 @@ def conversations(browser, url):
     page.keyboard.press("Escape")
     expect(action("voice")).to_be_focused()
     action("voice").click()
-    expect(page.locator("#source")).to_contain_text("saved reply")
+    expect(page.locator("#source")).to_contain_text("Earlier AI reply")
     page.locator("#line-home").click()
     expect(ask).to_be_focused()
     expect(page.locator("#situation")).to_contain_text("soundproof")
@@ -376,12 +422,12 @@ def conversations(browser, url):
     action("talk-back").click()
     action("voice").click()
     ask.click()
-    expect(page.locator("#source")).to_contain_text("Local reply")
+    expect(page.locator("#source")).to_contain_text("From the story")
     expect(page.locator("#answer")).not_to_contain_text("unexpected")
     assert len(calls) == 3 and calls[2][2] == "quiet:1:1", calls
     ask.click()
-    expect(page.locator("#source")).to_contain_text("Local reply")
-    expect(ask).to_have_text("Try Gemma again")
+    expect(page.locator("#source")).to_contain_text("From the story")
+    expect(ask).to_have_text("Try again")
     expect(page.locator("#answer")).not_to_contain_text("on your mind")
     assert len(calls) == 4
     page.locator("#leave").click()
@@ -398,7 +444,7 @@ def conversations(browser, url):
     action("voice").click()
     page.context.set_offline(True)
     ask.click()
-    expect(page.locator("#source")).to_contain_text("Local reply")
+    expect(page.locator("#source")).to_contain_text("From the story")
     expect(page.locator("#answer")).not_to_be_empty()
     page.context.set_offline(False)
     assert len(calls) == 4 and not errors, (calls, errors)
@@ -446,7 +492,7 @@ def conversations(browser, url):
 
 
 def proposals(browser, url):
-    page = browser.new_page(viewport={"width": 320, "height": 568}, service_workers="block")
+    page = game_page(browser, viewport={"width": 320, "height": 568}, service_workers="block")
     errors, calls = [], []
     page.on("pageerror", lambda exc: errors.append(str(exc)))
 
@@ -481,11 +527,12 @@ def proposals(browser, url):
     action("tab-4").click()
     expect(page.locator("#selection")).to_contain_text("Alva")
     before = page.locator("#numbers").inner_text()
+    expect(action("voice")).to_have_text("Debate")
     action("voice").click()
-    expect(page.locator("#ask")).to_have_text("Ask the Director")
+    expect(page.locator("#ask")).to_have_text("Hear both sides")
     assert not calls
     page.locator("#ask").click()
-    expect(page.locator("#source")).to_contain_text("Local reply")
+    expect(page.locator("#source")).to_contain_text("From the story")
     expect(page.locator("#answer")).to_contain_text("Reduce noise")
     page.locator("#ask").click()
     expect(page.locator("#source")).to_contain_text("in favour")
@@ -528,7 +575,7 @@ def proposals(browser, url):
 
 
 def open_house(browser, url):
-    page = browser.new_page(viewport={"width": 320, "height": 568}, has_touch=True)
+    page = game_page(browser, viewport={"width": 320, "height": 568}, has_touch=True)
     calls, errors = [], []
     page.on("pageerror", lambda exc: errors.append(str(exc)))
     page.route("https://**/*", lambda route: (calls.append(route.request.url), route.abort()))
@@ -575,8 +622,6 @@ def open_house(browser, url):
     expect(page.locator('[data-room="room-4"]')).to_contain_text("Café")
     expect(page.locator("#numbers")).to_contain_text("Day 1")
     assert page.evaluate("localStorage.getItem('floor-stories.mode')") == "text"
-    # Distinguish an unavailable runtime from a failed save upgrade.
-    page.on("console", lambda m: print("Reload error", m.text[:300]) if m.type == "error" else None)
     page.reload()
     expect(page.locator("#stage")).to_be_visible(timeout=20_000)
     expect(page.locator("#numbers")).to_contain_text("Day 1")
@@ -602,6 +647,7 @@ if __name__ == "__main__":
                 sys.exit("Choose chromium or webkit")
             print("Playing in", name, flush=True)
             with getattr(p, name).launch(executable_path=os.getenv(name.upper() + "_PATH")) as browser:
+                runtime_recovery(browser, f"http://127.0.0.1:{server.server_port}/{root.name}/")
                 lantern_night(browser, f"http://127.0.0.1:{server.server_port}/{root.name}/")
                 open_house(browser, f"http://127.0.0.1:{server.server_port}/{root.name}/")
                 proposals(browser, f"http://127.0.0.1:{server.server_port}/{root.name}/")

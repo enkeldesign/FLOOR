@@ -549,8 +549,12 @@ static void DirectorCases()
     Require(rush.People[0].Happiness == Math.Min(morale + 6, 100), "Paid cover helps staff immediately");
     Until(rush, 0);
     Require(rush.TrialShifts && !rush.Flex, "Trial leaves policy intact");
+    Require(rush.Talk(3)!.Topic == "shifts" && rush.Talk(3)!.Detail.Contains("staggered shifts"),
+        "Lo can talk about the trial instead of repeating an ordinary office reply");
     for (int i = 0; i < 2880; i++) rush.Tick();
     Require(!rush.TrialShifts && !rush.Flex, "Trial ends");
+    Until(rush, 1);
+    Require(rush.Talk(3)!.Topic == "office", "The trial conversation expires with the trial");
 
     var cafe = Build(Cafe);
     Until(cafe, 600);

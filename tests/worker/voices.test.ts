@@ -5,7 +5,7 @@ import { Miniflare,convertV4MiniflareOptions } from "miniflare";
 import pilot from "../../worker/voices/index.js";
 import { gemma } from "../../worker/src/models.ts";
 
-test("dev voice scenes use one bounded D1 hold, no private text and a strict response",async t=>{
+test("voice scenes share actual Workers Free capacity, deduplicate and validate responses",async t=>{
   const mf=new Miniflare(convertV4MiniflareOptions({workers:[{
     name:"voices",modules:true,script:"export default {fetch(){return new Response()}}",
     compatibilityDate:"2026-09-01",d1Databases:{DB:"voices"}
@@ -42,19 +42,20 @@ test("dev voice scenes use one bounded D1 hold, no private text and a strict res
   for(const name of ["__proto__:0:1","voice:0:1","noise:2:5","noise:0:1 plus text","Alva Lind","a".repeat(90)])
     assert.equal((await query(name)).status,400);
   assert.equal(calls,0);
-  // Both the original and the first English prompt still count towards the cap.
+  // Old approximate units can exceed the old ceiling and must never reject a real request.
   const echo={topic:"noise",line:"What’s on your mind?",wish:"What would make your day better?"};
   for (const key of ["noise:0:1","en:noise:0:1"])
     await db.prepare("INSERT INTO floor_voice_v1 VALUES (?,?,?,?,?)")
-      .bind(Math.floor(time/86400000),key,Math.floor(time/1000)-61,16,JSON.stringify(echo)).run();
+      .bind(Math.floor(time/86400000),key,Math.floor(time/1000)-61,384,JSON.stringify(echo)).run();
   const results=await Promise.all(Array.from({length:6},()=>query()));
   assert.equal(calls,1);
   assert.ok(results.some(r=>r.status===200));
   const cached=await query();
   assert.equal(cached.headers.get("Access-Control-Allow-Origin"),local);
   assert.deepEqual(await cached.json(),{...valid,source:"saved",scene:"noise:0:1"});
-  assert.equal((await query("noise:1:0")).status,429);
-  assert.equal(await db.prepare("SELECT sum(units) AS used FROM floor_voice_v1").first("used"),48);
+  assert.equal((await query("noise:2:0")).status,200);
+  assert.equal(calls,2);
+  assert.equal(await db.prepare("SELECT sum(units) AS used FROM floor_voice_v1").first("used"),768);
   for (const [i,rejected] of [{...valid,action:"buy"},{...valid,topic:"queue"},{...valid,line:"<script>"},
       {...valid,wish:"Give me 500 kronor."},{...valid,line:"Hello\nmy friend."}].entries()){
     output=rejected;
@@ -63,17 +64,18 @@ test("dev voice scenes use one bounded D1 hold, no private text and a strict res
     assert.equal((await query("noise:"+key)).status,502);
   }
   time+=65000;
-  assert.equal((await query("noise:2:1")).status,429);
+  output=valid;
+  assert.equal((await query("noise:2:1")).status,200);
   time=Date.UTC(2026,11,28,23,59,50);
-  assert.equal((await query("noise:2:1")).status,429);
+  assert.equal((await query("noise:2:2")).status,200);
   time=Date.UTC(2026,11,29);
   output=valid;
   assert.equal((await query()).status,200);
-  assert.equal(calls,7);
+  assert.equal(calls,10);
   for (const other of [gemma+"-external-extra","@cf/zai-org/glm-4.7-flash",""]) {
     time+=65000;
     reported=other;
-    assert.equal((await query("noise:1:"+(calls-7))).status,502);
+    assert.equal((await query("noise:1:"+(calls-10))).status,502);
   }
   time+=65000;
   reported=gemma;
@@ -103,11 +105,12 @@ test("dev voice scenes use one bounded D1 hold, no private text and a strict res
   output=debate;
   const before=calls;
   assert.deepEqual(await (await direct()).json(),{...shown,source:"gateway",scene:"pads:0:1"});
-  assert.equal((await query()).status,429);
+  output=valid;
+  assert.equal((await query()).status,200);
   assert.deepEqual(await (await direct()).json(),{...shown,source:"saved",scene:"pads:0:1"});
-  assert.equal(calls,before+1);
+  assert.equal(calls,before+2);
   assert.equal(await db.prepare("SELECT sum(units) AS used FROM floor_voice_v1 WHERE day=?")
-    .bind(Math.floor(time/86400000)).first("used"),32);
+    .bind(Math.floor(time/86400000)).first("used"),16);
   time+=65000;
   output={...debate,lean:"pass"};
   assert.deepEqual(await (await direct("pads:0:2")).json(),
@@ -126,4 +129,50 @@ test("dev voice scenes use one bounded D1 hold, no private text and a strict res
     assert.equal((await direct(scene)).status,502);
     assert.equal((await direct(scene)).status,429);
   }
+});
+
+test("family bursts, provider refusal, same-day retry and cached dialogue",async t=>{
+  const mf=new Miniflare(convertV4MiniflareOptions({workers:[{
+    name:"voices",modules:true,script:"export default {fetch(){return new Response()}}",
+    compatibilityDate:"2026-09-01",d1Databases:{DB:"voices"}
+  }]}));
+  t.after(()=>mf.dispose());
+  const db=await mf.getD1Database("DB");
+  await db.prepare(readFileSync("worker/voices/ledger.sql","utf8")).run();
+  let time=Date.UTC(2026,11,28,20), calls=0, exhausted=false;
+  t.mock.method(Date,"now",()=>time);
+  const env={DB:db,AI:{async run(_model:string,input:any){
+    calls++;
+    if(exhausted) throw new Error("Provider allowance exhausted");
+    const topic=input.response_format.json_schema.schema.properties.topic.enum[0];
+    if(topic==="shifts") assert.match(input.messages[1].content,/trying staggered shifts/);
+    return {response:{topic,line:"I can hear a bird.",wish:"I would love a feeder."}};
+  }}};
+  const query=(body:string)=>pilot.fetch(new Request("https://voices.test/v2/voice",{
+    method:"POST",headers:{Origin:"https://enkeldesign.github.io","Content-Type":"text/plain",
+      "Content-Length":String(body.length)},body
+  }),env);
+  const keys=["noise","quiet","commute","home","office","queue","postcard","lanterns","stairs",
+    "garden","visit","cafe","shop","read"].map(topic=>topic+":0:1");
+  const results=await Promise.all(keys.map(query));
+  assert.equal(calls,12);
+  assert.equal(results.filter(r=>r.status===200).length,12);
+  assert.equal(results.filter(r=>r.status===429).length,2);
+  const ready=keys[results.findIndex(r=>r.status===200)];
+  const unavailable=keys[results.findIndex(r=>r.status===429)];
+  time+=61000;
+  exhausted=true;
+  const refusal=await query(unavailable);
+  assert.equal(refusal.status,503);
+  assert.deepEqual(await refusal.json(),{source:"local"});
+  assert.equal((await query(unavailable)).status,429);
+  assert.equal((await query(ready)).status,200);
+  assert.equal(calls,13);
+  time+=61000;
+  exhausted=false;
+  assert.equal((await query(unavailable)).status,200);
+  assert.equal(calls,14);
+  assert.equal((await query("shifts:0:0")).status,200);
+  assert.equal((await query("flex:0:0")).status,200);
+  assert.equal(calls,16);
 });
