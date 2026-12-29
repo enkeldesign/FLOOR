@@ -26,9 +26,9 @@ namespace Floor.Simulation
             {
                 var p = new Person
                 {
-                    Id = nextId, Name = NameFor(nextId++), Floor = floor, Wing = wing, Role = kind,
-                    Visitor = i > 0 && (Sale(kind) > 0 || kind == RoomKind.Hotel)
+                    Id = nextId, Name = NameFor(nextId++)
                 };
+                SetFirstAddress(p, 2 * floor + wing, kind, i > 0 && (Sale(kind) > 0 || kind == RoomKind.Hotel));
                 if (p.Resident)
                 {
                     p.Position = Interior(p, wing);
@@ -59,9 +59,11 @@ namespace Floor.Simulation
             if (Top < 0) return;
             Measure();
             if (++Minute == 1440) CloseBooks();
+            if (Minute == 360) MatchJobs();
             Gather();
             foreach (Person p in people)
             {
+                Earn(p);
                 switch (p.State)
                 {
                     case Activity.Stairs:
@@ -128,7 +130,7 @@ namespace Floor.Simulation
         private bool IsStaffed(int room)
         {
             foreach (Person p in people)
-                if (p.Origin == room && p.State == Activity.Working) return true;
+                if (p.WorkId == room && p.Target == room && p.State == Activity.Working) return true;
             return false;
         }
 
@@ -165,10 +167,11 @@ namespace Floor.Simulation
                 case Activity.Shopping:
                     p.Until = Now + (p.State == Activity.Eating ? 24 : 14);
                     int price = Sale(room.Kind);
-                    if (p.Savings >= price && IsStaffed(p.Target))
+                    if (CanSpend(p, price) && IsStaffed(p.Target))
                     {
                         if (p.Visitor && p.Step == 3 && ExtraBatch(p)) sales++;
                         p.Savings -= price;
+                        if (!p.Visitor) p.Spent += price;
                         room.Sales += price;
                         room.Revenue += price;
                         room.Visits++;
@@ -178,7 +181,7 @@ namespace Floor.Simulation
                     else
                     {
                         p.Until = Now + 2;
-                        p.Story = p.Savings < price ? "Saving up for another day." : "Nobody at the counter yet.";
+                        p.Story = !CanSpend(p, price) ? "Saving up for another day." : "Nobody at the counter yet.";
                     }
                     break;
                 case Activity.Sleeping:
@@ -236,7 +239,7 @@ namespace Floor.Simulation
             // Redirect late arrivals only once they reach their stop. No teleportation at midnight.
             if (time < 330 || time >= 1320)
             {
-                if (p.Resident && p.State != Activity.Home) Depart(p, p.Origin, Activity.Home);
+                if (p.Resident && p.State != Activity.Home) Depart(p, p.HomeId, Activity.Home);
                 if (!p.Resident && p.State != Activity.Away) Depart(p, 0, Activity.Away);
                 return;
             }
@@ -267,13 +270,20 @@ namespace Floor.Simulation
             }
             if (p.Role == RoomKind.Shop || p.Role == RoomKind.Cafe)
             {
-                if (p.State == Activity.Away && time >= 395 && time < 1200)
-                    Depart(p, p.Origin, Activity.Working);
-                else if (p.State == Activity.Working && time >= 1210) Depart(p, 0, Activity.Away);
+                if ((p.State == Activity.Away || p.State == Activity.Home) && time >= 395 && time < 1200)
+                    Depart(p, p.WorkId, Activity.Working);
+                else if (p.State == Activity.Working && time >= 1210) GoHome(p);
+                else if (p.Resident && p.State == Activity.Away) GoHome(p);
                 return;
             }
 
-            if (p.Resident && p.Id % 3 != 0)
+            if (p.Seeking)
+            {
+                if (p.State != Activity.Home) GoHome(p);
+                return;
+            }
+
+            if (p.Resident && p.WorkId == Person.Elsewhere)
             {
                 if (p.State == Activity.Home && p.Step == 0 && time >= 435 + shift && time < 900)
                 {
@@ -282,35 +292,42 @@ namespace Floor.Simulation
                 }
                 else if (p.State == Activity.Away && time >= 1015 + shift * 2)
                 {
-                    if (!Visit(p, RoomKind.Shop)) Depart(p, p.Origin, Activity.Home);
+                    if (!CanSpend(p, Sale(RoomKind.Shop)) || !Visit(p, RoomKind.Shop)) GoHome(p);
                 }
-                else if (p.State == Activity.Shopping && Now >= p.Until) Depart(p, p.Origin, Activity.Home);
+                else if (p.State == Activity.Shopping && Now >= p.Until) GoHome(p);
                 return;
             }
 
-            // One in three residents works from home. They share the office lunch wave.
-            if (!p.Resident)
+            // A local employee makes a direct journey from their actual front door.
+            if (p.WorksHere)
             {
                 int end = 996 + shift + (p.Id * 19 + Day * 7) % 31;
                 if (time >= end)
                 {
-                    if (p.State != Activity.Away) Depart(p, 0, Activity.Away);
+                    if (p.State != (p.Resident ? Activity.Home : Activity.Away)) GoHome(p);
                     return;
                 }
-                if (p.State == Activity.Away && time >= 440 + shift)
+                if ((p.State == Activity.Away || p.State == Activity.Home) && time >= 440 + shift)
                 {
-                    Depart(p, p.Origin, Activity.Working);
+                    Depart(p, p.WorkId, Activity.Working);
                     return;
                 }
             }
 
             if (p.State == Activity.Eating || p.State == Activity.Resting)
             {
-                if (Now >= p.Until) Depart(p, p.Origin, p.Resident ? Activity.Home : Activity.Working);
+                if (Now >= p.Until) Depart(p, p.Origin, p.WorksHere ? Activity.Working : Activity.Home);
             }
             else if (time >= 695 + shift && time < 810 && p.Step == 0)
             {
                 p.Step = 1;
+                if (!CanSpend(p, Sale(RoomKind.Cafe)))
+                {
+                    if (!Visit(p, RoomKind.Library)) Visit(p, RoomKind.Garden);
+                    return;
+                }
+                if (p.Preference == Priority.Quiet && Visit(p, RoomKind.Library)) return;
+                if (p.Preference == Priority.Company && Visit(p, RoomKind.Cafe)) return;
                 if ((p.Id + Day) % 3 == 0 && Visit(p, RoomKind.Library)) return;
                 if ((p.Id + Day) % 4 == 0 && Visit(p, RoomKind.Garden)) return;
                 if (!Visit(p, RoomKind.Cafe) && !Visit(p, RoomKind.Garden)) Visit(p, RoomKind.Library);

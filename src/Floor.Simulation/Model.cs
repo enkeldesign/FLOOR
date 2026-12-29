@@ -6,7 +6,7 @@ namespace Floor.Simulation
     public enum RoomKind { Empty, Lobby, Home, Office, Shop, Cafe, Garden, Hotel, Library }
     public enum Activity { Away, Walking, Waiting, Riding, Home, Working, Shopping, Eating, Resting, Stairs, Sleeping }
 
-    public sealed class Person
+    public sealed partial class Person
     {
         public int Id { get; internal set; }
         public string Name { get; internal set; } = "";
@@ -26,18 +26,18 @@ namespace Floor.Simulation
             if (memories.Count == 3) memories.RemoveAt(2);
             memories.Insert(0, $"Day {day} · {story}");
         }
-        public int Floor { get; internal set; }
-        public int Wing { get; internal set; }
+        public int Floor => Origin / 2;
+        public int Wing => Origin % 2;
         public RoomKind Role { get; internal set; }
         public int Destination => Target / 2;
         public int Wait { get; internal set; }
         public int Savings { get; internal set; } = 160;
         public int FriendId { get; internal set; }
-        public bool Visitor { get; internal set; }
+        public bool Visitor => VisitId > 0;
         internal int Position, Height, Target, QueueTime, Step, Until, Leg, ScheduleDay;
         internal Activity Purpose;
-        internal bool Resident => Role == RoomKind.Home;
-        internal int Origin => 2 * Floor + Wing;
+        // A primary location for discussions and the directory, never a lease.
+        internal int Origin => Visitor ? VisitId : WorksHere ? WorkId : HomeId;
     }
 
     public sealed class Lift

@@ -175,35 +175,6 @@ namespace Floor.Simulation
             return "";
         }
 
-        private void Vacate(int id)
-        {
-            // Leaseholders leave with the expired lease, including anyone in transit.
-            foreach (Lift car in lifts)
-            {
-                car.Riders.RemoveAll(p => p.Origin == id);
-                car.Pickup = 0;
-            }
-            people.RemoveAll(p => p.Origin == id);
-            if (!people.Exists(p => p.Role == RoomKind.Office)) Flex = false;
-            foreach (Person p in people)
-            {
-                if (p.FriendId != 0 && !people.Exists(friend => friend.Id == p.FriendId))
-                {
-                    p.FriendId = p.MetDay = 0;
-                    p.Remember(Day, "Said goodbye to a friend who left the tower.");
-                }
-                if (p.Target != id) continue;
-                // Keep a passenger aboard until their promised stop. Visitors elsewhere
-                // can turn back immediately if their destination closes.
-                p.Target = p.Origin;
-                p.Purpose = p.Resident ? Activity.Home : Activity.Working;
-                p.Wait = 0;
-                if (p.State != Activity.Riding && p.State != Activity.Stairs) p.State = Activity.Walking;
-                p.Story = "Had to turn back when the place closed.";
-            }
-            CountQueue();
-        }
-
         private void Note(string message)
         {
             if (journal.Count == 6) journal.RemoveAt(5);
@@ -230,12 +201,12 @@ namespace Floor.Simulation
                 int trust = 0, count = 0;
                 foreach (Person p in people)
                 {
-                    if (p.Origin != id || p.Visitor) continue;
+                    if (p.HomeId != id && p.WorkId != id) continue;
                     trust += p.Happiness;
                     count++;
                 }
                 int rate = count == 0 ? 100 : Math.Min(100, 50 + trust / count * 5 / 8);
-                if (r.Kind == RoomKind.Home) rate = Math.Max(30, rate - r.Noise);
+                if (r.Kind == RoomKind.Home) rate = count == 0 ? 0 : Math.Max(30, rate - r.Noise);
                 r.Revenue = Rent(r.Kind) * rate * r.Minutes / 144000 + r.Sales + r.Balance;
             }
             Revisit();
@@ -244,6 +215,7 @@ namespace Floor.Simulation
         private void CloseBooks()
         {
             RefreshRents();
+            Settle();
             LastIncome = DailyIncome;
             LastExpenses = DailyCosts;
             LastNet = LastIncome - LastExpenses;
@@ -282,9 +254,8 @@ namespace Floor.Simulation
             }
             foreach (Person p in people)
             {
-                int allowance = !p.Visitor ? 75 : p.Role == RoomKind.Hotel ? NightRate : 52;
-                p.Savings = Math.Min(9999, p.Savings + allowance);
-                int noise = p.Resident ? rooms[p.Origin].Noise / 3 : 0;
+                if (p.Visitor) p.Savings = Math.Min(9999, p.Savings + (p.Role == RoomKind.Hotel ? NightRate : 52));
+                int noise = p.Resident ? rooms[p.HomeId].Noise / 3 : 0;
                 int glasshouseBonus = Roof == RoofPlan.Glasshouse && !p.Visitor ? 5 : 0;
                 p.Happiness = Math.Clamp(p.Happiness + 3 + glasshouseBonus - noise, 0, 100);
             }

@@ -1,5 +1,6 @@
 using System;
 using System.IO;
+using System.IO.Compression;
 using System.Text;
 
 namespace Floor.Simulation
@@ -11,7 +12,8 @@ namespace Floor.Simulation
         // V4 has the same layout as V3 and stores history in English.
         // V5 appends research, hotel readiness, pending and active cases and one vote per subject.
         // V6 appends the tower name and last response to a city visitor.
-        private const int Version = 6;
+        // V7 separates addresses and appends the household ledger and recent departures.
+        private const int Version = 7;
         private const int MaxBytes = 65536;
 
         public string Save()
@@ -31,7 +33,8 @@ namespace Floor.Simulation
             w.Write(people.Count);
             foreach (Person p in people)
             {
-                w.Write(p.Id); w.Write(p.Floor); w.Write(p.Wing); w.Write((int)p.Role); w.Write(p.Visitor);
+                w.Write(p.Id); w.Write((byte)p.HomeId); w.Write((sbyte)p.WorkId);
+                w.Write((byte)p.VisitId); w.Write(p.HouseholdId);
                 w.Write(p.Position); w.Write(p.Height); w.Write((int)p.State); w.Write((int)p.Purpose);
                 w.Write(p.Target); w.Write(p.QueueTime); w.Write(p.Step); w.Write(p.Until);
                 w.Write(p.Leg); w.Write(p.ScheduleDay); w.Write(p.Wait); w.Write(p.Happiness);
@@ -65,8 +68,33 @@ namespace Floor.Simulation
             w.Write((int)lastCase); w.Write(lastSpeaker); w.Write(answerDay); w.Write(backed); w.Write(sales);
             for (int i = 1; i < votes.Length; i++) w.Write(votes[i]);
             w.Write(Name); w.Write(cityDay); w.Write(cityAlternative);
+            w.Write(nextHousehold); w.Write(padHome); w.Write(LastShortfall);
+            foreach (var p in people)
+            {
+                if (p.Visitor) continue;
+                w.Write(p.LostDay); w.Write(p.Accrued); w.Write(p.Spent);
+                w.Write(p.Settled); w.Write(p.LastPay); w.Write(p.LastDue); w.Write(p.LastRent);
+                w.Write(p.LastCosts); w.Write(p.LastSpent); w.Write(p.LastSupport);
+            }
+            w.Write(former.Count);
+            foreach (var p in former)
+            {
+                w.Write(p.Id); w.Write(p.Day); w.Write(p.Address); w.Write(p.Memory);
+                w.Write(p.Savings); w.Write(p.HouseholdId); w.Write(p.FriendId);
+            }
             w.Flush();
-            if (stream.Length + 4 > MaxBytes) throw new FormatException("The tower is too large to save.");
+            // The file and offline slots retain their 64 KiB binary ceiling even
+            // when a full tower has three memories per neighbour.
+            if (stream.Length + 4 > MaxBytes)
+            {
+                byte[] raw = stream.ToArray();
+                stream.SetLength(4);
+                w.Write(-2); // reserved Top marker
+                w.Write(raw.Length - 4);
+                using (var zip = new DeflateStream(stream, CompressionLevel.Fastest, true))
+                    zip.Write(raw, 4, raw.Length - 4);
+                Check(stream.Length + 4 <= MaxBytes);
+            }
             w.Write(Checksum(stream.GetBuffer(), (int)stream.Length));
             return System.Convert.ToBase64String(stream.ToArray());
         }
@@ -100,11 +128,28 @@ namespace Floor.Simulation
                 int version = r.ReadInt32();
                 Check(version >= 1 && version <= Version);
                 var result = new Tower();
-                result.Read(r, version);
-                Check(stream.Position == bytes.Length - 4);
+                if (version == 7 && r.ReadInt32() == -2)
+                {
+                    int length = r.ReadInt32();
+                    Check(length > 0 && length <= MaxBytes * 4);
+                    using var packed = new MemoryStream(bytes, 12, bytes.Length - 16, false);
+                    using var zip = new DeflateStream(packed, CompressionMode.Decompress);
+                    using var unpacked = new BinaryReader(zip, new UTF8Encoding(false, true));
+                    byte[] data = unpacked.ReadBytes(length);
+                    Check(data.Length == length && zip.ReadByte() == -1);
+                    using var body = new BinaryReader(new MemoryStream(data), new UTF8Encoding(false, true));
+                    result.Read(body, version);
+                    Check(body.BaseStream.Position == length);
+                }
+                else
+                {
+                    stream.Position = 4;
+                    result.Read(r, version);
+                    Check(stream.Position == bytes.Length - 4);
+                }
                 return result;
             }
-            catch (Exception ex) when (ex is IOException || ex is ArgumentException || ex is OverflowException)
+            catch (Exception ex) when (ex is InvalidDataException || ex is IOException || ex is ArgumentException || ex is OverflowException)
             {
                 throw new FormatException("Invalid save file.", ex);
             }
@@ -146,23 +191,44 @@ namespace Floor.Simulation
             Check(rooms[0].Kind == (Top < 0 ? RoomKind.Empty : RoomKind.Lobby));
             for (int f = Math.Max(1, Top + 1); f <= MaxFloor; f++)
                 Check(KindAt(f, 0) == RoomKind.Empty && KindAt(f, 1) == RoomKind.Empty);
-            int count = Number(0, 14 * oldCeiling);
+            int count = Number(0, (version >= 7 ? 16 : 14) * oldCeiling);
             for (int i = 0; i < count; i++)
             {
                 int id = Number(people.Count == 0 ? 1 : people[i - 1].Id + 1, nextId - 1);
-                var p = new Person
+                var p = new Person { Id = id, Name = NameFor(id) };
+                if (version < 7)
                 {
-                    Id = id, Name = NameFor(id), Floor = Number(1, Top), Wing = Number(0, 1),
-                    Role = (RoomKind)Number((int)RoomKind.Home, (int)(version < 5 ? RoomKind.Cafe : RoomKind.Hotel)),
-                    Visitor = reader.ReadBoolean(), Position = Number(0, 1000), Height = Number(0, Top * 4),
-                    State = (Activity)Number(0, (int)(version < 3 ? Activity.Resting : version < 5 ? Activity.Stairs : Activity.Sleeping)),
-                    Purpose = (Activity)Number(0, (int)(version < 5 ? Activity.Resting : Activity.Sleeping)),
-                    Target = Number(0, Top * 2 + 1), QueueTime = Number(0, Now), Step = Number(0, version < 5 ? 2 : 3),
-                    Until = Number(), Leg = Number(0, Top), ScheduleDay = Number(0, Day),
-                    Wait = Number(), Happiness = Number(0, 100), Savings = Number(0, 9999),
-                    FriendId = Number(0, nextId - 1), Story = History(128)
-                };
-                Check(p.Role == rooms[p.Origin].Kind && p.Role != RoomKind.Garden);
+                    int room = 2 * Number(1, Top) + Number(0, 1);
+                    var role = (RoomKind)Number((int)RoomKind.Home, (int)(version < 5 ? RoomKind.Cafe : RoomKind.Hotel));
+                    Check(role == rooms[room].Kind && role != RoomKind.Garden);
+                    SetFirstAddress(p, room, role, reader.ReadBoolean());
+                }
+                else
+                {
+                    p.HomeId = reader.ReadByte();
+                    p.WorkId = reader.ReadSByte();
+                    p.VisitId = reader.ReadByte();
+                    p.HouseholdId = Number();
+                    Check(p.Origin >= 2 && p.Origin < roomCount && p.WorkId >= Person.Looking);
+                    Check(!p.Resident || (p.HomeId < roomCount && rooms[p.HomeId].Kind == RoomKind.Home &&
+                        Occupants(p.HomeId) < 4));
+                    Check(!p.WorksHere || Vacancies(p.WorkId) > 0);
+                    p.Role = rooms[p.Origin].Kind;
+                    if (p.Visitor)
+                        Check(p.HomeId == 0 && p.WorkId == 0 && p.HouseholdId == 0 &&
+                            (p.Role == RoomKind.Shop || p.Role == RoomKind.Cafe || p.Role == RoomKind.Hotel));
+                    else Check(p.HouseholdId > 0 && !people.Exists(other => other.HouseholdId == p.HouseholdId &&
+                        (other.HomeId != p.HomeId || !p.Resident)));
+                }
+                p.Position = Number(0, 1000); p.Height = Number(0, Top * 4);
+                p.State = (Activity)Number(0, (int)(version < 3 ? Activity.Resting : version < 5 ? Activity.Stairs : Activity.Sleeping));
+                p.Purpose = (Activity)Number(0, (int)(version < 5 ? Activity.Resting : Activity.Sleeping));
+                p.Target = Number(0, Top * 2 + 1); p.QueueTime = Number(0, Now);
+                p.Step = Number(0, version < 5 ? 2 : 3); p.Until = Number();
+                p.Leg = Number(0, Top); p.ScheduleDay = Number(0, Day);
+                p.Wait = Number(); p.Happiness = Number(0, 100);
+                p.Savings = Number(0, version < 7 || p.Visitor ? 9999 : 1800000000);
+                p.FriendId = Number(0, nextId - 1); p.Story = History(128);
                 Check(p.Purpose != Activity.Stairs);
                 if (p.State == Activity.Sleeping || p.Purpose == Activity.Sleeping)
                     Check(p.Visitor && p.Role == RoomKind.Hotel && p.Target == p.Origin);
@@ -229,7 +295,7 @@ namespace Floor.Simulation
                 Transit = (TransitPlan)Number(0, 2); Roof = (RoofPlan)Number(0, 2);
                 permitDay = Number(0, Day);
                 Evening = (Gathering)Number(0, 2);
-                EveningDay = Number(0, Day + 1); EveningCount = Number(0, 14 * MaxFloor);
+                EveningDay = Number(0, Day + 1); EveningCount = Number(0, 16 * MaxFloor);
                 evenings = Number(0, Day); StairTrips = Number();
                 Check(Top <= FloorLimit && (Roof == RoofPlan.None || Transit != TransitPlan.None));
                 Check((permitDay == 0) == (Transit == TransitPlan.None));
@@ -274,6 +340,41 @@ namespace Floor.Simulation
                 Check(cityDay == 0 ? !cityAlternative :
                     cityDay % 3 != 0 && (cityDay != Day || Day % 3 != 1 || Minute >= 720));
             }
+            if (version >= 7)
+            {
+                nextHousehold = Number(1, 100000000);
+                padHome = Number(0, rooms.Length - 1);
+                Check(padHome == 0 || (lastCase == CaseKind.Pads && backed && rooms[padHome].Kind == RoomKind.Home));
+                LastShortfall = Number(0, 24 * Rent(RoomKind.Home));
+                foreach (var p in people)
+                {
+                    if (p.FriendId != 0) Check(people.Exists(a => a.Id == p.FriendId && a != p && a.FriendId == p.Id));
+                    Check(p.Target == 0 || rooms[p.Target].Kind != RoomKind.Empty);
+                    if (p.Visitor) continue;
+                    Check(p.HouseholdId < nextHousehold);
+                    p.LostDay = Number(0, Day);
+                    Check(p.Seeking == (p.LostDay > 0));
+                    p.Accrued = Number(0, 144000); p.Spent = Number(0, 5000);
+                    p.Settled = reader.ReadBoolean();
+                    p.LastPay = Number(0, 1440); p.LastDue = Number(0, Rent(RoomKind.Home));
+                    p.LastRent = Number(0, p.LastDue); p.LastCosts = Number(0, LivingCosts);
+                    p.LastSpent = Number(0, 5000); p.LastSupport = Number(-2000, 2000);
+                }
+                int left = Number(0, ArchiveLimit);
+                for (int i = 0; i < left; i++)
+                {
+                    int id = Number(1, nextId - 1);
+                    Check(!people.Exists(a => a.Id == id) && !former.Exists(a => a.Id == id));
+                    former.Add(new FormerNeighbour
+                    {
+                        Id = id, Name = NameFor(id), Day = Number(1, Day),
+                        Address = History(64), Memory = History(128), Savings = Number(),
+                        HouseholdId = Number(0, nextHousehold - 1), FriendId = Number(0, nextId - 1)
+                    });
+                }
+            }
+            else if (lastCase == CaseKind.Pads && backed)
+                padHome = people.Find(p => p.Id == lastSpeaker)?.HomeId ?? 0;
             CountQueue();
         }
     }
