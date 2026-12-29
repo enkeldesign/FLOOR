@@ -142,20 +142,40 @@ test("voice scenes share actual Workers Free capacity, deduplicate and validate 
   for(const [topic,parts] of Object.entries(moments)){
     time+=65000;
     const scene=topic+":2:5:0";
-    output={topic,line:"I had a change of heart.",wish:"My dad would love it."};
+    output={topic,line:parts[2].replace("{clerk}","the person behind the counter").replace("{friend}","my friend"),wish:parts[3]};
     assert.equal((await chat(scene)).status,200,topic);
-    assert.ok(lastPrompt.includes(parts[1]),topic);
+    for (const phrase of [parts[1],output.line,output.wish]) assert.ok(lastPrompt.includes(phrase),topic);
     assert.match(lastPrompt,/evening/);
     assert.doesNotMatch(lastPrompt,/[{}]|undefined|Sven|Malte|floor [0-9]|small thing you notice/);
     if(topic==="bird") assert.match(lastPrompt,/wind-up bird.*person behind the counter/);
     assert.deepEqual(await (await chat(scene)).json(),{...output,source:"saved",scene});
   }
   assert.equal(calls,oldCount+Object.keys(moments).length);
-  for(const line of ["The river mist brushes my face.","As an AI I can help.","My friend is {peer}.","What is it?"]){
+  for(const line of ["The lift smells of river mist.","As an AI I can help with the lift.","The lift and {peer}.","Where is the lift?"]){
     time+=65000;
-    output={topic:"desk",line,wish:"My favourite sandwich."};
+    output={topic:"desk",line,wish:"I untangle the cables."};
     assert.equal((await chat("desk:0:0:1")).status,502);
   }
+  // Real drift from playtesting. Neither a plausible opening nor a valid
+  // response shape is enough without the right answer to the question.
+  for (const [topic,line,wish] of [
+    ["counter",moments.counter[2],"I struggle with the quiet sometimes."],
+    ["clock",moments.clock[2],"I am tired."],
+    ["counter","I dropped it. It keeps the tea from getting lonely.",moments.counter[3]],
+    ["bird","I have the note.","The grandaddy of them all."],
+    ["bird",moments.bird[3],moments.bird[2]]
+  ]) {
+    time+=65000;
+    output={topic,line,wish};
+    assert.equal((await chat(topic+":0:0:1")).status,502);
+  }
+  const key="counter:2:0:0";
+  await db.prepare("INSERT INTO floor_voice_v1 VALUES (?,?,?,?,?)")
+    .bind(Math.floor(time/86400000),"en:3:"+key,Math.floor(time/1000)-61,0,
+      JSON.stringify({topic:"counter",line:"I dropped it.",wish:"I struggle with the quiet sometimes."})).run();
+  output={topic:"counter",line:"I put it in the window and three people made offers.",
+    wish:"I promised to save it. I’m rather enjoying the singing, too."};
+  assert.deepEqual(await (await chat(key)).json(),{...output,source:"gateway",scene:key});
 });
 
 test("family bursts, provider refusal, same-day retry and cached dialogue",async t=>{

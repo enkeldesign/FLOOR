@@ -102,13 +102,33 @@ const voices = [
   'Dry humour, few words.', 'Enthusiastic, always making plans.', 'A little shy, willing to confide.',
   'Practical, fond of small rituals.', 'Sociable, easily amused.', 'A straight face and an unexpected last word.'
 ]
-const angles = ['Admit a small mishap.', 'Let slip a private motive.', 'Share a detail that would surprise a friend.']
+const angles = ['Give the speaker a wry aside.', 'Let their affection show.', 'Make the last detail a surprise.']
 const periods = ['morning', 'afternoon', 'evening', 'night']
 
-/** @param {keyof typeof moments} topic */
-function anonymousOpening(topic) {
-  return moments[topic][0]
-    .replace(/ on floor \{(?:floor|cafe|shop|garden|junction|destinationFloor|library)\}/g,'')
+// One concrete detail on either side of the player's question. A valid JSON
+// pair can still wander off topic or give the answer to the wrong question.
+const details = {
+  counter: ['window', 'promised'], parcel: ['foxes', 'paper'], window: ['birthday', 'umbrella'],
+  bird: ['note', 'dad'], present: ['jug', 'kite'], buttons: ['pocket', 'bear'],
+  ribbon: ['sensible', 'bow'], puzzle: ['chair', 'cat'], order: ['milk', 'song'],
+  ends: ['sticky', 'sink'], seat: ['guessing', 'cup'], recipe: ['ginger', 'handwriting'],
+  sugar: ['patient', 'cup'], paper: ['handwriting', 'clue'], crumbs: ['bag', 'brother'],
+  overlap: ['tea', 'crosses'], early: ['alarms', 'early'], trial: ['crossword', 'clues'],
+  relay: ['chair', 'pencil'], lunch: ['allergies', 'pie'], desk: ['lift', 'cables'],
+  rush: ['shoes', 'tie'], first: ['button', 'hotel'], supper: ['ready', 'soup'],
+  knock: ['hands', 'elbow'], landing: ['slow', 'reading'], tea: ['photographs', 'album'],
+  errand: ['shuffle', 'lobby'], pages: ['cover', 'fox'], sketch: ['knee', 'bench'],
+  transfer: ['lift', 'doors'], chairs: ['cello', 'encore'], sleep: ['pillow', 'headboard'],
+  clock: ['fast', 'page'], music: ['case', 'waltz'], queue: ['guess', 'point'],
+  stairs: ['hello', 'lift'], film: ['cushion', 'detective'], mending: ['laptop', 'wheels'],
+  commute: ['corner', 'star'], lantern: ['window', 'gap'], glow: ['shadow', 'reflections'],
+  post: ['handwriting', 'chat'], card: ['thumb', 'book'], guest: ['folded', 'books'],
+  linen: ['plumpest', 'dent'], book: ['envelope', 'candle'], garden: ['citrus', 'couple']
+}
+
+/** @param {keyof typeof moments} topic @param {string} text */
+function anonymous(topic, text) {
+  return text.replace(/ on floor \{(?:floor|cafe|shop|garden|junction|destinationFloor|library)\}/g,'')
     .replace(/\{friend\}/g,'my friend').replace(/\{peer\}/g,topic === 'landing' ? 'my neighbour' : 'a colleague')
     .replace(/\{clerk\}/g,'the person behind the counter').replace(/\{regular\}/g,'a regular')
     .replace(/\{wait\}/g,'several').replace(/\{destination\}/g,'the next landing')
@@ -116,13 +136,23 @@ function anonymousOpening(topic) {
 
 /** @param {keyof typeof moments} topic @param {number} period @param {number} style @param {number} angle */
 function momentPrompt(topic, period, style, angle) {
+  const [opening,question,line,answer] = moments[topic].map(text => anonymous(topic, text))
+  const [setup, payoff] = details[topic]
   return dialogue(topic,
-    'Chat with the caretaker of Solkajen in everyday British English. Speak as one person in both replies. Keep each under eighteen words. No names, numbers, commands, questions, weather, scenery or invented building changes. Return JSON only.',
+    'Write natural spoken British English for one neighbour in Solkajen. Adapt both draft lines in their own voice. Keep the facts, the joke and the reason intact. Keep each under twenty words. No names, digits, commands, questions or scenery. Return JSON only.',
     ['It is '+periods[period]+'.',voices[style],angles[angle],
-      'You have already said: “'+anonymousOpening(topic)+'”',
-      'In line, continue that exact story with a specific action or reason. Do not repeat the opening or give away the answer yet.',
-      'The caretaker then asks: “'+moments[topic][1]+'”',
-      'In wish, answer that question directly with a new personal detail. Keep the two lines consistent.'].join(' '))
+      'Already spoken: “'+opening+'”',
+      'Continue in line using the word "'+setup+'". Draft: “'+line+'”',
+      'The caretaker then asks: “'+question+'”',
+      'Reply directly in wish using the word "'+payoff+'". Draft: “'+answer+'”'].join(' '))
+}
+
+/** @param {keyof typeof moments} topic @param {{line:string,wish:string}} data */
+function onTopic(topic, data) {
+  const opening = anonymous(topic, moments[topic][0])
+  return [data.line, data.wish].every((line,index) =>
+    line.trim() !== opening && line.toLowerCase().split(/[^a-z]+/).includes(details[topic][index]) &&
+    !/\b(?:dust mote|river mist|golden speck|I wish|as a language model|draft|caretaker then asks)\b/i.test(line))
 }
 
 /** @param {string} topic @param {string} system @param {string} user */
@@ -149,7 +179,7 @@ async function handle(request, env) {
   /** @param {number} status @param {object} [data] */
   const reply = (status, data={source:'local'}) => Response.json(data,{status,headers})
   if (url.pathname === '/health' && request.method === 'GET')
-    return reply(200,{pilot:5,debate:2,language:'en-GB',dailyLimit:'provider',ready:!!env.DB && !!env.AI})
+    return reply(200,{pilot:6,debate:2,language:'en-GB',dailyLimit:'provider',ready:!!env.DB && !!env.AI})
   const debate = url.pathname === '/v2/director'
   const story = url.pathname === '/v3/voice'
   if ((!debate && !story && url.pathname !== '/v2/voice') || url.search) return reply(404)
@@ -168,11 +198,9 @@ async function handle(request, env) {
     ? momentPrompt(hook, memory, style, Number(match[4]))
     : debate ? directorPrompt(/** @type {keyof typeof proposals} */ (topic), memory, style)
       : prompt(/** @type {keyof typeof scenes} */ (topic), memory, style)
-  const key = (story ? 'en:3:' : debate ? 'gm:2:' : 'en:2:') + scene
+  const key = (story ? 'en:4:' : debate ? 'gm:2:' : 'en:2:') + scene
   /** @param {{line:string,wish:string}} data */
-  const acceptable = data => valid(data,topic,debate) && (!story ||
-    [data.line, data.wish].every(line => line.trim() !== anonymousOpening(hook) &&
-      !/\b(?:dust mote|river mist|golden speck|I wish|as a language model)\b/i.test(line)))
+  const acceptable = data => valid(data,topic,debate) && (!story || onTopic(hook,data))
   const db = env.DB
   const now = Math.floor(Date.now()/1000), day = Math.floor(now/86400)
   const previous = await db.prepare('SELECT answer,started FROM floor_voice_v1 WHERE day=? AND scene=?')
