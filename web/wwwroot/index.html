@@ -41,12 +41,19 @@
         <input type="search" id="find-person" placeholder="Name, job or floor" aria-label="Find a person by name, job or floor" autocomplete="off">
         <span id="matches" aria-live="polite"></span>
       </div>
+      <button id="whole-tower" hidden></button>
       <ul id="residents" aria-label="People in the tower"></ul>
       <div id="profile" hidden>
         <p id="activity"></p>
+        <p id="household"></p>
         <p id="wellbeing"></p>
+        <button id="life-open" aria-haspopup="dialog">Home &amp; work</button>
         <p id="friend"></p>
       </div>
+      <details id="past" hidden>
+        <summary>Past visitors and neighbours</summary>
+        <ul id="former"></ul>
+      </details>
     </div>
     <div class="inText">
       <p id="hint"></p>
@@ -86,6 +93,32 @@
       <section id="census"><h2>People</h2><ul id="people"></ul></section>
     </div>
   </main>
+  <dialog id="life" aria-labelledby="life-name">
+    <div class="window">
+      <span class="portrait" aria-hidden="true"></span>
+      <div><p>Home &amp; work</p><h2 id="life-name"></h2></div>
+    </div>
+    <div class="conversation">
+      <p id="life-wish"></p>
+      <p id="life-home"></p>
+      <p id="life-shift"></p>
+      <p id="life-balance"></p>
+      <details id="books">
+        <summary>Yesterday’s budget</summary>
+        <dl id="entries"></dl>
+        <p id="shortfall"></p>
+      </details>
+      <form id="life-form">
+        <label for="life-choice">A change of plans</label>
+        <select id="life-choice" aria-describedby="life-effect"></select>
+        <p id="life-effect" role="status"></p>
+        <div class="pair">
+          <button type="button" id="life-back">Back</button>
+          <button id="life-apply" disabled>Confirm</button>
+        </div>
+      </form>
+    </div>
+  </dialog>
   <dialog id="towers" aria-labelledby="towers-title">
     <div class="window">
       <img src="./window.svg" width="70" height="76" alt="">

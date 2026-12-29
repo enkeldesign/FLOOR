@@ -33,6 +33,34 @@ namespace Floor.Simulation
         private const int LivingCosts = 78, OutsideRent = 105;
         public int LastShortfall { get; private set; }
 
+        public string BudgetHeadline
+        {
+            get
+            {
+                if (LastShortfall > 0) return $"Rent short by {LastShortfall} kr";
+                int searching = 0, careful = 0;
+                foreach (var p in people)
+                {
+                    if (p.Seeking) searching++;
+                    if (p.CuttingBack) careful++;
+                }
+                if (searching > 0) return $"{searching} looking for work";
+                return careful > 0 ? $"{careful} cutting back" : "Books close at midnight";
+            }
+        }
+
+        public string Shift(Person p)
+        {
+            if (p.Seeking) return "Checks for work each morning";
+            if (p.WorkId == Person.Remote) return "08:00–17:00";
+            if (p.Role == RoomKind.Hotel) return "09:15–15:00";
+            if (p.Role == RoomKind.Shop || p.Role == RoomKind.Cafe) return "06:35–20:10";
+            string Clock(int m) => $"{m / 60:00}:{m % 60:00}";
+            int shift = WorkShift(p);
+            if (p.WorksHere) return $"{Clock(440 + shift)}–{Clock(996 + shift + (p.Id * 19 + Day * 7) % 31)}";
+            return $"Out {Clock(435 + shift)}–{Clock(1015 + shift * 2)}";
+        }
+
         private void Earn(Person p)
         {
             if (p.Visitor || p.Seeking || Minute < 390 || Minute >= 1320) return;

@@ -22,7 +22,7 @@ export function controls(json) {
   targets = JSON.parse(json)
   const ids = new Set(targets.map(t => t.id))
   const lostFocus = document.activeElement?.dataset.action
-  const listing = ids.has('talk') || ids.has('talk-back')
+  const listing = ids.has('talk') || ids.has('talk-back') || ids.has('former')
   stage.classList.toggle('directory', listing)
   const list = byId('directory')
   list.hidden = !listing
@@ -45,6 +45,7 @@ export function controls(json) {
 
   for (const target of targets) {
     const { id, label, selected } = target
+    if (id === 'former') continue
     let button = buttons.get(id)
     if (!button) {
       button = document.createElement('button')
@@ -144,7 +145,7 @@ export function describe(t) {
   else if (t.tab === 1) selection = journeys
   else if (t.tab === 2 && person && t.conversation) selection = person.name + '. ' + t.conversation
   else if (t.tab === 2) selection = person ? (t.memory ? person.name + '. ' + t.memory : biography(person)) : 'No one has moved in yet.'
-  else if (t.tab === 3) selection = money
+  else if (t.tab === 3) selection = money + ' ' + t.budgetHeadline + '.'
   else if (t.tab === 4) selection = t.card
   else if (t.tab === 5) selection = t.plans
   else if (room) selection = room.name + '. ' + room.details
@@ -161,7 +162,7 @@ export function describe(t) {
   feedback.classList.toggle('quiet', Boolean(redundant))
   if (!stage.classList.contains('directory')) write(byId('selection'), selection)
   write(byId('lifts'), journeys)
-  write(byId('money'), money)
+  write(byId('money'), money + ' ' + t.budgetHeadline + '.')
   write(byId('paper'), t.paper || 'The first issue comes out at midnight.')
   renderList('rooms', t.rooms, 'No floors built yet.', roomRow)
   renderList('people', t.people, 'No one has moved in.', (node, p) => write(node, biography(p)))

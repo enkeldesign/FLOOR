@@ -76,7 +76,7 @@ namespace Floor.Host
             {
                 if (Talking?.Topic != "noise" || Tower.Cash < Tower.LiningPrice) return "";
                 var p = Talking.Speaker;
-                string action = "line-" + (p.Floor * 2 + p.Wing);
+                string action = "line-" + p.HomeId;
                 return Tower.House(1).Action == action ? action : "";
             }
         }
@@ -236,6 +236,29 @@ namespace Floor.Host
             if (floor < 0 || floor > Tower.Top || x < left || x > left + unit * 440) return;
             if (floor == 0 || Math.Abs(x - stageW * .5f) < unit * 44) { Invoke("tab-1"); return; }
             Invoke("room-" + (floor * 2 + (x > stageW * .5f ? 1 : 0)));
+        }
+
+        public string ChangeLife(int id, string choice, int target)
+        {
+            if (ActivePerson != id || id < 1 || Talking != null) return "Choose a neighbour first.";
+            string name = Tower.People[person].Name;
+            string error = choice switch
+            {
+                "home" => Tower.MoveHome(id, target),
+                "job" => Tower.TakeJob(id, target),
+                "share" => Tower.ShareHousehold(id, target),
+                _ => "Choose a change."
+            };
+            if (error != "") return error;
+            memory = -1;
+            if (ActivePerson != id)
+            {
+                person = 0;
+                Say(name + " has left the tower.");
+            }
+            else Say(name + " · " + Tower.People[person].Story);
+            NeedsSave = true;
+            return "";
         }
 
         public void Invoke(string id)
@@ -454,7 +477,7 @@ namespace Floor.Host
                     if (room < 2) return;
                     retiring = true;
                     Status = "Remove " + Tower.Label(Tower.KindAt(room / 2,room % 2)) +
-                        " on " + Plan(room) + "? You’ll lose today’s income and get half the build cost back.";
+                        " on " + Plan(room) + "? " + ClosureWarning();
                     return;
                 case "confirm-remove":
                     if (!retiring || room < 2) return;
@@ -501,7 +524,7 @@ namespace Floor.Host
             panelX = W - panelW;
             head = H < 425 ? 98 : 108;
             body = split ? Clamp(H - head, 242, 310) : Clamp(H * .32f, 246, 289);
-            if (ShowAccess && tab == 2 && Tower.People.Count > 0)
+            if (ShowAccess && tab == 2 && (Tower.People.Count > 0 || Tower.Former.Count > 0))
                 body = split ? H - head : Clamp(H * .62f, 308, H - head - 122);
             panelY = split ? head : H - body;
             stageW = split ? panelX : W;

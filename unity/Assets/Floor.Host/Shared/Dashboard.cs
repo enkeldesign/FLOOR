@@ -294,6 +294,14 @@ namespace Floor.Host
             Target("next","Next "+element,x+w-44,y,44,48);
         }
 
+        string ClosureWarning()
+        {
+            var kind = Tower.KindAt(room / 2, room % 2);
+            string effect = kind == RoomKind.Home ? "Tenants move out. " :
+                Tower.Rent(kind) > 0 || kind == RoomKind.Hotel ? "Staff lose their jobs. " : "";
+            return effect + "You’ll lose today’s income and get half the build cost back.";
+        }
+
         void BuildPanel(float x,float y,float w,float h)
         {
             if (room >= 2)
@@ -303,19 +311,27 @@ namespace Floor.Host
                 T(Plan(room),x+w,y+23,14,Soft,false,1);
                 if (retiring)
                 {
-                    Wrap("Remove this room? Tenants move out. You lose today’s income and get half the build cost back.",x,y+58,w,14,4);
+                    Wrap("Remove this room? " + ClosureWarning(),x,y+58,w,14,4);
                     Button("back","Cancel",x,y+h-62,100,48);
                     Button("confirm-remove","Remove · +"+Num(Tower.Price(r.Kind)/2)+" kr",x+108,y+h-62,w-108,48,Rust,White);
                     return;
                 }
                 T("Income today",x,y+58,14); T(Num(r.Revenue)+" kr",x+w,y+58,15,Pine,true,1);
-                T("Daily upkeep",x,y+80,14); T(Num(r.Cost)+" kr",x+w,y+80,15,Ink,true,1);
-                if (r.Kind == RoomKind.Hotel)
+                if (ShowAccess && (Tower.Rent(r.Kind)>0 || r.Kind==RoomKind.Hotel))
                 {
-                    T(r.Ready ? "Check-ins today" : "Awaiting housekeeping",x,y+102,14);
-                    T(r.Visits+" of "+Tower.Beds,x+w,y+102,15,Ink,true,1);
+                    string detail = r.Kind == RoomKind.Home ? Tower.Occupants(room) + " of 4 at home" :
+                        r.Kind == RoomKind.Office ? Tower.Vacancies(room) + " free desks" :
+                        r.Kind == RoomKind.Hotel ? (r.Ready ? r.Visits + " of " + Tower.Beds + " stays" : "Housekeeping due") :
+                        r.Visits + " visits today";
+                    T("Upkeep " + Num(r.Cost) + " kr",x,y+76,13,Soft);
+                    Button("room-people", "People here · " + detail, x,y+84,w,44);
                 }
-                else { T("Visits today",x,y+102,14); T(r.Visits.ToString(),x+w,y+102,15,Ink,true,1); }
+                else
+                {
+                    T("Daily upkeep",x,y+80,14); T(Num(r.Cost)+" kr",x+w,y+80,15,Ink,true,1);
+                    T(r.Kind == RoomKind.Hotel ? "Check-ins today" : "Visits today",x,y+102,14);
+                    T(r.Visits.ToString(),x+w,y+102,15,Ink,true,1);
+                }
                 Button("back","Back",x,y+h-62,79,48);
                 if (r.Kind==RoomKind.Office)
                     Button("convert","Home · "+Num(Tower.ConversionPrice)+" kr",x+85,y+h-62,w-169,48,Pine,White);
@@ -429,6 +445,11 @@ namespace Floor.Host
         {
             if (Tower.People.Count==0)
             {
+                if (ShowAccess && Tower.Former.Count > 0)
+                {
+                    Target("former","Former neighbours",x,y,w,44);
+                    return;
+                }
                 T("No one’s moved in yet",x,y+29,20,Dark,true);
                 Wrap("Build your first room. Tap someone in the tower to follow their day.",x,y+66,w,15,3); return;
             }
@@ -471,7 +492,7 @@ namespace Floor.Host
             T("Upkeep and lifts",x,y+77,14); T(Num(Tower.DailyCosts)+" kr",x+w,y+77,14,Ink,true,1);
             T("Yesterday’s net",x,y+100,14); T(Tower.Day==1?"–":Signed(Tower.LastNet)+" kr",x+w,y+100,14,Ink,true,1);
             R(x,y+116,w,1,0xCDBFA9);
-            T("Books close at midnight",x,y+h-47,13,Soft);
+            T(Tower.BudgetHeadline,x,y+h-47,13,Soft);
             T(IsDemo ? "Visit · Not saved" : "Saved automatically",x,y+h-27,13,Soft);
             if (CanManage) Button("new-tower","New tower",x+w-108,y+h-61,108,46);
             else Button("reset","New game",x+w-108,y+h-61,108,46);

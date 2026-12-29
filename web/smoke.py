@@ -140,14 +140,15 @@ def lantern_night(browser, url):
     action("access").tap()
     expect(find("#lifts")).to_contain_text("6 places")
     expect(find("#rooms li")).to_have_count(10)
-    expect(find("#numbers")).to_contain_text("3,316 kr")
+    # Earned pay and budgeted visits leave 5,660 kr before the 2,400 kr lift upgrade.
+    expect(find("#numbers")).to_contain_text("3,260 kr")
     action("pause").tap()
     expect(find("#rush")).to_be_hidden()
     page.reload()
     expect(action("pause")).to_be_visible(timeout=20_000)
     expect(find("#lifts")).to_contain_text("6 places")
     expect(find("#rush")).to_be_hidden()
-    assert page.evaluate("!!localStorage.getItem('floor-stories.quay.v1')")
+    assert page.evaluate("!!localStorage.getItem('floor-stories.quay.v2')")
     assert page.evaluate("localStorage.getItem('floor-stories.tower.v5')") == "protected"
     assert page.evaluate("localStorage.getItem('floor-stories.tower.v4')") == "also protected"
     assert not errors, errors
@@ -393,6 +394,75 @@ def play(browser, url):
     print("Tower, earnings, access, lifts, conversion, save/restore and multiple towers passed.")
 
 
+def community(browser, url):
+    page = game_page(browser, viewport={"width": 320, "height": 568}, is_mobile=True,
+                     has_touch=True, reduced_motion="reduce", service_workers="block")
+    errors = []
+    page.on("pageerror", lambda exc: errors.append(str(exc)))
+    legacy = (Path(__file__).resolve().parents[1] / "tests/Simulation/tower-v6.txt").read_text().strip()
+    key = "floor-stories.tower.v6.12345678-1234-1234-1234-123456789abc"
+    page.add_init_script(f"""if (!localStorage.getItem('{key}')) {{
+        localStorage.setItem('{key}', '{legacy}')
+        localStorage.setItem('floor-stories.current', '{key}')
+    }}""")
+    page.goto(url)
+    action = lambda key: page.locator(f'[data-action="{key}"]')
+    action("pause").tap(timeout=20_000)
+    action("build-3").tap()
+    action("build-2").tap()
+    action("tab-2").tap()
+    person = page.locator('[data-person="1"]')
+    face = person.locator(".portrait").get_attribute("style")
+    person.tap()
+    expect(page.locator("#friend")).to_contain_text("Inez")
+    expect(page.locator("#household")).to_contain_text("Jamal")
+    panel = page.locator("#life")
+    opener = page.locator("#life-open")
+    opener.tap()
+    expect(panel).to_be_visible()
+    expect(page.locator("#life-apply")).to_be_disabled()
+    page.keyboard.press("Escape")
+    expect(opener).to_be_focused()
+
+    def change(value):
+        opener.tap()
+        page.locator("#life-choice").select_option(value)
+        assert panel.evaluate("p => p.scrollWidth <= p.clientWidth + 1")
+        page.locator("#life-apply").tap()
+        expect(panel).to_be_hidden()
+
+    change("job-4")
+    expect(person).to_contain_text("Work Floor 2 left")
+    change("home-5")
+    expect(person).to_contain_text("Home Floor 2 right")
+    assert page.evaluate("key => localStorage.getItem(key)", key) == legacy
+    assert page.evaluate("key => !!localStorage.getItem(key)", key.replace("v6", "v7"))
+    page.reload()
+    action("pause").tap(timeout=20_000)
+    action("access").tap()
+    page.locator('[data-room="room-4"]').tap()
+    action("room-people").tap()
+    expect(page.locator(".resident:visible")).to_have_count(8)
+    expect(person).to_contain_text("Home Floor 2 right")
+    expect(person).to_contain_text("Work Floor 2 left")
+    assert person.locator(".portrait").get_attribute("style") == face
+    person.tap()
+    expect(page.locator("#friend")).to_contain_text("Inez")
+    page.locator('[data-room="room-4"]').tap()
+    action("convert").tap()
+    action("tab-2").tap()
+    expect(person).to_contain_text("Looking for work")
+    person.tap()
+    expect(page.locator("#wellbeing")).to_contain_text("Cutting back")
+    page.locator("#past summary").tap()
+    expect(page.locator("#former li")).to_have_count(7)
+    action("towers").tap()
+    expect(page.locator("#saved-towers li")).to_have_count(0)
+    assert not errors, errors
+    page.close()
+    print("V6 named slot, mobile jobs, moves, room roster, layoff and former neighbours passed.")
+
+
 def conversations(browser, url):
     # Intercept every external request. CI never reaches Workers AI.
     page = game_page(browser, viewport={"width": 320, "height": 590}, service_workers="block")
@@ -512,6 +582,7 @@ def conversations(browser, url):
     expect(speaker).to_be_visible(timeout=20_000)
     legacy = (Path(__file__).parents[1] / "tests" / "Simulation" / "tower-v2.txt").read_text().strip()
     page.evaluate("""file => {
+        localStorage.removeItem('floor-stories.tower.v7')
         localStorage.removeItem('floor-stories.tower.v6')
         localStorage.removeItem('floor-stories.tower.v5')
         localStorage.removeItem('floor-stories.tower.v4')
@@ -526,11 +597,12 @@ def conversations(browser, url):
     page.goto(url + "gemma/")
     expect(speaker).to_be_visible(timeout=20_000)
     assert page.evaluate("localStorage.getItem('floor-stories.tower.v1')") == legacy
-    assert page.evaluate("!!localStorage.getItem('floor-stories.tower.v6')")
+    assert page.evaluate("!!localStorage.getItem('floor-stories.tower.v7')")
 
     # The last pre-English build takes precedence over a stale V2 copy.
     recent = (Path(__file__).parents[1] / "tests" / "Simulation" / "tower-v3.txt").read_text().strip()
     page.evaluate("""file => {
+        localStorage.removeItem('floor-stories.tower.v7')
         localStorage.removeItem('floor-stories.tower.v6')
         localStorage.removeItem('floor-stories.tower.v5')
         localStorage.removeItem('floor-stories.tower.v4')
@@ -742,7 +814,7 @@ def open_house(browser, url):
     expect(page.locator("#rooms button")).to_have_count(4, timeout=20_000)
     expect(page.locator('[data-room="room-5"]')).to_contain_text("Vacant")
     assert page.evaluate("localStorage.getItem('floor-stories.tower.v4')") == legacy
-    assert page.evaluate("!!localStorage.getItem('floor-stories.tower.v6')")
+    assert page.evaluate("!!localStorage.getItem('floor-stories.tower.v7')")
     assert not calls and not errors, (calls, errors)
     page.close()
     print("Open house, adaptive zoom, demo isolation and V4 upgrade passed.")
@@ -762,6 +834,7 @@ if __name__ == "__main__":
             print("Playing in", name, flush=True)
             with getattr(p, name).launch(executable_path=os.getenv(name.upper() + "_PATH")) as browser:
                 runtime_recovery(browser, f"http://127.0.0.1:{server.server_port}/{root.name}/")
+                community(browser, f"http://127.0.0.1:{server.server_port}/{root.name}/")
                 lantern_night(browser, f"http://127.0.0.1:{server.server_port}/{root.name}/")
                 open_house(browser, f"http://127.0.0.1:{server.server_port}/{root.name}/")
                 proposals(browser, f"http://127.0.0.1:{server.server_port}/{root.name}/")

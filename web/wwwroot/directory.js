@@ -40,11 +40,17 @@ export function portrait(node, id, name) {
 export function directory(player, draw) {
   const pane = byId('directory'), list = byId('residents'), profile = byId('profile')
   const field = byId('find-person')
-  let selected = 0, pending = false, previous = -1
+  const scope = byId('whole-tower'), past = byId('past')
+  let selected = 0, pending = false, previous = -1, room = 0, history = ''
   const rows = new Map()
 
   function reset() {
-    if (!rows.size) { pending = false; return }
+    if (!rows.size && !history && !room) { pending = false; return }
+    room = 0
+    history = ''
+    past.hidden = scope.hidden = true
+    past.open = false
+    byId('former').replaceChildren()
     selected = 0
     pending = false
     previous = -1
@@ -71,7 +77,6 @@ export function directory(player, draw) {
     const name = document.createElement('strong')
     const details = document.createElement('span')
     name.textContent = p.name
-    details.textContent = p.role + ' · Floor ' + p.floor
     label.append(name, details)
     button.append(face, label)
     button.onclick = () => {
@@ -85,7 +90,7 @@ export function directory(player, draw) {
     }
     li.append(button)
     list.append(li)
-    const row = { li, button, floor: p.floor, terms: normal(p.name + ' ' + details.textContent) }
+    const row = { li, button, details }
     rows.set(p.id, row)
     return row
   }
@@ -95,7 +100,8 @@ export function directory(player, draw) {
     const floor = query.match(/^(?:floor *)?(\d+)$/)
     let count = 0
     for (const row of rows.values()) {
-      row.li.hidden = floor ? row.floor !== Number(floor[1]) : !row.terms.includes(query)
+      row.li.hidden = (room > 0 && !row.rooms.includes(room)) ||
+        (floor ? !row.rooms.some(id => Math.floor(id / 2) === Number(floor[1])) : !row.terms.includes(query))
       if (!row.li.hidden) count++
     }
     write(byId('matches'), count + (count === 1 ? ' person' : ' people'))
@@ -112,14 +118,140 @@ export function directory(player, draw) {
     pane.scrollTop = 0
   }
 
+  const address = id => 'Floor ' + Math.floor(id / 2) + (id % 2 ? ' right' : ' left')
+  const home = p => p.homeId ? address(p.homeId) : 'Across the river'
+  const job = p => p.workId > 0 ? address(p.workId) :
+    p.workId === 0 ? 'Across the river' : p.workId === -1 ? 'At home' : 'Looking for work'
+
+  function forRoom(id) {
+    player.Invoke('tab-2')
+    room = id
+    scope.textContent = address(id) + ' · Show everyone'
+    scope.hidden = false
+    draw()
+    scope.focus()
+  }
+  scope.onclick = () => {
+    room = 0
+    scope.hidden = true
+    field.value = ''
+    filter()
+    field.focus()
+  }
+
+  function departures(former) {
+    const key = former.map(p => p.id).join(',')
+    if (history === key) return
+    history = key
+    past.hidden = !former.length
+    byId('former').replaceChildren(...former.map(p => {
+      const row = document.createElement('li'), face = document.createElement('span')
+      const name = document.createElement('strong'), memory = document.createElement('p')
+      face.className = 'portrait'
+      face.setAttribute('aria-hidden', 'true')
+      portrait(face, p.id, p.name)
+      name.textContent = p.name + ' · Left on day ' + p.day
+      memory.textContent = p.memory
+      row.append(face, name, p.address, memory)
+      return row
+    }))
+  }
+
+  const panel = byId('life'), opener = byId('life-open'), choices = byId('life-choice')
+  const apply = byId('life-apply'), effect = byId('life-effect')
+  let subject = null, changed = false
+  opener.onclick = () => {
+    const p = subject
+    if (!p || p.id !== selected) return
+    const info = JSON.parse(player.Life(p.id) || 'null')
+    if (!info) return
+    player.Reading(true)
+    changed = false
+    portrait(panel.querySelector('.portrait'), p.id, p.name)
+    write(byId('life-name'), p.name)
+    write(byId('life-wish'), '“' + info.wish + '.”')
+    write(byId('life-home'), 'Home · ' + home(p))
+    write(byId('life-shift'), (p.workId > 0 ? p.role + ' · ' + job(p) :
+      p.workId === 0 ? 'Work across the river' : p.role) + ' · ' + info.hours)
+    write(byId('life-balance'), p.savings + ' kr saved. ' + info.balance)
+    byId('books').hidden = !info.settled
+    byId('books').open = false
+    const lines = [['Wages', info.pay], ['Rent', -info.rent], ['Essentials', -info.costs],
+      ['Café & shop', -info.spent], ['Help at home', info.support], ['Change in savings', info.change]]
+    byId('entries').replaceChildren(...lines.flatMap(([label, amount]) => {
+      const title = document.createElement('dt'), value = document.createElement('dd')
+      title.textContent = label
+      value.textContent = (amount > 0 ? '+' : '') + amount + ' kr'
+      return [title, value]
+    }))
+    write(byId('shortfall'), info.due > info.rent ? (info.due - info.rent) + ' kr of rent went unpaid.' : '')
+    choices.replaceChildren(new Option(info.choices.length ? 'Choose a change' : 'No free homes yet', ''),
+      ...info.choices.map(o => new Option(o.label, o.kind + '-' + o.target)))
+    choices.disabled = !info.choices.length
+    apply.disabled = true
+    write(apply, 'Confirm')
+    write(effect, !info.choices.length ? 'A free place in a flat would shorten the commute.' :
+      p.workId === -2 ? 'The search for work continues each morning.' : 'Leave things as they are or help plan a change.')
+    choices.onchange = () => {
+      const option = info.choices[choices.selectedIndex - 1]
+      apply.disabled = !option
+      write(effect, option?.effect || '')
+      write(apply, !option ? 'Confirm' : option.kind === 'job' ? 'Take job' :
+        option.kind === 'share' ? 'Change budget' : option.target ? 'Move in' : 'Move out')
+    }
+    byId('life-form').onsubmit = event => {
+      event.preventDefault()
+      const option = info.choices[choices.selectedIndex - 1]
+      if (!option) return
+      const error = player.ChangeLife(p.id, option.kind, option.target)
+      if (error) { write(effect, error); return }
+      changed = true
+      panel.close()
+    }
+    panel.showModal()
+    panel.scrollTop = 0
+  }
+  byId('life-back').onclick = () => panel.close()
+  panel.onclose = () => {
+    player.Reading(false)
+    if (changed) {
+      room = 0
+      scope.hidden = true
+      field.value = ''
+      pending = true
+    }
+    draw()
+    if (changed && !rows.has(subject?.id)) field.focus()
+    else if (!opener.hidden) opener.focus()
+  }
+
   function render(t) {
     const follow = previous > 0 && t.person !== previous
     previous = t.person
     if (follow || pending || t.conversation || t.memory) selected = t.person
-    if ((follow || pending) && rows.get(selected)?.li.hidden) field.value = ''
-    if (!t.people.some(p => p.id === selected)) selected = 0
+    if ((follow || pending) && rows.get(selected)?.li.hidden) {
+      field.value = ''
+      room = 0
+      scope.hidden = true
+    }
+    const ids = new Set(t.people.map(p => p.id))
+    if (!ids.has(selected)) selected = 0
+    for (const [id, row] of rows) {
+      if (ids.has(id)) continue
+      if (row.li.contains(profile)) pane.append(profile)
+      row.li.remove()
+      rows.delete(id)
+    }
+    departures(t.former)
+    subject = null
     for (const p of t.people) {
       const row = rows.get(p.id) || createRow(p)
+      row.rooms = [p.homeId, p.workId, p.visitId].filter(id => id > 0)
+      const details = p.role + ' · ' + (p.visitId ? address(p.visitId) : p.homeId ?
+        'Home ' + address(p.homeId) + (p.workId > 0 ? ' · Work ' + job(p) : '') :
+        'Work ' + job(p) + ' · Commutes in')
+      write(row.details, details)
+      row.terms = normal(p.name + ' ' + details)
       const open = selected === p.id
       if (row.button.getAttribute('aria-expanded') !== String(open)) {
         row.button.setAttribute('aria-expanded', String(open))
@@ -129,8 +261,15 @@ export function directory(player, draw) {
       if (!open) continue
       if (profile.parentNode !== row.li) row.li.append(profile)
       const friend = t.people.find(other => other.id === p.friendId)
-      write(byId('activity'), p.activity + ' · ' + (p.wing ? 'Right' : 'Left') + ' wing')
-      write(byId('wellbeing'), p.happiness + '% happy · ' + p.savings + ' kr saved')
+      subject = p
+      const mates = p.homeId ? t.people.filter(a => a.id !== p.id && a.householdId === p.householdId) : []
+      const household = mates.length ? 'Shares bills with ' + mates.map(a => a.name).join(', ') + '.' :
+        p.homeId ? 'Keeps a separate budget.' : 'Lives across the river.'
+      write(byId('activity'), p.activity)
+      write(byId('household'), p.visitId ? '' : household)
+      opener.hidden = !!(p.visitId || t.conversation || t.memory)
+      write(byId('wellbeing'), p.happiness + '% happy · ' + p.savings + ' kr saved' +
+        (p.cuttingBack ? ' · Cutting back' : ''))
       write(byId('friend'), friend ? 'Friends with ' + friend.name + ' since day ' + p.metDay + '.' : '')
       write(byId('selection'), t.conversation || t.memory || p.story)
       profile.classList.toggle('speaking', !!t.conversation)
@@ -147,5 +286,5 @@ export function directory(player, draw) {
     }
     pending = false
   }
-  return { render, reset, follow: () => { pending = true } }
+  return { render, reset, forRoom, follow: () => { pending = true } }
 }

@@ -1,12 +1,14 @@
-export const primary = 'floor-stories.tower.v6'
-export const current = 'floor-stories.current'
+export const primary = 'floor-stories.tower.v7'
+export const current = 'floor-stories.current.v7'
+export const upgraded = key => key?.replace(/^floor-stories\.tower\.v6(?=\.|$)/, primary)
 const byId = id => document.getElementById(id)
 
 // Each tower is its own complete checkpoint. There is no separate index to
 // reconcile after a partial write, an older client or a second tab.
 export function slots() {
   try {
-    return [primary, ...Object.keys(localStorage).filter(key => /^floor-stories\.tower\.v6\.[a-f0-9-]{36}$/.test(key))]
+    return [...new Set([primary, ...Object.keys(localStorage)
+      .filter(key => /^floor-stories\.tower\.v[67]\.[a-f0-9-]{36}$/.test(key)).map(upgraded)])]
   } catch { return [primary] }
 }
 
