@@ -25,7 +25,7 @@ namespace Floor.Simulation
             {
                 0 => new HouseCard(VisitorTitle, $"Liv Falk · “I drew the view from floor {Top}. Can we hang the plans in the lobby or make a reading nook?”" + by,
                     token + "-a", "Show the plans", token + "-b", "Reading nook"),
-                1 => new HouseCard(VisitorTitle, $"Noor Vik · “A drill for {people.Count} people? I can ring the bell now or bring a crew for smaller groups.”" + by,
+                1 => new HouseCard(VisitorTitle, $"Noor Vik · “{people.Count} on the list. One big fire drill, or shall I bring a crew for smaller groups?”" + by,
                     token + "-a", "One big drill", token + "-b", "Bring the crew"),
                 _ => new HouseCard(VisitorTitle, "Sam Dahl · “The quay fair needs a venue. Can we rent your lobby, or leave it to the neighbours?”" + by,
                     token + "-a", "Host the fair", token + "-b", "Local supper")

@@ -102,8 +102,8 @@ export function directory(player, draw) {
       if (!open) continue
       if (profile.parentNode !== row.li) row.li.append(profile)
       const friend = t.people.find(other => other.id === p.friendId)
-      write(byId('activity'), p.activity + ' · ' + (p.wing ? 'Right' : 'Left') + ' wing · ' +
-        p.happiness + '% happy · ' + p.savings + ' kr saved')
+      write(byId('activity'), p.activity + ' · ' + (p.wing ? 'Right' : 'Left') + ' wing')
+      write(byId('wellbeing'), p.happiness + '% happy · ' + p.savings + ' kr saved')
       write(byId('friend'), friend ? 'Friends with ' + friend.name + ' since day ' + p.metDay + '.' : '')
       write(byId('selection'), t.conversation || t.memory || p.story)
       profile.classList.toggle('speaking', !!t.conversation)

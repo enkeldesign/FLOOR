@@ -250,7 +250,10 @@ button {
   padding: .5rem .7rem;
   border: 1px solid #536459;
   border-radius: .65rem;
-  font: normal 1rem/1.35 system-ui, sans-serif;
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 400;
+  line-height: 1.35;
   color: var(--navy);
   background: white;
   user-select: text;
@@ -298,7 +301,8 @@ button {
 .window .portrait { flex: 0 0 min(24%, 4.7rem); outline: .14rem solid var(--gold); }
 #profile { padding: .3rem .8rem .8rem; background: #e3eee2; border-radius: 0 0 .8rem .8rem; margin-bottom: .65rem; }
 #profile p { margin: 0; }
-#activity, #friend { font-size: .87rem; color: #304d49; }
+#activity, #wellbeing, #friend { font-size: .87rem; color: #304d49; }
+#profile #activity { font-weight: 680; }
 #profile #selection { display: block; margin: .55rem 0 .75rem; font-size: 1rem; }
 #profile.speaking #selection { font: 1.14rem/1.4 Georgia, serif; }
 #profile #actions, .pair { display: flex; gap: .45rem; flex-wrap: wrap; margin: 0; }

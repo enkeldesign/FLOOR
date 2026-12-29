@@ -615,6 +615,12 @@ static void Innovations()
 
 static void CityVisitors()
 {
+    var previous = Tower.Load(System.IO.File.ReadAllText(System.IO.Path.Combine(AppContext.BaseDirectory, "tower-v5.txt")).Trim());
+    Require(previous.Name == "Solkajen" && previous.Minute == 774 && previous.People.Count == 9 &&
+        previous.People[0].FriendId == 4 && previous.Case == CaseKind.Pads && previous.CityVisit,
+        "An existing V5 friendship and pending vote coexist with the architect");
+    string old = previous.Save();
+    Require(Tower.Load(old).Save() == old, "Upgrading a personal tower is stable");
     var t = Build(Home, Office);
     Require(t.Rename("Höjden & Ån") && !t.Rename(" ") && !t.Rename("A\nB") &&
         !t.Rename(new string('x', 25)), "Tower name validation");
