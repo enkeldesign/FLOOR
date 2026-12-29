@@ -44,6 +44,12 @@ The list icon opens the full text interface. Use **P** to pause, **Z** to change
 
 Once tenants move in, look for a visitor in the lobby from midday on day one and every three days after that. The architect, fire inspector and councillor each have two proposals. You have through the following day to choose. You can let an invitation expire without a charge.
 
+## A shorter commute
+
+In the [open house](https://enkeldesign.github.io/FLOOR/en/plans/gemma/?visit=1), search **People** for Yusuf Ali. Open **Home & work** and pick an office with a free desk. Move him to another flat or let him commute from across the river. Choose **People here** in a room to find its residents, staff or visitors.
+
+Close the office while he still lives here and he’ll start looking for work. Local vacancies come first. If nothing fits he’ll find work across the river. Look under **Yesterday’s budget** after midnight to see his wages, help with the bills and what he spent. People sharing a budget can cover each other’s essentials. All these changes work offline.
+
 ## Keeping a tower
 
 Name your first plot or continue an existing game as Solkajen. Open **My towers** to save now, rename or start another tower. Each game keeps its own history. Pick another name in the list to resume that tower. Under **People**, search by name, job or floor. Tap a portrait to open the person’s card in place.
@@ -79,5 +85,7 @@ For Unity, add `unity/` in Unity Hub with 6000.3.26f1. Allow package resolution,
 ## Deployment boundary
 
 The [checks workflow](.github/workflows/verify.yml) independently tests the game and Worker. A passing push of code to main publishes only the browser build to GitHub Pages. Pull requests produce a downloadable web artifact. No Cloudflare credentials, live inference, analytics, background sync or remote deployment are part of this workflow.
+
+The community update uses V7 saves. The browser upgrades V1–V6 files and named slots on opening, preserving the old storage keys for rollback. Returning to an old browser build restores the progress it last saved. Export new progress from the current build before a rollback. No Worker deployment or data migration is needed for this Pages release.
 
 This is an early playable release. The isolated Cloudflare backend and Unity client are available for development. The Director raises proposals and checks decisions on the device. New neighbour stories use version 6 of the separate dialogue Worker. Older deployments, invalid replies and exhausted budgets use local responses. Public accounts, automatic sync, generational households and model-authored events remain future work.

@@ -10,7 +10,7 @@ namespace Floor.Simulation
         public CaseKind Case { get; private set; }
         private int caseDay, speaker, evidence, nextCaseDay;
         private CaseKind lastCase;
-        private int lastSpeaker, answerDay, sales;
+        private int lastSpeaker, answerDay, sales, padHome;
         // Keep the most recent response for each subject, even across intervening votes.
         private readonly int[] votes = new int[(int)CaseKind.Shelf + 1];
         private bool backed;
@@ -35,7 +35,7 @@ namespace Floor.Simulation
         public string Alert => Pending ? "Tower · " + Title(Case) + ". A neighbour needs your decision." : "";
         public bool TrialShifts => Active(CaseKind.Rush) && Day > answerDay;
         private bool Active(CaseKind kind) => backed && lastCase == kind && Day <= answerDay + 2;
-        private bool HasPads(int id) => Active(CaseKind.Pads) && people.Exists(p => p.Id == lastSpeaker && p.Origin == id);
+        private bool HasPads(int id) => Active(CaseKind.Pads) && padHome == id;
         private bool ExtraBatch(Person p) => Active(CaseKind.Baking) && Day > answerDay &&
             people.Exists(other => other.Id == lastSpeaker && other.Origin == p.Origin);
 
@@ -56,7 +56,7 @@ namespace Floor.Simulation
         {
             if (Pending || Day < nextCaseDay || Minute < 600 || Minute > 1140 || Minute % 60 != 0) return;
             int noisy = UnlinedHome();
-            var resident = noisy < 0 ? null : Writer(p => p.Origin == noisy);
+            var resident = noisy < 0 ? null : Writer(p => p.HomeId == noisy);
             var worker = !Flex && MaxWait >= 8 ? Writer(p => p.Role == RoomKind.Office) : null;
             var baker = Writer(p => p.Role == RoomKind.Cafe && rooms[p.Origin].Visits >= 2);
             var host = Writer(p => p.FriendId > 0) ?? Writer(p => true);
@@ -83,7 +83,7 @@ namespace Floor.Simulation
             if (person == null || person.Visitor || Day > caseDay + 1) return false;
             return Case switch
             {
-                CaseKind.Pads => person.Resident && person.Origin == evidence &&
+                CaseKind.Pads => person.Resident && person.HomeId == evidence &&
                     rooms[evidence].Noise >= 12 && !rooms[evidence].Lined,
                 CaseKind.Rush => person.Role == RoomKind.Office && !Flex && evidence >= 8,
                 CaseKind.Baking => person.Role == RoomKind.Cafe && evidence >= 2,
@@ -108,8 +108,8 @@ namespace Floor.Simulation
 
         private string Situation(Person p) => Case switch
         {
-            CaseKind.Pads => Response == 1 ? $"“The felt pads are gone. I can hear the chairs again on floor {p.Floor}. Another set?”" :
-                $"“We hear every chair on floor {p.Floor}. Could we try felt pads before we line the walls?”",
+            CaseKind.Pads => Response == 1 ? $"“The felt pads are gone. I can hear the chairs again on floor {p.HomeId / 2}. Another set?”" :
+                $"“We hear every chair on floor {p.HomeId / 2}. Could we try felt pads before we line the walls?”",
             CaseKind.Rush => Response == 2 ? $"“We left the shifts alone last time. Someone waited {evidence} min today. Can we try a change?”" :
                 $"“Our longest wait hit {evidence} min. Could we try spreading office hours for two days?”",
             CaseKind.Baking => Response == 1 ? $"“We’re up to {evidence} sales already. Shall I stay late and put the oven back on?”" :
@@ -179,6 +179,7 @@ namespace Floor.Simulation
             answerDay = Day;
             lastSpeaker = speaker;
             backed = accept;
+            padHome = Case == CaseKind.Pads && accept ? author.HomeId : 0;
             votes[(int)Case] = backed ? 1 : 2;
             sales = 0;
             if (backed && Case == CaseKind.Rush)

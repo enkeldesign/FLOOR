@@ -95,11 +95,11 @@ namespace Floor.Simulation
                     return ("postcard", "I kept looking at the handwriting. Funny how you can know a voice so well and never have seen the writing.",
                         "Got a postcard this evening.");
             }
-            if (p.Resident && room.Noise >= 12)
+            if (p.Resident && rooms[p.HomeId].Noise >= 12)
                 return ("noise", Variant("I hear them pull out a chair. It’s waiting for them to push it back in that keeps me awake.",
                     "Sometimes I turn the volume down to hear what that noise is. Usually it’s the neighbours."),
-                    $"Noise from the neighbours is a problem on floor {p.Floor}.");
-            if (p.Resident && room.Lined)
+                    $"Noise from the neighbours is a problem on floor {p.HomeId / 2}.");
+            if (p.Resident && rooms[p.HomeId].Lined)
                 return ("quiet", Variant("I can hear the clock on the wall again. I honestly thought it had stopped.",
                     "I’ve started opening the window in the evening. Now I get to choose what I hear."),
                     "The flat has been soundproofed.");
@@ -159,7 +159,10 @@ namespace Floor.Simulation
                 return ("shop", room.Visits > 0 ? $"I’ve had {room.Visits} {(room.Visits == 1 ? "sale" : "sales")} today. I’m even better at giving directions." :
                     $"I’d like a chair by the till on floor {p.Floor}. Some of my regulars come in for a good long chat.",
                     $"Works at the shop on floor {p.Floor}.");
-            if (p.Id % 3 == 0)
+            if (p.Seeking)
+                return ("home", Variant("I’ve got my best shirt on. I’m going to ask around for work after lunch.",
+                    "I’m taking sandwiches with me until I find another job."), "Looking for work.");
+            if (p.WorkId == Person.Remote)
                 return ("home", Variant($"I work from home on floor {p.Floor}. My walk to work is a lap of the lobby in my slippers.",
                     $"I told {who} to knock at six. If I’m still at my desk they’re to take my chair away."), "Works from home.");
             return ("commute", Variant($"On the way to work I look back at floor {p.Floor} to see if I’ve left the light on.",

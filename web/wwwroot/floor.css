@@ -167,7 +167,7 @@ button {
 }
 #demo a { color: inherit; padding: .65rem .15rem; }
 #demo:not([hidden]) + #stage:not(.text) { top: var(--demo); }
-#dialogue, #towers {
+#dialogue, #towers, #life {
   background: var(--paper);
   color: var(--navy);
   width: min(25rem, calc(100% - var(--edge) * 2));
@@ -180,9 +180,9 @@ button {
   box-shadow: 0 1.5rem 4rem #0a162855;
   overscroll-behavior: contain;
 }
-#towers::backdrop, #dialogue::backdrop { background: rgb(16 32 44 / 54%); }
-#towers p, #towers h2, #dialogue p, #dialogue h2 { margin: 0; }
-#towers .window, #dialogue .window {
+#life::backdrop, #towers::backdrop, #dialogue::backdrop { background: rgb(16 32 44 / 54%); }
+#life p, #life h2, #towers p, #towers h2, #dialogue p, #dialogue h2 { margin: 0; }
+#life .window, #towers .window, #dialogue .window {
   display: flex;
   align-items: center;
   padding: 1rem 1.25rem;
@@ -192,7 +192,7 @@ button {
 }
 .window img { width: min(22%, 4.375rem); height: auto; }
 .window p { color: var(--gold); font-size: .8rem; font-weight: 700; text-transform: uppercase; letter-spacing: .07em; }
-#towers-title, #speaker { font-size: 1.55rem; line-height: 1.3; color: var(--paper); }
+#life-name, #towers-title, #speaker { font-size: 1.55rem; line-height: 1.3; color: var(--paper); }
 .conversation { padding: clamp(1rem, 5vw, 1.5rem); }
 #situation:not(:empty) { font-weight: 620; padding-bottom: .65rem; }
 .quote { font: clamp(1.075rem, 5vw, 1.3rem)/1.45 Georgia, serif; }
@@ -243,7 +243,7 @@ button {
 }
 #stage:not(.text) .find { position: sticky; top: 0; z-index: 1; }
 #matches { flex-shrink: 0; }
-#tower-name, #find-person {
+#life-choice, #tower-name, #find-person {
   min-width: 0;
   width: 100%;
   min-height: 44px;
@@ -308,7 +308,7 @@ button {
 #profile #actions, .pair { display: flex; gap: .45rem; flex-wrap: wrap; margin: 0; }
 #profile #actions button, .pair button { flex: 1 auto; padding: .45rem .6rem; }
 #profile #actions button { font-size: .94rem; background: var(--paper); }
-#profile #actions :is([data-action=talk],[data-action=voice],[data-action^=introduce-],[data-action^=visit-]), #towers .primary {
+#profile #actions :is([data-action=talk],[data-action=voice],[data-action^=introduce-],[data-action^=visit-]), #life-apply:enabled, #towers .primary {
   background: var(--pine);
   color: white;
   border-color: var(--pine);
@@ -342,3 +342,23 @@ button {
 }
 #rush button { width: 44px; flex-shrink: 0; padding: 0; background: none; font-size: 1.4rem; border: 0; }
 #rush:not([hidden]) ~ #stage:not(.text) { top: var(--rush); }
+
+#whole-tower, #life-open { width: 100%; margin: .45rem 0; }
+#profile #household, #profile #wellbeing, #profile #friend { font-size: .94rem; }
+#life .conversation { display: grid; gap: .45rem; grid-template-columns: minmax(0, 1fr); }
+#life #life-wish { font: 1.18rem/1.35 Georgia, serif; color: var(--pine); margin-bottom: .35rem; }
+#life-home, #life label { font-weight: 680; }
+#books { padding: .3rem .8rem; border-radius: .7rem; background: #e3eee2; }
+#past summary, #books summary { min-height: 44px; padding: .6rem 0; }
+#life-form { margin-top: .35rem; }
+#life-choice { display: block; margin: .35rem 0; }
+#life #life-effect { margin: .65rem 0; font-size: .94rem; }
+#life-apply:disabled { background: #e5dfcf; color: #536459; cursor: default; }
+#entries { display: grid; grid-template-columns: 1fr auto; margin: .25rem 0; gap: .2rem .8rem; }
+#entries dd { text-align: right; margin: 0; font-variant-numeric: tabular-nums; }
+#entries :nth-last-child(-n+2) { border-top: 1px solid; padding-top: .25rem; font-weight: 700; }
+#former { list-style: none; padding: 0; }
+#former li { border-top: 1px solid #d6cdb9; padding: .65rem .25rem; font-size: .95rem; }
+#former strong { display: block; }
+#former .portrait { float: left; width: 2.8rem; margin-right: .65rem; }
+#former p { margin: .25rem 0; }

@@ -18,6 +18,10 @@ The browser sends one scene to `/v3/voice` on **Ask more**. The first line appea
 
 The [dialogue](../web/wwwroot/voices.js) uses text nodes and keeps earlier lines on screen. Following up reveals the second answer without a request. Unavailable, slow or malformed responses use the matching authored exchange. Closing the dialogue or insulating the flat cancels any pending display. Neither action requests more dialogue. The simulation verifies the price and location of insulation and records the result. Prose never becomes a command, durable fact or evidence for another generation.
 
+### Changes at home
+
+A job search, help with yesterday’s bills or a journey between a flat and an in-house job can supply the first **Ask more** exchange. These conversations are written locally for the actual circumstances and make no request. Subsequent exchanges can use the existing catalogue. A neighbour seeking work never draws the home-office story. Housing complaints and soundproofing use the current home address even for a resident with a separate workplace. Borrowed felt pads stay with the flat. Wages, budgets, household IDs, addresses and job matching stay on the device.
+
 ## Director decisions in the browser
 
 The [local Director](../src/Floor.Simulation/Cases.cs) checks the occupied tower on the hour from 10.00 to 19.00. It picks a real writer, stores evidence and allows one open case until the end of the following day. Another case can appear three days after a vote. Choosing a side shows the terms and pauses time. The simulation verifies the writer, case key, relevance and funds again on confirmation. Moving out, solving the problem or waiting too long can close a case. Passing costs nothing.

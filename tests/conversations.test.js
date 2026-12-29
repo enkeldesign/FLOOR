@@ -61,3 +61,15 @@ test('all authored exchanges can play offline, with a specific question and no u
   }
   assert.deepEqual([...seen].sort(), Object.keys(moments).sort())
 })
+
+test('jobs and household support get a local exchange grounded in both addresses', () => {
+  const local = chat({ homeFloor: 8, workFloor: 2, topic: 'office' })
+  assert.match(local.opening, /floor 2/)
+  assert.match(local.line, /floor 8/)
+  assert.equal(local.scene, undefined)
+  assert.match(chat({ homeFloor: 3, workFloor: 3, topic: 'cafe' }).opening, /same landing/)
+  assert.match(chat({ support: 5 }).opening, /bills/)
+  assert.match(chat({ seeking: true, topic: 'home' }).line, /No shift/)
+  for (let i = 1; i < 10; i++) assert.notEqual(hook(chat({ topic: 'home', seeking: true }, i)), 'mending')
+  assert.equal(hook(chat({ seeking: true, topic: 'queue' })), 'queue')
+})

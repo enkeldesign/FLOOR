@@ -76,10 +76,10 @@ namespace Floor.Simulation
             Room hotel = rooms[p.Origin];
             if (!p.Visitor)
             {
-                if (p.State == Activity.Away && Minute >= 555 && Minute < 900)
+                if ((p.State == Activity.Away || p.State == Activity.Home) && Minute >= 555 && Minute < 900)
                     Depart(p, p.Origin, Activity.Working);
                 if (p.State != Activity.Working) return;
-                if (Minute >= 900) Depart(p, 0, Activity.Away);
+                if (Minute >= 900) GoHome(p);
                 else if (Minute >= 600 && !hotel.Ready)
                 {
                     hotel.Ready = true;

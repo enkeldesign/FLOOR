@@ -1,5 +1,5 @@
 import { directory } from './directory.js'
-import { towers, slots, primary, current } from './towers.js'
+import { towers, slots, primary, current, upgraded } from './towers.js'
 import { transfer } from './transfer.js'
 import { paint, sizeCanvas } from './painting.js'
 import { announce, changeMode, controls, describe, focusActions } from './controls.js'
@@ -10,12 +10,19 @@ const canvas = document.querySelector('#city')
 const shortcuts = document.querySelector('#shortcuts')
 // Keep earlier versions intact for cached clients during the upgrade.
 const quay = new URL('.', location.href).pathname.endsWith('/quay/')
-let storageKey = quay ? 'floor-stories.quay.v1' : primary
+let storageKey = quay ? 'floor-stories.quay.v2' : primary
 const settings = quay ? 'floor-stories.quay.' : 'floor-stories.'
 const fitKey = settings + 'fit'
-const readSlot = (key, suffix = '') => key !== primary ? load(key + suffix) :
-  load(primary + suffix) ?? load('floor-stories.tower.v5' + suffix) ?? load('floor-stories.tower.v4' + suffix) ??
-  load('floor-stories.tower.v3' + suffix) ?? load('floor-stories.tower.v1' + suffix)
+function readSlot(key, suffix = '') {
+  const prior = quay ? 'floor-stories.quay.v1' : key.replace(primary, 'floor-stories.tower.v6')
+  const value = load(key + suffix) ?? load(prior + suffix)
+  if (value !== null || key !== primary) return value
+  for (const version of [5, 4, 3, 2, 1]) {
+    const old = load('floor-stories.tower.v' + version + suffix)
+    if (old !== null) return old
+  }
+  return null
+}
 const readTower = (suffix = '') => readSlot(storageKey, suffix)
 const viewKey = settings + 'mode'
 const keysKey = settings + 'shortcuts'
@@ -58,7 +65,7 @@ function run(player, example) {
   let textMode = savedMode === 'text' || (!savedMode && matchMedia('(forced-colors: active)').matches)
   const personal = !demo && !quay
   if (personal) {
-    const keys = slots(), last = load(current)
+    const keys = slots(), last = load(current) ?? upgraded(load('floor-stories.current'))
     const valid = key => player.InspectTower(readSlot(key) || '')
     storageKey = keys.includes(last) && valid(last) ? last : keys.find(valid) || primary
   }
@@ -243,6 +250,7 @@ function run(player, example) {
       manage(action === 'new-tower' ? 'new' : '')
       return
     }
+    if (action === 'room-people') { people.forRoom(JSON.parse(player.Describe()).room); return }
     if (action === 'voice' && pilot) { openVoice(true); return }
     if (action === 'access') {
       textMode = !textMode
@@ -257,9 +265,9 @@ function run(player, example) {
   })
 
   addEventListener('keydown', event => {
-    if (dialogue.open || document.getElementById('towers').open) return
+    if (document.querySelector('dialog[open]')) return
     if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey && event.key !== '+') return
-    if (event.target.matches('input, summary') || event.defaultPrevented) return
+    if (event.target.matches('input, summary, select') || event.defaultPrevented) return
     const key = event.key
     if (!shortcuts.checked && key !== 'Escape') return
     const camera = ['ArrowUp', 'ArrowDown', 'Home', 'End', 'z', 'Z'].includes(key)

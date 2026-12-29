@@ -23,6 +23,36 @@ function rotate(options, by) {
 // Pick the hook and put real details into it on this device. The remote
 // conversation can be shared across towers without sharing those details.
 export function pickMoment(f, turn = 0) {
+  // A change of circumstances can be more interesting than the usual shift.
+  // Keep the entire exchange local. No employment or budget data leaves the game.
+  if (!turn && !['queue', 'stairs', 'lanterns', 'postcard', 'read', 'garden'].includes(f.topic)) {
+    if (f.seeking) return {
+      opening: 'I got as far as the lift this morning before I remembered.',
+      line: 'No shift to go to. I’d packed my lunch and everything.',
+      question: 'What did you do with it?',
+      wish: 'I took it down to the lobby. If anybody’s hiring, that’s where I’ll hear about it.'
+    }
+    if (f.support > 0) return {
+      opening: 'Someone at home covered my share of the bills yesterday.',
+      line: 'We agreed it was my turn to cook.',
+      question: 'What’s for dinner?',
+      wish: 'Potato pancakes. I’m going to do the first one in secret because it always sticks.'
+    }
+    if (f.homeFloor && f.workFloor && ['office', 'flex', 'shifts', 'shop', 'cafe', 'linen'].includes(f.topic)) {
+      if (f.homeFloor === f.workFloor) return {
+        opening: 'My front door and my job are on the same landing on floor ' + f.homeFloor + '.',
+        line: 'I still put my coat on every morning.',
+        question: 'For a walk across the landing?',
+        wish: 'I go right down to the street and back. Otherwise I never quite feel I’ve left home.'
+      }
+      return {
+        opening: 'I left my keys at work on floor ' + f.workFloor + '.',
+        line: 'Only realised when I reached my front door on floor ' + f.homeFloor + '.',
+        question: 'Did you have to go all the way back?',
+        wish: 'I got in the lift and there they were on the floor. They’d been commuting without me.'
+      }
+    }
+  }
   const period = f.minute < 300 || f.minute >= 1320 ? 3 : f.minute < 690 ? 0 : f.minute < 990 ? 1 : 2
   const facts = { ...f, destination: f.destinationFloor ? 'floor ' + f.destinationFloor : 'the lobby' }
   const seed = f.day + f.id - 2
@@ -48,6 +78,7 @@ export function pickMoment(f, turn = 0) {
     if (seed % 4 === 3) now.push(...around)
   }
   const options = [...new Set([...now, work[0], ...social, ...work, ...around])].filter(key =>
+    !(f.seeking && key === 'mending') &&
     (f.minute < 1260 || !['mending', 'crumbs', 'buttons', 'puzzle'].includes(key)) &&
     moments[key].every(part => [...part.matchAll(/\{(\w+)\}/g)].every(([, name]) => facts[name])))
   const key = options[turn % options.length]
@@ -89,6 +120,7 @@ export function voices(player, dialog, demo) {
   }
 
   async function listen(identity, story) {
+    if (story && !story.scene) return finish(null, story)
     const scene = story ? story.scene : identity
     const prior = history.get(scene)
     if (prior?.day === day()) return finish(prior.data, story)

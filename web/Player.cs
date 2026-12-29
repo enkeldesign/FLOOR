@@ -37,6 +37,7 @@ internal static partial class Player
     [JSExport] public static bool IsProposal() => view.DirectorScene;
     [JSExport] public static void Reading(bool value) => view.Reading = value;
     [JSExport] public static string Save() => view.Save();
+    [JSExport] public static string ChangeLife(int id, string choice, int target) => view.ChangeLife(id, choice, target);
 
     [JSExport] public static void EnableLibrary() => view.CanManage = true;
     [JSExport] public static string TowerName() => view.Tower.Name;
@@ -85,12 +86,14 @@ internal static partial class Player
         static string Given(Person person) => person.Name.Split(' ')[0];
         string friend = talk.Other != null && talk.Other.Id == p.FriendId &&
             talk.Other.FriendId == p.Id ? Given(talk.Other) : "";
+        bool aboutHome = talk.Topic == "noise" || talk.Topic == "quiet" || talk.Topic == "home";
+        int location = aboutHome && p.Resident ? p.HomeId : p.Floor * 2 + p.Wing;
         var customers = new List<Person>();
         var peers = new List<Person>();
         string clerk = "";
         foreach (var other in t.People)
         {
-            if (other.Floor != p.Floor || other.Wing != p.Wing) continue;
+            if ((aboutHome ? other.HomeId : other.Floor * 2 + other.Wing) != location) continue;
             if (other.Visitor) customers.Add(other);
             else if (p.Visitor) clerk = Given(other);
             else if (other.Id != p.Id) peers.Add(other);
@@ -103,15 +106,16 @@ internal static partial class Player
             int best = 0;
             for (int floor = 1; floor <= t.Top; floor++)
                 if ((t.KindAt(floor, 0) == kind || t.KindAt(floor, 1) == kind) &&
-                    (best == 0 || Math.Abs(floor - p.Floor) < Math.Abs(best - p.Floor))) best = floor;
+                    (best == 0 || Math.Abs(floor - location / 2) < Math.Abs(best - location / 2))) best = floor;
             return best;
         }
-        var facts = new VoiceFacts(p.Id, t.Day, t.Minute, talk.Topic, p.Role.ToString(), p.Floor,
+        var facts = new VoiceFacts(p.Id, t.Day, t.Minute, talk.Topic, aboutHome ? "Home" : p.Role.ToString(), location / 2,
             p.Wait, p.Destination, friend, p.MetDay == t.Day, peer, clerk,
             regular == null ? "" : Given(regular), customers.IndexOf(p), customers.IndexOf(regular),
             Nearby(RoomKind.Cafe), Nearby(RoomKind.Shop), Nearby(RoomKind.Library), Nearby(RoomKind.Garden),
             t.SkyLobby ? Tower.Junction : 0,
-            !p.Visitor && t.Day == t.EveningDay && t.Minute < 1140 ? t.Evening.ToString() : "");
+            !p.Visitor && t.Day == t.EveningDay && t.Minute < 1140 ? t.Evening.ToString() : "",
+            p.HomeId / 2, p.WorkId > 0 ? p.WorkId / 2 : 0, p.Seeking, p.LastSupport);
         return JsonSerializer.Serialize(facts, WebJson.Default.VoiceFacts);
     }
 
@@ -182,7 +186,7 @@ internal static partial class Player
         RoomKind.Shop => p.Visitor ? "Shop customer" : "Shopkeeper",
         RoomKind.Cafe => p.Visitor ? "Café guest" : "Barista",
         RoomKind.Office => "Office worker",
-        _ => p.Id % 3 == 0 ? "Works from home" : "Commuter"
+        _ => p.Seeking ? "Looking for work" : p.WorkId == Person.Remote ? "Works from home" : "Commuter"
     };
 
     static string ActivityText(Person person) => person.State switch
@@ -201,6 +205,22 @@ internal static partial class Player
         _ => ""
     };
 
+    static string BudgetDetails(Tower t)
+    {
+        int vacancies = 0, searching = 0, careful = 0, help = 0;
+        for (int i = 2; i < (t.Top + 1) * 2; i++) vacancies += t.Vacancies(i);
+        foreach (var p in t.People)
+        {
+            if (p.Seeking) searching++;
+            if (p.CuttingBack) careful++;
+            help += Math.Max(0, p.LastSupport);
+        }
+        string total = t.LastShortfall == 0 ? "" : $" Unpaid rent reduced yesterday’s income by {t.LastShortfall} kr.";
+        if (help > 0) total += $" Neighbours shared {help} kr to cover bills.";
+        if (careful > 0) total += $" {careful} cutting back on café and shop visits.";
+        return $"Books close at midnight. {vacancies} job openings. {searching} looking for work." + total;
+    }
+
     // An on-demand snapshot. No recurring speech for the clock or moving people.
     [JSExport]
     public static string Describe()
@@ -211,41 +231,53 @@ internal static partial class Player
             for (int w = 0; w <= 1; w++)
             {
                 Room r = t.RoomAt(f, w);
+                int id = f * 2 + w;
+                string use = r.Kind == RoomKind.Home ? $" {t.Occupants(id)} of 4 places taken." :
+                    r.Kind == RoomKind.Office ? $" {t.Vacancies(id)} of 8 desks available." :
+                    r.Kind == RoomKind.Hotel || Tower.Sale(r.Kind) > 0 ? (t.Vacancies(id) > 0 ? " Hiring." : " Staff hired.") : "";
                 string label = $"Floor {f}, {(w == 0 ? "left" : "right")} · {Tower.Label(r.Kind)}";
                 rooms.Add(new RoomText("room-" + (f * 2 + w), label, r.Kind == RoomKind.Empty ? "" :
-                    $"Today’s income {r.Revenue} kr. Visits today {r.Visits}. Daily upkeep {r.Cost} kr." +
+                    $"Today’s income {r.Revenue} kr. Visits today {r.Visits}. Daily upkeep {r.Cost} kr." + use +
                     (r.Kind == RoomKind.Hotel ? $" {r.Visits} of {t.Beds} check-ins. " +
                         (r.Ready ? "Ready for guests." : "Awaiting housekeeping.") : "")));
             }
         var people = new List<PersonText>();
         foreach (var p in t.People)
             people.Add(new PersonText(p.Id, p.Name, ActivityText(p), p.Happiness, p.Story, Occupation(p),
-                p.Floor, p.Savings, p.Wing, p.FriendId, p.MetDay));
+                p.Floor, p.Savings, p.Wing, p.FriendId, p.MetDay,
+                p.HomeId, p.WorkId, p.VisitId, p.HouseholdId, p.CuttingBack));
+        var departed = new List<FormerText>();
+        if (view.ActiveTab == 2)
+            foreach (var p in t.Former) departed.Add(new FormerText(p.Id, p.Name, p.Day, p.Address, p.Memory));
         var data = new Overview(t.Day, $"{t.Minute/60:00}:{t.Minute%60:00}", t.Cash, t.Stars, t.Hint,
             t.DailyIncome, t.DailyCosts, t.LastNet, t.Lifts.Count, t.Capacity, t.Waiting, t.MeanWait,
             t.MaxWait, t.Trips, t.Express, rooms, people, new List<string>(t.Journal),
             view.ActiveTab, view.ActiveSlot, view.ActivePerson, view.ActiveRoom, view.Paused,
             view.ActiveCard.Title + ". " + view.ActiveCard.Text, view.MemoryText, t.Paper, t.PostStatus, t.StairTrips, t.Transit == TransitPlan.Stairs, view.ConversationText,
-            view.PlanSummary, t.SkyLobby, t.Transfers, t.Alert);
+            view.PlanSummary, t.SkyLobby, t.Transfers, t.Alert, departed, BudgetDetails(t));
         return JsonSerializer.Serialize(data, WebJson.Default.Overview);
     }
 }
 
 internal record VoiceFacts(int Id, int Day, int Minute, string Topic, string Role, int Floor, int Wait,
     int DestinationFloor, string Friend, bool MetToday, string Peer, string Clerk, string Regular,
-    int Customer, int RegularIndex, int Cafe, int Shop, int Library, int Garden, int Junction, string Tonight);
+    int Customer, int RegularIndex, int Cafe, int Shop, int Library, int Garden, int Junction, string Tonight,
+    int HomeFloor, int WorkFloor, bool Seeking, int Support);
 internal record TowerInfo(string Name, int Day, int Floors, int People);
-internal record PersonText(int Id, string Name, string Activity, int Happiness, string Story, string Role, int Floor, int Savings, int Wing, int FriendId, int MetDay);
+internal record PersonText(int Id, string Name, string Activity, int Happiness, string Story, string Role, int Floor, int Savings, int Wing, int FriendId, int MetDay,
+    int HomeId, int WorkId, int VisitId, int HouseholdId, bool CuttingBack);
+internal record FormerText(int Id, string Name, int Day, string Address, string Memory);
 internal record RoomText(string Id, string Name, string Details);
 internal record Overview(int Day, string Time, int Cash, int Stars, string Hint, int Income, int Expenses,
     int Net, int Lifts, int Capacity, int Waiting, int MeanWait, int MaxWait, int Trips, bool Express,
     List<RoomText> Rooms, List<PersonText> People, List<string> Journal, int Tab, int Slot, int Person,
     int Room, bool Paused, string Card, string Memory, string Paper, string Mail, int StairTrips, bool Stairs, string Conversation,
-    string Plans, bool SkyLobby, int Transfers, string Alert);
+    string Plans, bool SkyLobby, int Transfers, string Alert, List<FormerText> Former, string BudgetDetails);
 
 [JsonSerializable(typeof(List<Hit>))]
 [JsonSerializable(typeof(Overview))]
 [JsonSerializable(typeof(VoiceFacts))]
+[JsonSerializable(typeof(LifeText))]
 [JsonSerializable(typeof(Checkpoint))]
 [JsonSerializable(typeof(TowerInfo))]
 [JsonSourceGenerationOptions(IncludeFields = true, UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow, PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]

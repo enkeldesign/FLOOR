@@ -89,7 +89,7 @@ namespace Floor.Simulation
             for (int i = 2; i < rooms.Length; i++)
             {
                 var r = rooms[i];
-                if (r.Kind == RoomKind.Home && !r.Lined && r.Noise >= 12 &&
+                if (r.Kind == RoomKind.Home && !r.Lined && r.Noise >= 12 && Occupants(i) > 0 &&
                     (best < 0 || r.Noise > rooms[best].Noise)) best = i;
             }
             return best;
@@ -111,7 +111,7 @@ namespace Floor.Simulation
                     if (id < 0) return new HouseCard("Noise", LoudHome
                         ? "Noise still gets through. Try a winter garden next door."
                         : "No noise complaints. A winter garden can buffer homes from shops.");
-                    var resident = people.Find(p => p.Origin == id);
+                    var resident = people.Find(p => p.HomeId == id);
                     string side = id % 2 == 0 ? "left" : "right";
                     return new HouseCard("House meeting", $"{resident?.Name}, floor {id/2} {side} · “I hear every chair scrape.” Soundproofing cuts noise and raises rent.",
                         "line-" + id, "Soundproof · 650 kr");
@@ -165,7 +165,7 @@ namespace Floor.Simulation
             rooms[id].Lined = true;
             RefreshRents();
             foreach (Person p in people)
-                if (p.Origin == id)
+                if (p.HomeId == id)
                 {
                     p.Happiness = Math.Min(100, p.Happiness + 6);
                     p.Remember(Day, "They listened at the meeting. We have soundproof walls now.");
