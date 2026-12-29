@@ -358,16 +358,15 @@ def conversations(browser, url):
     page = game_page(browser, viewport={"width": 320, "height": 590}, service_workers="block")
     calls, errors = [], []
     page.on("pageerror", lambda exc: errors.append(str(exc)))
-    endpoint = "https://floor-stories-voices-dev.erik-jansson-ux.workers.dev/v2/voice"
+    endpoint = "https://floor-stories-voices-dev.erik-jansson-ux.workers.dev/v3/voice"
 
     def respond(route):
         req = route.request
         calls.append((req.url, req.method, req.post_data, req.headers.get("referer"), req.headers.get("cookie")))
-        reply = dict(scene="noise:0:1", topic="noise", source="gateway",
-                     line="I know every chair.", wish="A soft rug at the café.")
+        reply = dict(scene=req.post_data, topic=req.post_data.split(":")[0], source="gateway",
+                     line="I know every chair.", wish="The little one by the window.")
         if len(calls) >= 2:
-            reply.update(scene=req.post_data, topic="quiet", source="saved",
-                         line="I hear the clock.", wish="A coffee on my balcony.")
+            reply.update(source="saved", line="I hear the clock.", wish="I can finally read in peace.")
         if len(calls) == 3:
             reply.update(line="An unexpected reply", action="buy")
         if len(calls) == 4:
@@ -390,46 +389,59 @@ def conversations(browser, url):
     ask = page.locator("#ask")
     expect(speaker).to_be_visible(timeout=20_000)
     expect(ask).to_be_focused()
-    expect(ask).to_have_text("What’s on your mind?")
+    expect(ask).to_have_text("Ask more")
     expect(action("voice")).to_have_text("Ask more")
-    expect(page.locator("#byline")).to_have_text("Solkajen · Neighbours")
+    expect(page.locator("#byline")).to_have_text("Solkajen · Floor 1")
     expect(page.locator("#situation")).to_contain_text("Noise")
     assert not calls
     assert speaker.evaluate("e => e.scrollWidth <= e.clientWidth")
     page.keyboard.press("p")
     page.keyboard.press("Enter")
     expect(page.locator("#answer")).to_contain_text("every chair")
-    expect(ask).to_contain_text("your day")
+    expect(page.locator("#opening")).to_contain_text("floor 1")
+    expect(ask).to_have_text("Which one keeps you awake?")
     page.keyboard.press("Enter")
-    expect(page.locator("#answer")).to_contain_text("soft rug")
-    page.keyboard.press("Escape")
-    expect(action("voice")).to_be_focused()
-    action("voice").click()
-    expect(page.locator("#source")).to_contain_text("Earlier AI reply")
+    expect(page.locator("#question")).to_contain_text("Which one")
+    expect(page.locator("#follow")).to_contain_text("little one")
+    expect(page.locator("#answer")).to_contain_text("every chair")
+    expect(page.locator("#leave")).to_be_focused()
+    expect(ask).to_be_hidden()
+    assert speaker.evaluate("e => e.scrollWidth <= e.clientWidth")
     page.locator("#line-home").click()
     expect(ask).to_be_focused()
     expect(page.locator("#situation")).to_contain_text("soundproof")
-    expect(page.locator("#answer")).to_be_empty()
-    assert calls == [(endpoint, "POST", "noise:0:1", None, None)], calls
+    expect(page.locator("#follow")).to_be_empty()
+    assert calls == [(endpoint, "POST", "chairs:0:0:0", None, None)], calls
     ask.click()
     expect(page.locator("#answer")).to_contain_text("clock")
     expect(page.locator("#line-home")).to_be_hidden()
-    assert calls[1] == (endpoint, "POST", "quiet:0:1", None, None)
-    page.locator("#leave").click()
+    assert calls[1] == (endpoint, "POST", "clock:0:0:0", None, None)
+    expect(speaker).not_to_contain_text("AI")
+    expect(speaker).not_to_contain_text("Earlier")
+    page.keyboard.press("Escape")
+    expect(action("voice")).to_be_focused()
 
     action("connections").click()
     page.locator('[data-action^="introduce-"]').click()
     action("talk-back").click()
     action("voice").click()
-    ask.click()
-    expect(page.locator("#source")).to_contain_text("From the story")
+    expect(page.locator("#opening")).to_contain_text("When I met")
+    expect(page.locator("#answer")).to_contain_text("apologised")
     expect(page.locator("#answer")).not_to_contain_text("unexpected")
-    assert len(calls) == 3 and calls[2][2] == "quiet:1:1", calls
+    assert len(calls) == 3 and calls[2][2] == "first:0:0:0", calls
     ask.click()
-    expect(page.locator("#source")).to_contain_text("From the story")
-    expect(ask).to_have_text("Try again")
+    expect(page.locator("#follow")).to_contain_text("How long")
+    page.locator("#leave").click()
+    # A different story can reuse a previously validated pair for the same hook.
+    action("voice").click()
+    expect(page.locator("#answer")).to_contain_text("clock")
+    assert len(calls) == 3
+    page.locator("#leave").click()
+    action("voice").click()
+    expect(page.locator("#answer")).to_contain_text("nearly ready")
     expect(page.locator("#answer")).not_to_contain_text("on your mind")
-    assert len(calls) == 4
+    expect(speaker).not_to_contain_text("Try again")
+    assert len(calls) == 4 and calls[3][2] == "supper:0:0:0", calls
     page.locator("#leave").click()
     action("access").click()
     expect(page.locator("#transfer")).to_be_hidden()
@@ -441,11 +453,14 @@ def conversations(browser, url):
     expect(page.locator("#demo")).to_be_hidden()
     action("tab-2").click()
     action("talk").click()
-    action("voice").click()
     page.context.set_offline(True)
-    ask.click()
-    expect(page.locator("#source")).to_contain_text("From the story")
+    action("voice").click()
+    expect(page.locator("#opening")).to_contain_text("floor 1")
     expect(page.locator("#answer")).not_to_be_empty()
+    expect(speaker).not_to_contain_text("offline")
+    expect(ask).not_to_have_text("Ask more")
+    ask.click()
+    expect(page.locator("#follow")).not_to_be_empty()
     page.context.set_offline(False)
     assert len(calls) == 4 and not errors, (calls, errors)
 
@@ -488,7 +503,7 @@ def conversations(browser, url):
     assert page.evaluate("localStorage.getItem('floor-stories.tower.v3')") == recent
     assert len(calls) == 4 and not errors, (calls, errors)
     page.close()
-    print("Gemma demo, isolation, follow-up, cached reply, invalid output and offline fallback passed.")
+    print("Neighbour dialogue, isolation, follow-up, cached reply, invalid output and offline fallback passed.")
 
 
 def proposals(browser, url):
@@ -529,15 +544,13 @@ def proposals(browser, url):
     before = page.locator("#numbers").inner_text()
     expect(action("voice")).to_have_text("Debate")
     action("voice").click()
-    expect(page.locator("#ask")).to_have_text("Hear both sides")
-    assert not calls
-    page.locator("#ask").click()
-    expect(page.locator("#source")).to_contain_text("From the story")
+    expect(page.locator("#ask")).to_be_hidden()
     expect(page.locator("#answer")).to_contain_text("Reduce noise")
-    page.locator("#ask").click()
-    expect(page.locator("#source")).to_contain_text("in favour")
-    page.locator("#ask").click()
-    expect(page.locator("#answer")).to_contain_text("wear away")
+    page.locator("#leave").click()
+    action("voice").click()
+    expect(page.locator("#answer")).to_contain_text("wake me")
+    expect(page.locator("#follow")).to_contain_text("wear away")
+    expect(page.locator("#dialogue")).not_to_contain_text("AI")
     assert calls == [("https://floor-stories-voices-dev.erik-jansson-ux.workers.dev/v2/director", "pads:0:1", None)] * 2
     page.locator("#leave").click()
     expect(action("voice")).to_be_focused()

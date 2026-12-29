@@ -50,9 +50,47 @@ internal static partial class Player
         if (view.CanNarrate && view.DirectorScene) return view.Tower.CaseScene;
         var talk = view.Talking;
         if (!view.CanNarrate || talk == null) return "";
+        return $"{talk.Topic}:{talk.Speaker.Id}";
+    }
+
+    // Only read on Ask more. Names, floors and ids stay in the local renderer.
+    [JSExport]
+    public static string VoiceContext()
+    {
+        var talk = view.Talking;
+        var t = view.Tower;
         var p = talk.Speaker;
-        int history = p.FriendId == 0 ? 0 : p.MetDay == view.Tower.Day ? 1 : 2;
-        return $"{talk.Topic}:{history}:{p.Id % 3}";
+        static string Given(Person person) => person.Name.Split(' ')[0];
+        string friend = talk.Other != null && talk.Other.Id == p.FriendId &&
+            talk.Other.FriendId == p.Id ? Given(talk.Other) : "";
+        var customers = new List<Person>();
+        var peers = new List<Person>();
+        string clerk = "";
+        foreach (var other in t.People)
+        {
+            if (other.Floor != p.Floor || other.Wing != p.Wing) continue;
+            if (other.Visitor) customers.Add(other);
+            else if (p.Visitor) clerk = Given(other);
+            else if (other.Id != p.Id) peers.Add(other);
+        }
+        // Both sides of a counter recognise the same regular each day.
+        var regular = customers.Count == 0 ? null : customers[(t.Day - 1) % customers.Count];
+        string peer = peers.Count == 0 ? "" : Given(peers[(p.Id + t.Day) % peers.Count]);
+        int Nearby(RoomKind kind)
+        {
+            int best = 0;
+            for (int floor = 1; floor <= t.Top; floor++)
+                if ((t.KindAt(floor, 0) == kind || t.KindAt(floor, 1) == kind) &&
+                    (best == 0 || Math.Abs(floor - p.Floor) < Math.Abs(best - p.Floor))) best = floor;
+            return best;
+        }
+        var facts = new VoiceFacts(p.Id, t.Day, t.Minute, talk.Topic, p.Role.ToString(), p.Floor,
+            p.Wait, p.Destination, friend, p.MetDay == t.Day, peer, clerk,
+            regular == null ? "" : Given(regular), customers.IndexOf(p), customers.IndexOf(regular),
+            Nearby(RoomKind.Cafe), Nearby(RoomKind.Shop), Nearby(RoomKind.Library), Nearby(RoomKind.Garden),
+            t.SkyLobby ? Tower.Junction : 0,
+            !p.Visitor && t.Day == t.EveningDay && t.Minute < 1140 ? t.Evening.ToString() : "");
+        return JsonSerializer.Serialize(facts, WebJson.Default.VoiceFacts);
     }
 
     [JSExport]
@@ -161,6 +199,9 @@ internal static partial class Player
     }
 }
 
+internal record VoiceFacts(int Id, int Day, int Minute, string Topic, string Role, int Floor, int Wait,
+    int DestinationFloor, string Friend, bool MetToday, string Peer, string Clerk, string Regular,
+    int Customer, int RegularIndex, int Cafe, int Shop, int Library, int Garden, int Junction, string Tonight);
 internal record PersonText(int Id, string Name, string Activity, int Happiness, string Story, string Role, int Floor, int Savings);
 internal record RoomText(string Id, string Name, string Details);
 internal record Overview(int Day, string Time, int Cash, int Stars, string Hint, int Income, int Expenses,
@@ -171,6 +212,7 @@ internal record Overview(int Day, string Time, int Cash, int Stars, string Hint,
 
 [JsonSerializable(typeof(List<Hit>))]
 [JsonSerializable(typeof(Overview))]
+[JsonSerializable(typeof(VoiceFacts))]
 [JsonSerializable(typeof(Checkpoint))]
 [JsonSourceGenerationOptions(IncludeFields = true, UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow, PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
 internal partial class WebJson : JsonSerializerContext {}

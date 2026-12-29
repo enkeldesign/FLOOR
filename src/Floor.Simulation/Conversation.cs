@@ -117,26 +117,53 @@ namespace Floor.Simulation
                 return ("garden", "If I sit very still among the leaves, I almost forget which floor I’m on.", "Taking a break in the winter garden.");
             if (p.State == Activity.Stairs)
                 return ("stairs", "I count the steps. Always the same number, but there seem to be fewer on the way down.", "Taking the stairs.");
+            var colleague = people.Find(a => a.Id != p.Id && a.Origin == p.Origin && !a.Visitor);
+            string who = colleague?.Name.Split(' ')[0] ?? "someone";
+            int turn = (p.Id + Day - 2) % 5;
             if (p.Visitor)
-                return ("visit", p.Role == RoomKind.Cafe ? "I hope the window seat is free. The river’s good company."
-                    : "I’m looking for a present that’ll make someone laugh before they’ve even unwrapped it.", $"Often visits the {(p.Role == RoomKind.Cafe ? "café" : "shop")} on floor {p.Floor}.");
+            {
+                bool cafe = p.Role == RoomKind.Cafe;
+                string place = cafe ? "café" : "shop";
+                string line = turn switch
+                {
+                    0 => $"I press the button for floor {p.Floor} without thinking. Even when I’m meant to be going home.",
+                    1 => cafe ? $"{who} starts pouring as soon as the lift goes ping. One day it’ll be somebody else." :
+                        $"{who} knows what I’m after before I’ve even got my coat off. I must be easy to read.",
+                    2 => cafe ? "I said I’d only stay for a cup. Then out came a fresh tray of buns." :
+                        "I’ve got a very short shopping list. I’ve written it on the back of a very long receipt.",
+                    3 => $"I told them I was popping into the {place} on floor {p.Floor}. That was the plan, anyway.",
+                    _ => cafe ? "I’ve got a favourite table here. If it’s taken I pretend I’m waiting for somebody." :
+                        "I come here for birthday presents. Somehow I always end up with a little something for myself."
+                };
+                return ("visit", line, $"Often visits the {place} on floor {p.Floor}.");
+            }
             if (p.Role == RoomKind.Office)
-                return (TrialShifts ? "shifts" : p.FlexToday ? "flex" : "office", TrialShifts || p.FlexToday ? "I like starting at different times. Someone gets a chance to miss you before you’re even late."
-                    : Variant("If we started at different times, I might get a chance to say a proper hello.",
-                              "I bet we all wake up thinking the same thing. Can I beat the others to the lift?"),
+            {
+                string line = turn switch
+                {
+                    0 => $"I can pick out {who}’s footsteps from the far end of our office on floor {p.Floor}.",
+                    1 => $"I’m meant to be taking minutes. I’ve drawn the view from floor {p.Floor} instead.",
+                    2 => $"I told {who} I’d walk up to the office every morning. I’m hoping they’ve forgotten.",
+                    3 => $"You can tell when it’s lunchtime on floor {p.Floor}. Every desk drawer opens at once.",
+                    _ => $"There’s a plant on my desk. I thought I was keeping it alive. Turns out it’s {who}."
+                };
+                return (TrialShifts ? "shifts" : p.FlexToday ? "flex" : "office", line,
                     TrialShifts ? "The office is trying staggered shifts." :
                         p.FlexToday ? "The office has flexible hours." : "Everyone in the office works the same hours.");
+            }
             if (p.Role == RoomKind.Cafe)
-                return ("cafe", Variant("I want to learn everyone’s orders. Imagine the first time someone asks for the usual.",
-                    "I wonder who needs a coffee and who just needs somewhere to sit for a bit."),
+                return ("cafe", Variant($"My favourite bit of opening the café on floor {p.Floor} is turning all the cups the right way up.",
+                    "I know who wants a coffee and who just wants somewhere to sit. I put water out for both."),
                     $"Works at the café on floor {p.Floor}.");
             if (p.Role == RoomKind.Shop)
-                return ("shop", Variant("My favourite customer? Someone who comes in for a present and ends up telling me all about their friend.",
-                    "I’d love a little chair by the till for people who just want a chat."), $"Works at the shop on floor {p.Floor}.");
+                return ("shop", room.Visits > 0 ? $"I’ve had {room.Visits} {(room.Visits == 1 ? "sale" : "sales")} today. I’m even better at giving directions." :
+                    $"I’d like a chair by the till on floor {p.Floor}. Some of my regulars come in for a good long chat.",
+                    $"Works at the shop on floor {p.Floor}.");
             if (p.Id % 3 == 0)
-                return ("home", "I work from home. Sometimes I go out and come back in just to mark the end of the working day.", "Works from home.");
-            return ("commute", Variant("I wonder what our windows look like from across the river. I’ll try to spot mine.",
-                "My favourite bit of the journey home is when the tower comes into view. That’s when work ends."), "Commutes across the river.");
+                return ("home", Variant($"I work from home on floor {p.Floor}. My walk to work is a lap of the lobby in my slippers.",
+                    $"I told {who} to knock at six. If I’m still at my desk they’re to take my chair away."), "Works from home.");
+            return ("commute", Variant($"On the way to work I look back at floor {p.Floor} to see if I’ve left the light on.",
+                $"I take the long way back from work. From the bridge I can wave to {who}."), "Commutes across the river.");
         }
 
         public string Introduce(int speakerId, int otherId, int day)

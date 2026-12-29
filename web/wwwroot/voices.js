@@ -1,8 +1,61 @@
-// Dev pilot. Only the finite scene code crosses the network. Generated words
-// have no path to Invoke, the tower snapshot, or the simulation's memories.
-const endpoint = 'https://floor-stories-voices-dev.erik-jansson-ux.workers.dev/v2/'
-const first = 'What’s on your mind?'
-const next = 'What would make your day better?'
+import { moments } from './moments.js'
+
+const endpoint = 'https://floor-stories-voices-dev.erik-jansson-ux.workers.dev/'
+const topics = {
+  noise: ['chairs', 'sleep'], quiet: ['clock', 'music'],
+  shifts: ['trial', 'relay', 'lunch'], flex: ['overlap', 'early', 'lunch'], office: ['desk', 'rush', 'lunch'],
+  cafe: ['order', 'ends'], shop: ['counter', 'parcel', 'window'],
+  home: ['mending', 'film'], commute: ['commute', 'film'],
+  queue: ['queue'], stairs: ['stairs'], lanterns: ['glow'], postcard: ['card'],
+  garden: ['garden'], read: ['book'], stay: ['guest'], linen: ['linen']
+}
+const customers = {
+  Shop: ['bird', 'present', 'buttons', 'ribbon', 'puzzle'],
+  Cafe: ['seat', 'recipe', 'sugar', 'paper', 'crumbs']
+}
+
+function rotate(options, by) {
+  const offset = by % options.length
+  return options.slice(offset).concat(options.slice(0, offset))
+}
+
+// Pick the hook and put real details into it on this device. The remote
+// conversation can be shared across towers without sharing those details.
+export function pickMoment(f, turn = 0) {
+  const period = f.minute < 300 || f.minute >= 1320 ? 3 : f.minute < 690 ? 0 : f.minute < 990 ? 1 : 2
+  const facts = { ...f, destination: f.destinationFloor ? 'floor ' + f.destinationFloor : 'the lobby' }
+  const seed = f.day + f.id - 2
+  const now = []
+  if (f.friend && f.metToday) now.push('first')
+  if (f.tonight === 'Lanterns') now.push('lantern')
+  if (f.tonight === 'Postcards') now.push('post')
+  const work = f.topic === 'visit'
+    ? rotate(customers[f.role], f.customer - f.regularIndex + customers[f.role].length)
+    : rotate(topics[f.topic], seed)
+  // Two views of the same small story, even when spoken to in reverse order.
+  if (f.topic === 'shop' && f.day % 2 === 1) now.push('counter')
+  const social = f.minute < 1260 ? ['supper', 'knock'] : ['knock']
+  const places = ['tea', 'errand', 'pages', 'sketch', 'transfer', 'landing']
+  if (f.role === 'Home') places.push('film')
+  const around = rotate(places, seed + period)
+  const urgent = ['queue', 'stairs', 'lanterns', 'postcard', 'read', 'garden'].includes(f.topic)
+  // Regulars come back to different stories. Let people with the same job
+  // sometimes talk about their friends or plans instead of the shift.
+  if (urgent) now.unshift(work[0])
+  else if (['home', 'commute', 'office', 'shifts', 'flex'].includes(f.topic)) {
+    if (f.friend && (seed % 2 === 0 || period === 2)) now.push(...rotate(social, seed))
+    if (seed % 4 === 3) now.push(...around)
+  }
+  const options = [...new Set([...now, work[0], ...social, ...work, ...around])].filter(key =>
+    (f.minute < 1260 || !['mending', 'crumbs', 'buttons', 'puzzle'].includes(key)) &&
+    moments[key].every(part => [...part.matchAll(/\{(\w+)\}/g)].every(([, name]) => facts[name])))
+  const key = options[turn % options.length]
+  const [opening, question, line, wish] = moments[key].map(part =>
+    part.replace(/\{(\w+)\}/g, (_, name) => facts[name]))
+  const tone = (f.id - 1) % 6
+  const angle = (f.day - 1 + Math.floor((f.id - 1) / 6)) % 3
+  return { scene: [key, period, tone, angle].join(':'), opening, question, line, wish }
+}
 
 function valid(data, scene, debate) {
   return data && Object.keys(data).length === (debate ? 6 : 5) && data.scene === scene &&
@@ -10,73 +63,56 @@ function valid(data, scene, debate) {
     data.topic === scene.split(':')[0] && ['gateway', 'saved'].includes(data.source) &&
     data.line !== data.wish && [data.line, data.wish].every(line =>
       typeof line === 'string' && line.trim().length >= 5 && line.length <= 160 && !line.includes('?') &&
-      !/\b(?:what(?:['’]?s| is) on (?:your|my) mind|what would make (?:your|my) day better)\b/i.test(line) &&
+      !/\b(?:ai|gemma|what(?:['’]?s| is) on (?:your|my) mind|what would make (?:your|my) day better)\b/i.test(line) &&
       /\b(?:i|the|my|a|an|we|you|to|is|it|this|that|some|would|could|me|just|our|for|and|with|on|of|if|here|at|like|there|from|when|please)\b/i.test(line) &&
-      !/[<>åäö\d\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]|https?:|www\.|\b(?:kr|kronor|sek)\b/iu.test(line))
+      !/[<>{}åäö\d\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]|https?:|www\.|\b(?:kr|kronor|sek)\b/iu.test(line))
 }
 
 export function voices(player, dialog, demo) {
   const box = id => dialog.querySelector('#' + id)
-  const ask = box('ask')
-  const lining = box('line-home')
-  const history = new Map()
+  const ask = box('ask'), leave = box('leave'), lining = box('line-home')
+  const history = new Map(), turns = new Map()
   const day = () => Math.floor(Date.now() / 86400000)
-  let scene, controller, reply, followUp, saved, debate
+  let controller, today, answer
 
-  function speak(wish) {
-    followUp = wish
-    const inFavour = (reply.lean === 'back') !== wish
-    box('source').textContent = (saved ? 'Earlier AI reply' : 'AI reply') +
-      (debate ? (inFavour ? ' · in favour' : ' · against') : (wish ? ' · follow-up' : ''))
-    box('answer').textContent = '“' + (wish ? reply.wish : reply.line) + '”'
-    ask.textContent = wish ? 'Read the first reply again' : debate ? 'Hear the other side' : next
-    lining.hidden = !lining.textContent
+  function finish(data, story) {
+    if (!story && !data) {
+      box('answer').textContent = player.VoiceLocal()
+      return
+    }
+    const pair = data || story
+    box('answer').textContent = (story ? ' ' : '“') + pair.line + '”'
+    answer = '“' + pair.wish + '”'
+    if (!story || ask.hidden) box('follow').textContent = answer
   }
 
-  function local(status) {
-    const note = !navigator.onLine ? 'You’re offline. You can keep playing.' :
-      status === 429 ? 'Give it a moment, then ask again.' : 'You can ask again later.'
-    box('source').textContent = 'From the story · ' + note
-    box('answer').textContent = player.VoiceLocal()
-    ask.textContent = 'Try again'
-    lining.hidden = !lining.textContent
-  }
-
-  ask.onclick = async () => {
-    if (!dialog.open || controller || scene !== player.VoiceScene()) return
-    if (reply) return speak(!followUp)
-    box('privacy').hidden = true
-    if (!navigator.onLine) return local(false)
+  async function listen(identity, story) {
+    const scene = story ? story.scene : identity
+    const prior = history.get(scene)
+    if (prior?.day === day()) return finish(prior.data, story)
+    if (!navigator.onLine) return finish(null, story)
     const request = controller = new AbortController()
-    const timer = setTimeout(() => request.abort(), 16000)
-    lining.hidden = true
-    ask.setAttribute('aria-disabled', 'true')
-    box('answer').textContent = ''
-    box('source').textContent = 'Thinking it over…'
+    const timer = setTimeout(() => request.abort(), 9000)
+    let reply
     try {
-      const result = await fetch(endpoint + (debate ? 'director' : 'voice'), {
+      const result = await fetch(endpoint + (story ? 'v3/voice' : 'v2/director'), {
         method: 'POST', body: scene, credentials: 'omit', cache: 'no-store',
         redirect: 'error', referrerPolicy: 'no-referrer', signal: request.signal
       })
       const data = result.ok ? await result.json() : null
-      if (controller !== request || !dialog.open || scene !== player.VoiceScene()) return
-      if (!valid(data, scene, debate)) return local(result.status)
-      reply = data
-      saved = reply.source === 'saved'
-      history.set(scene, { data, day: day() })
-      speak(false)
+      if (valid(data, scene, !story)) reply = data
     } catch {
-      if (controller === request && dialog.open) local(false)
+      // The same exchange has a complete, authored version for offline play.
     } finally {
       clearTimeout(timer)
-      if (controller === request) {
-        controller = null
-        ask.removeAttribute('aria-disabled')
-      }
     }
+    if (controller !== request || !dialog.open || identity !== player.VoiceScene()) return
+    controller = null
+    if (reply) history.set(scene, { data: reply, day: day() })
+    finish(reply, story)
   }
 
-  box('leave').onclick = () => dialog.close()
+  leave.onclick = () => dialog.close()
   dialog.onclose = () => {
     player.Reading(false)
     controller?.abort()
@@ -84,36 +120,48 @@ export function voices(player, dialog, demo) {
     document.querySelector('[data-action="voice"]')?.focus()
   }
 
-  return function open() {
-    scene = player.VoiceScene()
-    if (!/^[a-z]{3,8}:[0-2]:[0-2]$/.test(scene)) return
-    lining.hidden = true
-    debate = player.IsProposal()
+  return function open(direct = false) {
+    const identity = player.VoiceScene()
+    if (!identity) return
+    controller?.abort()
+    controller = null
+    const debate = player.IsProposal()
     player.Reading(debate)
-    box('byline').textContent = debate ? 'Solkajen · Tower meeting' : 'Solkajen · Neighbours'
-    box('privacy').textContent = debate
-      ? 'Hear two sides of the proposal before you vote. AI uses the subject and past decisions. Your saved game stays on this device.'
-      : 'AI uses the situation, friendships and tone to write a reply. Names and your saved game stay on this device.'
-    box('leave').textContent = debate ? 'Back to the vote' : 'Back to the conversation'
-    lining.textContent = demo && !debate ? player.LiningLabel() : ''
+    const facts = debate ? null : JSON.parse(player.VoiceContext())
+    const story = direct && !debate
+    box('byline').textContent = debate ? 'Solkajen · Tower meeting' : 'Solkajen · Floor ' + facts.floor
     box('speaker').textContent = player.VoiceName()
-    box('situation').textContent = player.VoiceDetail()
-    ask.removeAttribute('aria-disabled')
-    ask.textContent = debate ? 'Hear both sides' : scene.startsWith('shifts:') ?
-      'How are the new hours working out?' : first
-    box('answer').textContent = box('source').textContent = ''
-    const prior = history.get(scene)
-    reply = prior?.day === day() ? prior.data : null
-    saved = Boolean(reply)
-    box('privacy').hidden = saved
-    if (reply) speak(false)
-    if (dialog.open) {
-      if (!reply) {
-        box('source').textContent = 'The flat is quieter now. Ask how it feels.'
-        ask.textContent = 'What’s on your mind now?'
+    box('situation').textContent = story ? '' : player.VoiceDetail()
+    leave.textContent = debate ? 'Back to the vote' : 'Back to the conversation'
+    lining.textContent = demo && !debate ? player.LiningLabel() : ''
+    lining.hidden = !lining.textContent
+    box('question').textContent = box('follow').textContent = box('opening').textContent = ''
+    box('answer').textContent = direct ? '…' : player.VoiceLocal()
+    ask.hidden = debate
+    let moment
+    if (story) {
+      if (today !== facts.day) { turns.clear(); today = facts.day }
+      const key = identity + ':' + facts.metToday + ':' + facts.tonight
+      const turn = turns.get(key) || 0
+      turns.set(key, turn + 1)
+      moment = pickMoment(facts, turn)
+      box('opening').textContent = '“' + moment.opening
+      answer = '…'
+      ask.textContent = moment.question
+      ask.onclick = () => {
+        box('question').textContent = moment.question
+        box('follow').textContent = answer
+        ask.hidden = true
+        leave.focus()
       }
-      ask.focus()
-    } else dialog.showModal()
+    } else if (!debate) {
+      // Alva's introductory visit and soundproofing never send a request.
+      ask.textContent = 'Ask more'
+      ask.onclick = () => open(true)
+    }
+    if (dialog.open) (debate ? leave : ask).focus()
+    else dialog.showModal()
     dialog.scrollTop = 0
+    if (direct) listen(identity, moment)
   }
 }

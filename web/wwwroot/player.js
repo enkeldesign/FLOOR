@@ -128,6 +128,7 @@ function run(player, example) {
     }
   }
   const dialogue = document.querySelector('#dialogue')
+  document.querySelector('#chat-help').hidden = !pilot
   const openVoice = pilot && voices(player, dialogue, demo)
   if (demo) {
     document.querySelector('#transfer').hidden = true
@@ -177,7 +178,7 @@ function run(player, example) {
     const button = event.target.closest('button')
     if (!button || button.closest('#transfer')) return
     const { action, room } = button.dataset
-    if (action === 'voice' && pilot) { openVoice(); return }
+    if (action === 'voice' && pilot) { openVoice(true); return }
     if (action === 'access') {
       textMode = !textMode
       changeMode(textMode)

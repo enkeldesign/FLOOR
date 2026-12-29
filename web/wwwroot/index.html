@@ -49,6 +49,7 @@
         </ul>
         <p>Build a lobby, then choose your rooms. Homes and businesses pay rent. Shops and cafés also earn money from visitors. Long lift queues lower happiness. The books close at midnight. Earn one idea per profitable day to spend in Plans. Each row has two designs. Unlock the first to reach the second.</p>
         <p>From 10:00, check Tower for a neighbour’s proposal. Review either choice before confirming. You can pass for free. Only your decision changes the tower.</p>
+        <p id="chat-help" hidden>Ask more and Debate can look up extra dialogue online. Names and saved games stay on this device. You can still chat offline.</p>
         <p id="offline">You can play as long as this page stays open.</p>
         <p id="save-help">Your tower is saved in this browser. Time stops when you leave.</p>
       </details>
@@ -73,7 +74,7 @@
       <section><h2>People</h2><ul id="people"></ul></section>
     </div>
   </main>
-  <dialog id="dialogue" aria-labelledby="speaker" aria-describedby="situation source answer privacy">
+  <dialog id="dialogue" aria-labelledby="speaker" aria-describedby="situation speech">
     <div class="window">
       <img src="./window.svg" width="70" height="76" alt="">
       <div>
@@ -83,12 +84,10 @@
     </div>
     <div class="conversation">
       <p id="situation"></p>
-      <div role="status" aria-atomic="true">
-        <p id="source"></p>
-        <p id="answer"></p>
-      </div>
-      <p id="privacy">AI can help tell this story. Your neighbours’ names and your saved game stay on this device.</p>
-      <button id="ask" type="button" autofocus>What’s on your mind?</button>
+      <p class="quote" id="speech"><span id="opening"></span><span id="answer" role="status"></span></p>
+      <p id="question"></p>
+      <p class="quote" id="follow" role="status"></p>
+      <button id="ask" type="button" autofocus>Ask more</button>
       <button id="line-home" type="button" hidden></button>
       <button id="leave" type="button">Back to the conversation</button>
     </div>
