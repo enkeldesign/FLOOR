@@ -8,7 +8,7 @@
   "scripts": {
     "generate": "node tools/contracts.ts",
     "check": "tsc --noEmit && node tools/contracts.ts --check",
-    "test": "node --test --test-concurrency=1 --test-timeout=30000 tests/worker/*.test.ts tests/lantern.test.js",
+    "test": "node --test --test-concurrency=1 --test-timeout=30000 tests/worker/*.test.ts tests/lantern.test.js tests/conversations.test.js",
     "dev": "wrangler dev --env dev --local",
     "dry": "node tools/prepare.ts dry"
   },

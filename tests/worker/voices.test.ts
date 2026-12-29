@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { Miniflare,convertV4MiniflareOptions } from "miniflare";
+import { moments } from "../../web/wwwroot/moments.js";
 import pilot from "../../worker/voices/index.js";
 import { gemma } from "../../worker/src/models.ts";
 
@@ -17,9 +18,10 @@ test("voice scenes share actual Workers Free capacity, deduplicate and validate 
   t.mock.method(Date,"now",()=>time);
   const local="https://enkeldesign.github.io";
   const valid={topic:"noise",line:"I hear every chair.",wish:"Just a little quiet."};
-  let calls=0, output:any=valid, reported=gemma+"-external";
+  let calls=0, output:any=valid, reported=gemma+"-external", lastPrompt="";
   const env = {DB:db,AI:{async run(model:string,inputs:any,options:any) {
     calls++;
+    lastPrompt=inputs.messages[1].content;
     assert.equal(model,gemma);
     assert.deepEqual(options.gateway,{id:"floor-stories-dev",cacheTtl:300,collectLog:false});
     assert.equal(inputs.response_format.type,"json_schema");
@@ -128,6 +130,31 @@ test("voice scenes share actual Workers Free capacity, deduplicate and validate 
     const scene="pads:"+Math.floor(i/3)+":"+(i%3);
     assert.equal((await direct(scene)).status,502);
     assert.equal((await direct(scene)).status,429);
+  }
+  const chat=(scene:string)=>pilot.fetch(new Request("https://voices.test/v3/voice",{
+    method:"POST",headers:{Origin:local,"Content-Type":"text/plain","Content-Length":String(scene.length)},body:scene
+  }),env);
+  const oldCount=calls;
+  for(const scene of ["noise:0:1","visit:0:1:0","bird:4:1:0","bird:0:6:0","bird:0:1:3","bird:0:1:0:Sven",
+    "bird:0:1:0\n","constructor:0:1:0","__proto__:0:1:0","Sven runs a shop"])
+    assert.equal((await chat(scene)).status,400);
+  assert.equal(calls,oldCount);
+  for(const [topic,parts] of Object.entries(moments)){
+    time+=65000;
+    const scene=topic+":2:5:0";
+    output={topic,line:"I had a change of heart.",wish:"My dad would love it."};
+    assert.equal((await chat(scene)).status,200,topic);
+    assert.ok(lastPrompt.includes(parts[1]),topic);
+    assert.match(lastPrompt,/evening/);
+    assert.doesNotMatch(lastPrompt,/[{}]|undefined|Sven|Malte|floor [0-9]|small thing you notice/);
+    if(topic==="bird") assert.match(lastPrompt,/wind-up bird.*person behind the counter/);
+    assert.deepEqual(await (await chat(scene)).json(),{...output,source:"saved",scene});
+  }
+  assert.equal(calls,oldCount+Object.keys(moments).length);
+  for(const line of ["The river mist brushes my face.","As an AI I can help.","My friend is {peer}.","What is it?"]){
+    time+=65000;
+    output={topic:"desk",line,wish:"My favourite sandwich."};
+    assert.equal((await chat("desk:0:0:1")).status,502);
   }
 });
 

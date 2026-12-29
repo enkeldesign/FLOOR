@@ -1,5 +1,7 @@
-// Dev-only, fixed scenes. Standalone so Cloudflare's editor and Wrangler deploy the same module.
+// Fixed scenes. Run node tools/bundle-voices.mjs for the single-file editor.
 // @ts-check
+import { moments } from '../../web/wwwroot/moments.js'
+
 const model = '@cf/google/gemma-4-26b-a4b-it'
 const gateway = 'floor-stories-dev'
 const client = 'https://enkeldesign.github.io'
@@ -71,11 +73,10 @@ function opposite(yes,no) {
   return a.length >= 5 && b.length >= 5 && a !== b
 }
 const memories = ['', 'You made a friend here today. Let that colour your reply.', 'You have a friend here already.']
-const styles = ['Shy and sparing with words.', 'Warm, alert to small sounds and smells.', 'Dry, self-deprecating humour.']
+const styles = ['Shy and sparing with words.', 'Warm and quick to notice people.', 'Dry, self-deprecating humour.']
 
-/** @param {unknown} value @param {string} topic */
-function valid(value, topic) {
-  const debate = Object.hasOwn(proposals, topic)
+/** @param {unknown} value @param {string} topic @param {boolean} debate */
+function valid(value, topic, debate) {
   if (!value || typeof value !== 'object' || Object.keys(value).length !== (debate ? 4 : 3) ||
       (debate && (!('lean' in value) || (value.lean !== 'back' && value.lean !== 'pass'))) ||
       !('topic' in value && 'line' in value && 'wish' in value) || value.topic !== topic) return false
@@ -83,19 +84,54 @@ function valid(value, topic) {
     ? opposite(value.line,value.wish) : opposite(value.wish,value.line))) return false
   return value.line !== value.wish && [value.line, value.wish].every(line =>
     typeof line === 'string' && line.trim().length >= 5 && line.length <= 160 && !line.includes('?') &&
-    !/\b(?:what(?:['’]?s| is) on (?:your|my) mind|what would make (?:your|my) day better)\b/i.test(line) &&
+    !/\b(?:ai|gemma|what(?:['’]?s| is) on (?:your|my) mind|what would make (?:your|my) day better)\b/i.test(line) &&
     /\b(?:i|the|my|a|an|we|you|to|is|it|this|that|some|would|could|me|just|our|for|and|with|on|of|if|here|at|like|there|from|when|please)\b/i.test(line) &&
-    !/[<>åäö\d\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]|https?:|www\.|\b(?:kr|kronor|sek)\b/iu.test(line))
+    !/[<>{}åäö\d\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069]|https?:|www\.|\b(?:kr|kronor|sek)\b/iu.test(line))
 }
 
+// Keep accepting the old shape for installations that have not reloaded yet.
 /** @param {keyof typeof scenes} topic @param {number} memory @param {number} style */
 function prompt(topic, memory, style) {
+  return dialogue(topic,
+    'Speak as a neighbour in Solkajen, in conversational British English. Short first-person statements. No questions, names, figures, commands or invented building changes. Return JSON only.',
+    [scenes[topic],memories[memory],styles[style],
+      'In line, tell the caretaker something specific about your routine here. In wish, share a plan with a personal reason. Avoid weather and scenery.'].join(' '))
+}
+
+const voices = [
+  'Dry humour, few words.', 'Enthusiastic, always making plans.', 'A little shy, willing to confide.',
+  'Practical, fond of small rituals.', 'Sociable, easily amused.', 'A straight face and an unexpected last word.'
+]
+const angles = ['Admit a small mishap.', 'Let slip a private motive.', 'Share a detail that would surprise a friend.']
+const periods = ['morning', 'afternoon', 'evening', 'night']
+
+/** @param {keyof typeof moments} topic */
+function anonymousOpening(topic) {
+  return moments[topic][0]
+    .replace(/ on floor \{(?:floor|cafe|shop|garden|junction|destinationFloor|library)\}/g,'')
+    .replace(/\{friend\}/g,'my friend').replace(/\{peer\}/g,topic === 'landing' ? 'my neighbour' : 'a colleague')
+    .replace(/\{clerk\}/g,'the person behind the counter').replace(/\{regular\}/g,'a regular')
+    .replace(/\{wait\}/g,'several').replace(/\{destination\}/g,'the next landing')
+}
+
+/** @param {keyof typeof moments} topic @param {number} period @param {number} style @param {number} angle */
+function momentPrompt(topic, period, style, angle) {
+  return dialogue(topic,
+    'Chat with the caretaker of Solkajen in everyday British English. Speak as one person in both replies. Keep each under eighteen words. No names, numbers, commands, questions, weather, scenery or invented building changes. Return JSON only.',
+    ['It is '+periods[period]+'.',voices[style],angles[angle],
+      'You have already said: “'+anonymousOpening(topic)+'”',
+      'In line, continue that exact story with a specific action or reason. Do not repeat the opening or give away the answer yet.',
+      'The caretaker then asks: “'+moments[topic][1]+'”',
+      'In wish, answer that question directly with a new personal detail. Keep the two lines consistent.'].join(' '))
+}
+
+/** @param {string} topic @param {string} system @param {string} user */
+function dialogue(topic, system, user) {
   const part = {type:'string', maxLength:160}
   return {
     messages: [
-      {role:'system',content:'You live or work in Solkajen, a tower by the river. Speak in the first person, in natural British English. Write two different short statements, up to twenty words each. No questions. Do not invent building facts, names, figures, money, decisions or instructions. Return JSON only.'},
-      {role:'user',content:[scenes[topic],memories[memory],styles[style],
-        'Set topic to '+topic+'. In line, describe one small thing you notice right now and how it feels. In wish, say what you would like to happen next, related to that detail.'].join(' ')}
+      {role:'system',content:system},
+      {role:'user',content:user+' Set topic to '+topic+'.'}
     ],
     stream:false, max_tokens:192, chat_template_kwargs:{enable_thinking:false},
     response_format:{type:'json_schema',json_schema:{name:'neighbour',strict:true,schema:{
@@ -113,30 +149,37 @@ async function handle(request, env) {
   /** @param {number} status @param {object} [data] */
   const reply = (status, data={source:'local'}) => Response.json(data,{status,headers})
   if (url.pathname === '/health' && request.method === 'GET')
-    return reply(200,{pilot:4,debate:2,language:'en-GB',dailyLimit:'provider',ready:!!env.DB && !!env.AI})
+    return reply(200,{pilot:5,debate:2,language:'en-GB',dailyLimit:'provider',ready:!!env.DB && !!env.AI})
   const debate = url.pathname === '/v2/director'
-  if ((!debate && url.pathname !== '/v2/voice') || url.search) return reply(404)
+  const story = url.pathname === '/v3/voice'
+  if ((!debate && !story && url.pathname !== '/v2/voice') || url.search) return reply(404)
   if (request.headers.get('Origin') !== client) return reply(403)
   if (request.method !== 'POST' || request.headers.get('Content-Type')?.split(';')[0] !== 'text/plain') return reply(415)
   if (!env.DB || !env.AI) return reply(503)
   const length = Number(request.headers.get('content-length'))
   if (!Number.isInteger(length) || length < 5 || length > 24) return reply(400)
   const scene = await request.text()
-  const match = /^([a-z]+):([0-2]):([0-2])$/.exec(scene)
-  if (!match || !Object.hasOwn(debate ? proposals : scenes,match[1])) return reply(400)
+  const match = (story ? /^([a-z]{3,10}):([0-3]):([0-5]):([0-2])$/ : /^([a-z]+):([0-2]):([0-2])$/).exec(scene)
+  if (!match || !Object.hasOwn(story ? moments : debate ? proposals : scenes,match[1])) return reply(400)
   const topic = match[1]
   const memory = Number(match[2]), style = Number(match[3])
-  const inputs = debate
-    ? directorPrompt(/** @type {keyof typeof proposals} */ (topic), memory, style)
-    : prompt(/** @type {keyof typeof scenes} */ (topic), memory, style)
-  const key = (debate ? 'gm:2:' : 'en:2:') + scene
+  const hook = /** @type {keyof typeof moments} */ (topic)
+  const inputs = story
+    ? momentPrompt(hook, memory, style, Number(match[4]))
+    : debate ? directorPrompt(/** @type {keyof typeof proposals} */ (topic), memory, style)
+      : prompt(/** @type {keyof typeof scenes} */ (topic), memory, style)
+  const key = (story ? 'en:3:' : debate ? 'gm:2:' : 'en:2:') + scene
+  /** @param {{line:string,wish:string}} data */
+  const acceptable = data => valid(data,topic,debate) && (!story ||
+    [data.line, data.wish].every(line => line.trim() !== anonymousOpening(hook) &&
+      !/\b(?:dust mote|river mist|golden speck|I wish|as a language model)\b/i.test(line)))
   const db = env.DB
   const now = Math.floor(Date.now()/1000), day = Math.floor(now/86400)
   const previous = await db.prepare('SELECT answer,started FROM floor_voice_v1 WHERE day=? AND scene=?')
     .bind(day,key).first()
   if (previous?.answer) {
     const saved = JSON.parse(String(previous.answer))
-    return valid(saved,topic) ? reply(200,{source:'saved',scene,...saved}) : reply(502)
+    return acceptable(saved) ? reply(200,{source:'saved',scene,...saved}) : reply(502)
   }
   if (previous && Number(previous.started) > now-windowSeconds) return reply(429)
   // One atomic claim per scene. A failed or interrupted claim can be retried
@@ -161,7 +204,7 @@ async function handle(request, env) {
   const content = choice?.message?.content ?? result.response
   const parsed = typeof content === 'string' ? JSON.parse(content) : content
   const data = debate ? orderDebate(parsed) : parsed
-  if (!valid(data,topic)) return reply(502)
+  if (!acceptable(data)) return reply(502)
   await db.batch([
     db.prepare('UPDATE floor_voice_v1 SET answer=? WHERE day=? AND scene=? AND started=? AND answer IS NULL')
       .bind(JSON.stringify(data),day,key,now),

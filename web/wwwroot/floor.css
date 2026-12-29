@@ -193,13 +193,23 @@ button {
 .window p { color: var(--gold); font-size: .8rem; font-weight: 700; text-transform: uppercase; letter-spacing: .07em; }
 #speaker { font-size: 1.55rem; line-height: 1.3; color: var(--paper); }
 .conversation { padding: clamp(1rem, 5vw, 1.5rem); }
-#situation { font-weight: 620; }
-#source:not(:empty), #privacy { padding-top: .75rem; font-size: .925rem; color: #435856; }
-#answer:not(:empty) { padding-top: .25rem; font: 1.3rem/1.45 Georgia, serif; }
-.conversation button { display: block; width: 100%; }
-#ask { margin: 1.25rem 0 .65rem; background: var(--pine); color: white; }
-#ask[aria-disabled=true] { cursor: progress; background: #425f5e; }
-#line-home { background: var(--gold); margin-bottom: .65rem; }
+#situation:not(:empty) { font-weight: 620; padding-bottom: .65rem; }
+.quote { font: clamp(1.075rem, 5vw, 1.3rem)/1.45 Georgia, serif; }
+#dialogue #question:not(:empty) {
+  margin: 1rem 0 0 auto;
+  padding: .5rem .85rem;
+  width: fit-content;
+  max-width: 90%;
+  border-radius: 1rem 1rem .15rem 1rem;
+  background: #dcece1;
+  color: #124e44;
+  font-weight: 650;
+}
+#follow:not(:empty) { padding-top: .75rem; }
+.conversation button { display: block; width: 100%; margin-top: .65rem; }
+#ask, #ask[hidden] ~ #leave { background: var(--pine); color: white; }
+#ask, #ask[hidden] + #line-home, #ask[hidden] + #line-home[hidden] + #leave { margin-top: 1.15rem; }
+#line-home { background: var(--gold); }
 
 #rush {
   background: var(--gold);
