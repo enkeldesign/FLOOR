@@ -35,7 +35,7 @@ namespace Floor.Simulation
         private const int ArchiveLimit = 48;
         private readonly List<FormerNeighbour> former = new List<FormerNeighbour>();
         public IReadOnlyList<FormerNeighbour> Former => former;
-        public static string Address(int id) => $"floor {id / 2} {(id % 2 == 0 ? "west" : "east")}";
+        public static string Address(int id) => $"floor {id / 2} {(id % 2 == 0 ? "left" : "right")}";
         public int Occupants(int home)
         {
             int n = 0;

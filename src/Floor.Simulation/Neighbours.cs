@@ -223,6 +223,9 @@ namespace Floor.Simulation
                 if (rooms[id].Kind != kind) continue;
                 int distance = Math.Abs(p.Height / 4 - id / 2) * 10
                     + (p.Wing == id % 2 ? 0 : 3) + ((7 * id + p.Id + Day) % 5);
+                if (p.Preference == Priority.Quiet) distance += rooms[id].Noise;
+                if (p.Preference == Priority.Company && p.FriendId != 0 &&
+                    people.Exists(friend => friend.Id == p.FriendId && friend.Target == id)) distance -= 40;
                 if (distance < score) { score = distance; best = id; }
             }
             if (best < 0) return false;
@@ -326,8 +329,6 @@ namespace Floor.Simulation
                     if (!Visit(p, RoomKind.Library)) Visit(p, RoomKind.Garden);
                     return;
                 }
-                if (p.Preference == Priority.Quiet && Visit(p, RoomKind.Library)) return;
-                if (p.Preference == Priority.Company && Visit(p, RoomKind.Cafe)) return;
                 if ((p.Id + Day) % 3 == 0 && Visit(p, RoomKind.Library)) return;
                 if ((p.Id + Day) % 4 == 0 && Visit(p, RoomKind.Garden)) return;
                 if (!Visit(p, RoomKind.Cafe) && !Visit(p, RoomKind.Garden)) Visit(p, RoomKind.Library);

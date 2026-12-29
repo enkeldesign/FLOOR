@@ -56,7 +56,7 @@ namespace Floor.Simulation
         {
             if (p.Savings < price || p.Visitor) return p.Savings >= price;
             if (p.CuttingBack) return false;
-            int reserve = p.Preference == Priority.Affordable ? 65 : 10;
+            int reserve = p.Preference == Priority.Affordable ? 35 : 10;
             return p.Savings - price + p.Accrued / 100 >= LivingCosts + reserve +
                 (p.Resident ? rooms[p.HomeId].Revenue / Math.Max(1, Occupants(p.HomeId)) : OutsideRent);
         }
