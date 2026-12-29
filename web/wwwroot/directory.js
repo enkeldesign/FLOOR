@@ -2,12 +2,39 @@ const byId = id => document.getElementById(id)
 const write = (node, text) => { if (node.textContent !== text) node.textContent = text }
 const normal = text => text.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').trim()
 
-// Keep a face stable as the lift moves, the list filters or a neighbour leaves.
-// The first eight portraits belong to the first eight arrivals.
-export function portrait(node, id) {
-  const tile = (id - 1) % 64
+// Cast the characters in Neighbours.cs. Tiles run left to right from zero
+// in portraits.webp. The first 64 arrivals use every illustration once.
+const cast = [
+  {
+    names: ['Alva', 'Inez', 'Asha', 'Liv', 'Noor', 'Linn', 'Saga', 'Hana', 'Selma', 'Rosa', 'Tuva'],
+    tiles: [0, 3, 5, 6, 10, 12, 8, 14, 17, 19, 20,
+            24, 28, 26, 44, 33, 35, 37, 39, 40, 42, 50,
+            48, 52, 53, 55, 57, 59, 61, 63]
+  },
+  {
+    names: ['Jamal', 'Sven', 'Malte', 'Ebbe', 'Yusuf', 'Oskar', 'Tage', 'Eli', 'Amin', 'Nils'],
+    tiles: [1, 4, 11, 9, 13, 15, 16, 21, 18, 23,
+            25, 29, 32, 34, 36, 38, 51, 43, 45, 47,
+            49, 54, 56, 58, 60, 31]
+  },
+  {
+    names: ['Lo', 'Kim', 'Sam'],
+    tiles: [2, 7, 27, 41, 30, 62, 22, 46]
+  }
+]
+const castSize = cast.reduce((size, group) => size + group.names.length, 0)
+
+// Use the original arrival ID even after someone moves out or the list is
+// filtered. A repeated first name gets a different face on the next pass.
+export function portrait(node, id, name) {
+  const first = name.split(' ')[0]
+  const group = cast.find(entry => entry.names.includes(first))
+  const pass = Math.floor((id - 1) / castSize)
+  const index = group ? pass * group.names.length + group.names.indexOf(first) : id - 1
+  const count = group?.tiles.length ?? 64
+  const tile = group ? group.tiles[index % count] : index % count
   node.style.backgroundPosition = (tile % 8) * 100 / 7 + '% ' + Math.floor(tile / 8) * 100 / 7 + '%'
-  node.classList.toggle('reverse', (id - 1) % 128 >= 64)
+  node.classList.toggle('reverse', Math.floor(index / count) % 2 === 1)
 }
 
 export function directory(player, draw) {
@@ -39,7 +66,7 @@ export function directory(player, draw) {
     const face = document.createElement('span')
     face.className = 'portrait'
     face.setAttribute('aria-hidden', 'true')
-    portrait(face, p.id)
+    portrait(face, p.id, p.name)
     const label = document.createElement('span')
     const name = document.createElement('strong')
     const details = document.createElement('span')

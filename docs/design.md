@@ -63,7 +63,7 @@ The [city](../src/Floor.Simulation/City.cs) sends an architect, a fire inspector
 
 ## Neighbours and growth
 
-The web player’s People panel has an inline list with 64 recurring portraits linked to stable person IDs. Search by name, occupation or floor. Expand any entry to find their activity, savings, friendships, memories and conversation. The portrait stays with the person in the conversation. All names and portraits stay on the device.
+The web player’s People panel has an inline list with 64 recurring portraits. Each first name has a set of illustrations. A neighbour’s original arrival ID selects one, so two neighbours with the same first name can look different. Search by name, occupation or floor. Expand any entry to find their activity, savings, friendships, memories and conversation. The portrait stays with the person in the conversation and when reopening a save. All names and portraits stay on the device.
 
 **Talk** pauses the simulation and selects a topic from the selected person's current activity, housing conditions and social history. **Neighbours** suggests one eligible neighbour. Proximity, roles and the existing pairs in this tower influence the suggestion. Each person can have one reciprocal friend. An introduction rechecks the pair and day, creates two memories and can make tomorrow’s paper. Leaving ends the active link. The [optional dialogue pilot](stories.md) can write the two lines a player hears.
 

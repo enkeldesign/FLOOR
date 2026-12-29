@@ -134,9 +134,10 @@ export function voices(player, dialog, demo) {
     const face = dialog.querySelector('.portrait')
     face.hidden = debate
     dialog.querySelector('img').hidden = !debate
-    if (!debate) portrait(face, facts.id)
+    const speaker = player.VoiceName()
+    if (!debate) portrait(face, facts.id, speaker)
     box('byline').textContent = player.TowerName() + (debate ? ' · Tower meeting' : ' · Floor ' + facts.floor)
-    box('speaker').textContent = player.VoiceName()
+    box('speaker').textContent = speaker
     box('situation').textContent = story ? '' : player.VoiceDetail()
     leave.textContent = debate ? 'Back to the vote' : 'Back to the conversation'
     lining.textContent = demo && !debate ? player.LiningLabel() : ''
