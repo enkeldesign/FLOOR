@@ -660,6 +660,19 @@ def open_house(browser, url):
     action("tab-2").tap()
     expect(page.locator(".resident")).to_have_count(102)
     expect(page.locator(".resident[aria-expanded=true]")).to_have_count(0)
+    # Check the real roster across both the 24-name and 64-portrait boundaries.
+    portraits = page.locator(".resident").evaluate_all("""rows => rows.map(row => {
+        const face = row.querySelector('.portrait')
+        const [x, y] = face.style.backgroundPosition.split(' ').map(p => Math.round(parseFloat(p) * 7 / 100))
+        return [row.querySelector('strong').textContent, y * 8 + x, face.classList.contains('reverse')]
+    })""")
+    assert {tile for _, tile, _ in portraits[:64]} == set(range(64))
+    assert len({(tile, flipped) for _, tile, flipped in portraits}) == 102
+    assert [(name, tile) for name, tile, _ in portraits[8:12]] == [
+        ("Malte Åberg", 11), ("Noor Ek", 10), ("Ebbe Ny", 9), ("Linn Lind", 12)]
+    for first in ("Malte", "Noor", "Ebbe", "Linn"):
+        tiles = [tile for name, tile, _ in portraits if name.startswith(first + " ")]
+        assert len(set(tiles)) == len(tiles) == 4, (first, tiles)
     page.locator("#find-person").fill("floor 12")
     expect(page.locator(".resident:visible").first).to_contain_text("Floor 12")
     selected = page.locator(".resident:visible").first
@@ -674,6 +687,14 @@ def open_house(browser, url):
     }""")
     action("talk").tap()
     expect(action("voice")).to_be_visible()
+    page.context.set_offline(True)
+    action("voice").tap()
+    expect(page.locator("#speaker")).to_have_text(selected.locator("strong").inner_text())
+    face = selected.locator(".portrait")
+    expect(page.locator("#dialogue .portrait")).to_have_attribute("style", face.get_attribute("style"))
+    expect(page.locator("#dialogue .portrait")).to_have_class(face.get_attribute("class"))
+    page.locator("#leave").tap()
+    page.context.set_offline(False)
     action("talk-back").tap()
     selected.tap()
     expect(page.locator("#profile")).to_be_hidden()
