@@ -148,7 +148,7 @@ def lantern_night(browser, url):
     expect(action("pause")).to_be_visible(timeout=20_000)
     expect(find("#lifts")).to_contain_text("6 places")
     expect(find("#rush")).to_be_hidden()
-    assert page.evaluate("!!localStorage.getItem('floor-stories.quay.v3')")
+    assert page.evaluate("!!localStorage.getItem('floor-stories.quay.v4')")
     assert page.evaluate("localStorage.getItem('floor-stories.tower.v5')") == "protected"
     assert page.evaluate("localStorage.getItem('floor-stories.tower.v4')") == "also protected"
     assert not errors, errors
@@ -204,6 +204,11 @@ def play(browser, url):
         return white > 25 && dark > white
     }"""):
         raise AssertionError("Missing visual label on the build button")
+    action("tab-stats").tap()
+    expect(page.locator("#average")).to_have_text("—")
+    page.locator('#directory-nav [aria-controls="places"]').tap()
+    expect(page.locator("#no-places")).to_contain_text("Build an office")
+    action("tab-0").tap()
     action("lobby").tap()
     expect(status).to_contain_text("Lobby")
     button("Pause").tap()
@@ -450,7 +455,7 @@ def community(browser, url):
     change("home-5")
     expect(person).to_contain_text("Home on Floor 2 right")
     assert page.evaluate("key => localStorage.getItem(key)", key) == legacy
-    assert page.evaluate("key => !!localStorage.getItem(key)", key.replace("v6", "v8"))
+    assert page.evaluate("key => !!localStorage.getItem(key)", key.replace("v6", "v9"))
     page.reload()
     action("pause").tap(timeout=20_000)
     action("access").tap()
@@ -608,6 +613,7 @@ def conversations(browser, url):
     expect(speaker).to_be_visible(timeout=20_000)
     legacy = (Path(__file__).parents[1] / "tests" / "Simulation" / "tower-v2.txt").read_text().strip()
     page.evaluate("""file => {
+        localStorage.removeItem('floor-stories.tower.v9')
         localStorage.removeItem('floor-stories.tower.v8')
         localStorage.removeItem('floor-stories.tower.v7')
         localStorage.removeItem('floor-stories.tower.v6')
@@ -624,11 +630,12 @@ def conversations(browser, url):
     page.goto(url + "gemma/")
     expect(speaker).to_be_visible(timeout=20_000)
     assert page.evaluate("localStorage.getItem('floor-stories.tower.v1')") == legacy
-    assert page.evaluate("!!localStorage.getItem('floor-stories.tower.v8')")
+    assert page.evaluate("!!localStorage.getItem('floor-stories.tower.v9')")
 
     # The last pre-English build takes precedence over a stale V2 copy.
     recent = (Path(__file__).parents[1] / "tests" / "Simulation" / "tower-v3.txt").read_text().strip()
     page.evaluate("""file => {
+        localStorage.removeItem('floor-stories.tower.v9')
         localStorage.removeItem('floor-stories.tower.v8')
         localStorage.removeItem('floor-stories.tower.v7')
         localStorage.removeItem('floor-stories.tower.v6')
@@ -842,10 +849,151 @@ def open_house(browser, url):
     expect(page.locator("#rooms button")).to_have_count(4, timeout=20_000)
     expect(page.locator('[data-room="room-5"]')).to_contain_text("Vacant")
     assert page.evaluate("localStorage.getItem('floor-stories.tower.v4')") == legacy
-    assert page.evaluate("!!localStorage.getItem('floor-stories.tower.v8')")
+    assert page.evaluate("!!localStorage.getItem('floor-stories.tower.v9')")
     assert not calls and not errors, (calls, errors)
     page.close()
     print("Open house, adaptive zoom, demo isolation and V4 upgrade passed.")
+
+
+def neighbourhood(browser, url):
+    page = game_page(browser, viewport={"width": 393, "height": 852}, is_mobile=True,
+                     has_touch=True, reduced_motion="reduce", service_workers="block")
+    errors, calls = [], []
+    page.on("pageerror", lambda exc: errors.append(str(exc)))
+    page.route("https://**/*", lambda route: (calls.append(route.request.url), route.abort()))
+    page.goto(url + "en/plans/gemma/?visit=1")
+    find = page.locator
+    action = lambda key: find(f'[data-action="{key}"]')
+    switch = lambda key: find(f'#directory-nav [aria-controls="{key}"]')
+    expect(action("tab-stats")).to_be_visible(timeout=20_000)
+    def fits():
+        assert find("#directory").evaluate("el => el.scrollWidth <= el.clientWidth + 1")
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        # A wrapping banner can change the stage height independently of
+        # window.resize. A stretched picture puts the tabs behind the list.
+        if find("#city").is_visible():
+            page.wait_for_function("""() => {
+                const c = document.querySelector('#city')
+                return Math.abs(c.width / c.clientWidth * c.clientHeight - c.height) < 2
+            }""", timeout=3000)
+    def review(name):
+        # Only the disposable example, only in a pull request artifact.
+        if os.getenv("GITHUB_EVENT_NAME") == "pull_request" and browser.browser_type.name == "chromium":
+            page.screenshot(path=str(root / "review" / (name + ".png")))
+    action("tab-2").tap()
+    expect(find(".resident .mood")).to_have_count(102)
+    total = sum(int(n.strip("%")) for n in find(".resident .mood").all_text_contents())
+    review("people")
+    action("tab-stats").tap()
+    expect(switch("overview")).to_be_focused()
+    expect(find("#average")).to_have_text(f"{(total + 51) // 102}%")
+    expect(find("#sample")).to_contain_text("102 people")
+    expect(find("#travel")).to_contain_text("Average wait")
+    fits()
+    review("overview")
+    switch("places").tap()
+    expect(find(".place-row")).to_have_count(15)
+    expect(find(".place-row svg")).to_have_count(15)
+    assert len(set(find(".place-row svg path").evaluate_all("paths => paths.map(p => p.getAttribute('d'))"))) == 15
+    review("places")
+    find("#find-place").fill("cafe")
+    expect(find(".place-row:visible")).to_have_count(2)
+    for row in find(".place-row:visible .performance").all_text_contents():
+        assert int(row.split()[0]) * 21 == int(row.split()[3].replace(",", "")), row
+    find("#find-place").fill("floor 5")
+    firm = find(".place-row:visible")
+    expect(firm).to_have_count(1)
+    expect(firm).to_contain_text("Both wings")
+    expect(firm).to_contain_text("14/16 desks")
+    title = firm.locator("strong").inner_text()
+    firm.tap()
+    expect(find(".place-card:visible .quote")).to_contain_text("both")
+    lead = find(".place-lead:visible")
+    manager = lead.inner_text().split(" · ")[-1]
+    expect(lead).to_contain_text("Manager")
+    review("firm")
+    lead.tap()
+    person = find('.resident[aria-expanded="true"]')
+    expect(person).to_be_focused()
+    expect(person).to_contain_text(manager)
+    expect(person).to_contain_text(title)
+    expect(find("#workplaces")).to_contain_text("Manager")
+    fits()
+    review("manager")
+    find("#workplaces button").first.tap()
+    expect(find('.place-row[aria-expanded="true"]')).to_be_focused()
+    door = find(".place-card:visible .pair button").first
+    door.tap()
+    sign = find('[data-action^="place-"]')
+    expect(sign).to_be_focused()
+    expect(sign).to_contain_text(title)
+    review("door")
+    page.keyboard.press("Enter")
+    expect(find('.place-row[aria-expanded="true"]')).to_contain_text(title)
+    for w, h in [(852, 393), (320, 568)]:
+        page.set_viewport_size({"width": w, "height": h})
+        fits()
+        switch("overview").tap()
+        fits()
+        switch("places").tap()
+    review("small")
+    action("access").tap()
+    find("#find-place").fill("library")
+    library = find(".place-row:visible")
+    expect(library).to_have_count(1)
+    library.focus()
+    page.keyboard.press("Enter")
+    expect(find(".place-lead:visible")).to_contain_text("Volunteer host")
+    fits()
+    page.keyboard.press("Escape")
+    expect(switch("neighbours")).to_be_focused()
+    find("#find-person").fill(title)
+    expect(find(".resident:visible")).to_have_count(14)
+    switch("places").tap()
+    find("#find-place").fill("")
+    proposal = find(".place-row").filter(has_text="Proposal")
+    proposal.click()
+    find(".place-card:visible .proposal").click()
+    expect(action("tab-4")).to_have_attribute("aria-pressed", "true")
+    expect(find("#selection")).to_contain_text("The morning crush")
+    assert not calls and not errors, (calls, errors)
+    page.close()
+    print("Workplaces, manager and room links, till receipts, mood, overview and text mode passed.")
+
+    # A previous browser build selected a named tower, alongside another
+    # valid save in the default slot. Only the selected one should upgrade.
+    page = game_page(browser, viewport={"width": 320, "height": 568}, service_workers="block")
+    page.on("pageerror", lambda exc: errors.append(str(exc)))
+    folder = Path(__file__).resolve().parents[1] / "tests/Simulation"
+    legacy = (folder / "tower-v8.txt").read_text().strip()
+    other = (folder / "tower-v7.txt").read_text().strip()
+    key = "floor-stories.tower.v8.12345678-1234-1234-1234-123456789abc"
+    page.add_init_script(f"""if (!localStorage.getItem('{key}')) {{
+        localStorage.setItem('floor-stories.tower.v7', '{other}')
+        localStorage.setItem('{key}', '{legacy}')
+        localStorage.setItem('floor-stories.current.v8', '{key}')
+        localStorage.setItem('floor-stories.mode', 'text')
+    }}""")
+    find = page.locator
+    page.goto(url + "en/plans/gemma/?tower=1")
+    action("pause").click(timeout=20_000)
+    expect(find("#rooms")).to_contain_text("A cat asleep")
+    expect(find("#rooms")).to_contain_text("A shared table")
+    action("tab-2").click()
+    expect(find(".resident")).to_have_count(23)
+    switch("places").click()
+    names = find(".place-row strong").all_text_contents()
+    assert names == ["Café Copper", "Fjord Studio"], names
+    assert page.evaluate("key => !!localStorage.getItem(key)", key.replace("v8", "v9"))
+    assert not page.evaluate("localStorage.getItem('floor-stories.tower.v9')")
+    page.reload()
+    action("tab-2").click(timeout=20_000)
+    switch("places").click()
+    assert find(".place-row strong").all_text_contents() == names
+    assert page.evaluate("key => localStorage.getItem(key)", key) == legacy
+    assert not errors, errors
+    page.close()
+    print("V8 named tower, accessible interiors, upgraded identities and original saves passed.")
 
 
 if __name__ == "__main__":
@@ -862,6 +1010,7 @@ if __name__ == "__main__":
             print("Playing in", name, flush=True)
             with getattr(p, name).launch(executable_path=os.getenv(name.upper() + "_PATH")) as browser:
                 runtime_recovery(browser, f"http://127.0.0.1:{server.server_port}/{root.name}/")
+                neighbourhood(browser, f"http://127.0.0.1:{server.server_port}/{root.name}/")
                 community(browser, f"http://127.0.0.1:{server.server_port}/{root.name}/")
                 lantern_night(browser, f"http://127.0.0.1:{server.server_port}/{root.name}/")
                 open_house(browser, f"http://127.0.0.1:{server.server_port}/{root.name}/")

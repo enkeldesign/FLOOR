@@ -37,28 +37,58 @@
     <p class="inText" id="selection"></p>
     <div id="actions" role="group" aria-label="Actions"></div>
     <div id="directory" hidden>
-      <div class="find">
-        <input type="search" id="find-person" placeholder="Name, job or floor" aria-label="Find a person by name, job or floor" autocomplete="off">
-        <span id="matches" aria-live="polite"></span>
+      <div id="directory-nav" role="group" aria-label="Explore the tower">
+        <button type="button" aria-controls="neighbours" aria-pressed="true">Neighbours</button>
+        <button type="button" aria-controls="places" aria-pressed="false">Places</button>
+        <button type="button" aria-controls="overview" aria-pressed="false">Overview</button>
       </div>
-      <button id="whole-tower" hidden></button>
-      <ul id="residents" aria-label="People in the tower"></ul>
-      <div id="profile" hidden>
-        <p id="activity"></p>
-        <p id="household"></p>
-        <p id="wellbeing"></p>
-        <button id="life-open" aria-haspopup="dialog">Home &amp; work</button>
-        <p id="friend"></p>
-        <details id="circle" hidden>
-          <summary>Connections</summary>
-          <ul id="relations"></ul>
-          <button type="button" id="make-introduction" hidden></button>
+      <div id="places" hidden>
+        <div class="find">
+          <input type="search" id="find-place" placeholder="Place, host or floor" aria-label="Find a place by name, type, host or floor" autocomplete="off">
+          <span id="place-count" aria-live="polite"></span>
+        </div>
+        <p id="no-places" hidden></p>
+        <ul id="businesses" aria-label="Businesses and shared spaces"></ul>
+      </div>
+      <div id="overview" hidden>
+        <div class="mast">
+          <div><h2 id="overview-name"></h2><p id="overview-day"></p></div>
+          <div class="average"><strong id="average"></strong><span>Average happiness</span></div>
+        </div>
+        <p id="sample"></p>
+        <div id="moods"></div>
+        <div class="figures">
+          <h3>Life in the tower</h3><dl id="population"></dl>
+          <h3>On the move today</h3><dl id="travel"></dl>
+          <h3>Money today</h3><dl id="takings"></dl>
+        </div>
+      </div>
+      <div id="neighbours">
+        <div class="find">
+          <input type="search" id="find-person" placeholder="Name, job or floor" aria-label="Find a person by name, job or floor" autocomplete="off">
+          <span id="matches" aria-live="polite"></span>
+        </div>
+        <button id="whole-tower" hidden></button>
+        <p id="no-people" hidden></p>
+        <ul id="residents" aria-label="People in the tower"></ul>
+        <div id="profile" hidden>
+          <div id="workplaces"></div>
+          <p id="activity"></p>
+          <p id="household"></p>
+          <p id="wellbeing"></p>
+          <button id="life-open" aria-haspopup="dialog">Home &amp; work</button>
+          <p id="friend"></p>
+          <details id="circle" hidden>
+            <summary>Connections</summary>
+            <ul id="relations"></ul>
+            <button type="button" id="make-introduction" hidden></button>
+          </details>
+        </div>
+        <details id="past" hidden>
+          <summary>Past visitors and neighbours</summary>
+          <ul id="former"></ul>
         </details>
       </div>
-      <details id="past" hidden>
-        <summary>Past visitors and neighbours</summary>
-        <ul id="former"></ul>
-      </details>
     </div>
     <div class="inText">
       <p id="hint"></p>
@@ -68,6 +98,7 @@
         <ul>
           <li><kbd>P</kbd> pauses or resumes the game. <kbd>+</kbd> and <kbd>−</kbd> change the speed.</li>
           <li><kbd>1</kbd> to <kbd>6</kbd> open Build, Lifts, People, Cash, Tower or Plans.</li>
+          <li>Open People for neighbours, places and the tower overview. Select the stars to go straight to the overview.</li>
           <li>Use the left and right arrows to browse vacant rooms, people or tower pages. <kbd>Esc</kbd> takes you back.</li>
           <li>In picture view, press <kbd>Z</kbd> or choose Fit to keep the whole tower in view. Press again to zoom in. In detailed view the up and down arrows move the camera. <kbd>Home</kbd> and <kbd>End</kbd> take you to the lobby and the roof.</li>
         </ul>

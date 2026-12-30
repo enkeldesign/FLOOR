@@ -14,7 +14,8 @@ namespace Floor.Simulation
         // V6 appends the tower name and last response to a city visitor.
         // V7 separates addresses and appends the household ledger and recent departures.
         // V8 adds a bounded list of undirected relationships, each saved once.
-        private const int Version = 8;
+        // V9 adds two bytes per fitted room for its interior and organisation.
+        private const int Version = 9;
         private const int MaxBytes = 65536;
 
         public string Save()
@@ -94,6 +95,12 @@ namespace Floor.Simulation
                     w.Write(link.Other(p.Id)); w.Write((byte)link.Kind); w.Write((byte)link.Last);
                     w.Write((sbyte)link.Strength); w.Write(link.Since); w.Write(link.LastDay); w.Write(link.Ended);
                 }
+            }
+            foreach (var room in rooms)
+            {
+                if (room.Kind < RoomKind.Home) continue;
+                w.Write((byte)room.Style);
+                w.Write((byte)room.Sign);
             }
             w.Flush();
             // The file and offline slots retain their 64 KiB binary ceiling even
@@ -438,6 +445,19 @@ namespace Floor.Simulation
                 int friend = p.FriendId, since = p.MetDay;
                 p.FeatureFriend();
                 Check(friend == p.FriendId && since == p.MetDay);
+            }
+            for (int id = 2; id < rooms.Length; id++)
+            {
+                Room room = rooms[id];
+                if (room.Kind < RoomKind.Home) continue;
+                if (version < 9) { Furnish(id); continue; }
+                room.Style = reader.ReadByte();
+                room.Sign = reader.ReadByte();
+                Check(room.Style < 4 && room.Sign <= MaxFloor * 2 && (room.Sign == 0) == (room.Kind == RoomKind.Home));
+                if (room.Sign == 0) continue;
+                for (int i = 2; i < id; i++)
+                    if (rooms[i].Sign == room.Sign)
+                        Check(room.Kind == RoomKind.Office && rooms[i].Kind == RoomKind.Office && i == (id ^ 1));
             }
             CountQueue();
         }

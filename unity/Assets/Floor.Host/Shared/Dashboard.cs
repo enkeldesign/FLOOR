@@ -142,7 +142,12 @@ namespace Floor.Host
             T(Num(Tower.Cash)+" kr",a,my+9,Tower.Cash>999999 ? 15 : 17,Tower.Cash<0 ? 0xFFB7A1 : Paper,true);
             T("Lift queue",b,my-10,12,Fog);
             T(Tower.Waiting+" waiting",b,my+9,16,Tower.Waiting>3?Gold:Paper,true);
-            T("Rating",c,my-10,12,Fog);
+            T(ShowAccess ? "Overview" : "Rating",c,my-10,12,Fog);
+            if (ShowAccess && !restart)
+            {
+                Chevron(c+67,my-10,1,0,Gold);
+                Target("tab-stats","Tower overview · " + Tower.Stars + " out of 5 stars",x+w*.7f,54,w*.3f,head-54);
+            }
             for (int i=0;i<5;i++) Star(c+6+i*15,my+9,5.25f,i<Tower.Stars ? Gold:0x68817E);
             Target("tab-cash","Cash " + Num(Tower.Cash) + " kronor. View finances",x,54,w*.4f,head-54);
             Target("tab-lifts","Lift queue. " + Tower.Waiting + " waiting. View lifts",x+w*.4f,54,w*.3f,head-54);
@@ -182,7 +187,7 @@ namespace Floor.Host
                 Button("cancel","Keep tower",px,py+88,pw/2-4,48);
                 Button("confirm","Start over",px+pw/2+4,py+88,pw/2-4,48,Rust,White);
             }
-            else if (Tower.Top < 0 && tab < 3)
+            else if (Tower.Top < 0 && tab < 3 && !(ShowAccess && tab == 2))
             {
                 T(tab == 0 ? "A plot by the river" : tab == 1 ? "First lift included" : "All quiet for now",px,py+27,23,Dark,true);
                 string desc = tab == 0 ? "Build a lobby with a lift. Then choose what goes on each floor." :
@@ -307,8 +312,17 @@ namespace Floor.Host
             if (room >= 2)
             {
                 Room r = Tower.RoomAt(room/2,room%2);
-                T(Tower.Label(r.Kind),x,y+23,20,Dark,true);
-                T(Plan(room),x+w,y+23,14,Soft,false,1);
+                if (ShowAccess && r.Sign != 0 && !retiring)
+                {
+                    float width = w-103;
+                    R(x,y+3,width,42,Cream,10);
+                    Badge(r.Sign,x+19,y+24,1.26f);
+                    T(r.PlaceName,x+38,y+24,r.PlaceName.Length>16 ? 13 : 15,Pine,true);
+                    Chevron(x+width-12,y+24,1,0,Pine);
+                    Target("place-"+r.Sign,r.PlaceName+" · View "+Tower.Label(r.Kind).ToLowerInvariant(),x,y+2,width,44);
+                }
+                else T(Tower.Label(r.Kind),x,y+23,20,Dark,true);
+                T(Plan(room),x+w,y+23,13,Soft,false,1);
                 if (retiring)
                 {
                     Wrap("Remove this room? " + ClosureWarning(),x,y+58,w,14,4);
@@ -323,7 +337,7 @@ namespace Floor.Host
                         r.Kind == RoomKind.Office ? (Tower.Vacancies(room) == 1 ? "1 free desk" : Tower.Vacancies(room) + " free desks") :
                         r.Kind == RoomKind.Hotel ? (r.Ready ? r.Visits + " of " + Tower.Beds + " stays" : "Housekeeping due") :
                         r.Visits + " visits today";
-                    T("Upkeep " + Num(r.Cost) + " kr",x,y+76,13,Soft);
+                    T((r.Sign == 0 ? "" : Tower.Label(r.Kind) + " · ") + "Upkeep " + Num(r.Cost) + " kr",x,y+76,13,Soft);
                     Button("room-people", "People here · " + detail, x,y+84,w,44);
                 }
                 else
@@ -445,7 +459,7 @@ namespace Floor.Host
         {
             if (Tower.People.Count==0)
             {
-                if (ShowAccess && Tower.Former.Count > 0)
+                if (ShowAccess)
                 {
                     Target("former","Former neighbours",x,y,w,44);
                     return;

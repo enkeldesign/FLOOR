@@ -552,6 +552,18 @@ static void DirectorCases()
     var rush = Build(Office, Office, Home);
     Until(rush, 600);
     Require(rush.Case == CaseKind.Rush, "Offer flexible shifts after an observed rush");
+    var firm = rush.Places().Single();
+    Require(rush.Author == firm.Lead && rush.House(Tower.CaseCard).Text.Contains(firm.Name),
+        "The manager speaks for both offices");
+    var changed = Tower.Load(rush.Save());
+    int lead = changed.Author!.Id;
+    Ok(changed.MoveHome(lead, 4));
+    Ok(changed.TakeJob(lead, 3));
+    Require(changed.Pending, "The same manager can speak from the other wing");
+    Ok(changed.Build(Office, 2, 1));
+    Ok(changed.TakeJob(lead, 5));
+    Require(!changed.Pending && Tower.Load(changed.Save()).Places().Count == 2,
+        "A new employer cannot inherit a proposal from the old one");
     int morale = rush.Author!.Happiness;
     Ok(rush.Decide(rush.House(Tower.CaseCard).Action));
     Require(rush.People[0].Happiness == Math.Min(morale + 6, 100), "Paid cover helps staff immediately");
@@ -896,9 +908,62 @@ static void HouseholdBooks()
         tight.RoomAt(1, 0).LastRevenue == tenant.LastRent, "One tenant on a tight budget skips purchases without eviction");
 }
 
+static void Places()
+{
+    var t = Build(Office, Office, Cafe, Shop);
+    var firm = t.Places().Single(a => a.Kind == Office);
+    Require(firm.Addresses.SequenceEqual(new[] {2, 3}) && firm.Staff == 14 && firm.Lead == t.People[0] &&
+        t.RoomAt(1, 0).Style != t.RoomAt(1, 1).Style, "A shared company has distinct offices and one spokesperson");
+    Require(t.Places().Select(a => a.Sign).Distinct().Count() == 3, "The café and shop have their own signs");
+    Until(t, 900);
+    foreach (var a in t.Places())
+    {
+        Require(a.Lead != null && a.Addresses.Contains(a.Lead.WorkId) && !a.Lead.Visitor, "A manager is on payroll");
+        Require(a.Income == a.Addresses.Sum(id => t.RoomAt(id/2, id%2).Revenue) &&
+            a.Sales == a.Visits * Tower.Sale(a.Kind), "Count actual transactions and leases separately");
+    }
+    Require(t.Rename("Night market"), "Renamed");
+    var other = TowerTransfer.OpenFile(TowerTransfer.Capture(t));
+    Require(t.Save() == other.Save() && other.RoomAt(1, 1).PlaceName == firm.Name, "Portable and rename-safe");
+    Ok(other.Convert(1, 0));
+    var survivor = other.Places().Single(a => a.Kind == Office);
+    Require(survivor.Sign == firm.Sign && survivor.Staff == 7 && survivor.Lead?.WorkId == 3 &&
+        other.RoomAt(1, 0).Sign == 0, "One wing survives a conversion and a colleague takes over");
+    Ok(other.Remove(1, 1));
+    Require(!other.Places().Any(a => a.Kind == Office), "Closed businesses leave the directory");
+
+    foreach (var kind in new[] { Home, Office, Shop, Cafe })
+    {
+        var row = Build(kind, kind, kind, kind);
+        Require(Enumerable.Range(2, 4).Select(id => row.RoomAt(id/2, id%2).Style).Distinct().Count() == 4,
+            "The first four interiors of a kind all differ");
+    }
+    int combined = 0;
+    for (char c = 'A'; c <= 'Y'; c++)
+    {
+        var pair = new Tower();
+        Require(pair.Rename(c.ToString()), "Name a plot");
+        Ok(pair.Build(Lobby, 0));
+        Ok(pair.Build(Office, 1, 1));
+        string original = pair.RoomAt(1, 1).PlaceName;
+        Ok(pair.Build(Office, 1, 0));
+        Require(pair.RoomAt(1, 1).PlaceName == original, "The first tenant keeps its name");
+        if (pair.Places().Count == 1) combined++;
+    }
+    Require(combined == 20, "Four in five adjacent offices share a sign in either build order");
+    var old = Tower.Load(System.IO.File.ReadAllText(System.IO.Path.Combine(AppContext.BaseDirectory, "tower-v8.txt")).Trim());
+    Require(old.People.Count == 23 && old.People[0].LinkTo(4)?.Friendly == true &&
+        old.Places().All(a => a.Lead != null) && old.Save() == Tower.Load(old.Save()).Save(),
+        "The V8 roster, links and new furnishings survive upgrade");
+    var garden = Build(Garden);
+    Require(garden.Places().Single().Lead == null, "No imaginary host before anyone moves in");
+    Ok(garden.Build(Home, 1, 1));
+    Require(garden.Places().Single().Lead?.Resident == true && garden.Places().Single().Staff == 0, "Community host without a paid shift");
+}
+
 var tests = new (string Name, Action Run)[]
 {
-    (nameof(Connections), Connections), (nameof(Community), Community), (nameof(HouseholdBooks), HouseholdBooks), (nameof(CrowdedCommunity), CrowdedCommunity),
+    (nameof(Places), Places), (nameof(Connections), Connections), (nameof(Community), Community), (nameof(HouseholdBooks), HouseholdBooks), (nameof(CrowdedCommunity), CrowdedCommunity),
     (nameof(CityVisitors), CityVisitors), (nameof(DirectorCases), DirectorCases), (nameof(Innovations), Innovations),
     (nameof(Conversation), Conversation), (nameof(Letters), Letters), (nameof(Transfer), Transfer), (nameof(Construction), Construction), (nameof(Economy), Economy),
     (nameof(Snapshots), Snapshots), (nameof(Rush), Rush),

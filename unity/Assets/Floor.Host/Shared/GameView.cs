@@ -355,6 +355,7 @@ namespace Floor.Host
                 Status = Talking.Speaker.Name + ". " + ConversationText;
                 return;
             }
+            if (id == "meeting" && Tower.Pending) { Invoke("tab-4"); card = Tower.CaseCard; Status = ActiveCard.Title + ". " + ActiveCard.Text; return; }
             if (id == "city" && Tower.CityVisit) { Invoke("tab-4"); card = Tower.CityCard; Status = ActiveCard.Title + ". " + ActiveCard.Text; return; }
             if (id == "post") { Invoke("tab-4"); card = Tower.PostCard; Status = ActiveCard.Title + ". " + ActiveCard.Text; return; }
             if (reply != "")
@@ -539,7 +540,7 @@ namespace Floor.Host
             panelX = W - panelW;
             head = H < 425 ? 98 : 108;
             body = split ? Clamp(H - head, 242, 310) : Clamp(H * .32f, 246, 289);
-            if (ShowAccess && tab == 2 && (Tower.People.Count > 0 || Tower.Former.Count > 0))
+            if (ShowAccess && tab == 2)
                 body = split ? H - head : Clamp(H * .62f, 308, H - head - 122);
             panelY = split ? head : H - body;
             stageW = split ? panelX : W;

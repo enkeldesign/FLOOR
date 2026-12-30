@@ -57,7 +57,8 @@ namespace Floor.Simulation
             if (Pending || Day < nextCaseDay || Minute < 600 || Minute > 1140 || Minute % 60 != 0) return;
             int noisy = UnlinedHome();
             var resident = noisy < 0 ? null : Writer(p => p.HomeId == noisy);
-            var worker = !Flex && MaxWait >= 8 ? Writer(p => p.Role == RoomKind.Office) : null;
+            var team = !Flex && MaxWait >= 8 ? Writer(p => p.Role == RoomKind.Office) : null;
+            var worker = team == null ? null : Manager(rooms[team.WorkId].Sign);
             var baker = Writer(p => p.Role == RoomKind.Cafe && rooms[p.Origin].Visits >= 2);
             var host = Writer(p => p.FriendId > 0) ?? Writer(p => true);
             if (host == null) return;
@@ -95,6 +96,11 @@ namespace Floor.Simulation
         private void Revisit()
         {
             if (!Pending || StillRelevant(Author)) return;
+            Withdraw();
+        }
+
+        private void Withdraw()
+        {
             Note(Title(Case) + (Day > caseDay + 1 ? " closed without a vote." : " withdrawn as things changed."));
             ClearCase();
         }
@@ -126,7 +132,9 @@ namespace Floor.Simulation
             if (p == null) return new HouseCard("The Director", answerDay == 0 ?
                 "From 10:00, look out for letters from the people who live or work here. Each one stays open until the end of the next day." :
                 $"Day {answerDay} · {Outcome()}");
-            return new HouseCard(Title(Case), p.Name + " · " + Situation(p),
+            string byline = Case == CaseKind.Rush || Case == CaseKind.Baking
+                ? p.Name + " · " + rooms[p.WorkId].PlaceName : p.Name;
+            return new HouseCard(Title(Case), byline + " · " + Situation(p),
                 CaseKey + "-a", $"Back it · {Cost(Case)} kr", CaseKey + "-b", "Pass");
         }
 

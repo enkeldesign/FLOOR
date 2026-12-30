@@ -10,14 +10,14 @@ const canvas = document.querySelector('#city')
 const shortcuts = document.querySelector('#shortcuts')
 // Keep earlier versions intact for cached clients during the upgrade.
 const quay = new URL('.', location.href).pathname.endsWith('/quay/')
-let storageKey = quay ? 'floor-stories.quay.v3' : primary
+let storageKey = quay ? 'floor-stories.quay.v4' : primary
 const settings = quay ? 'floor-stories.quay.' : 'floor-stories.'
 const fitKey = settings + 'fit'
 function readSlot(key, suffix = '') {
   const value = load(key + suffix)
   if (value !== null) return value
-  if (quay) return load('floor-stories.quay.v2' + suffix) ?? load('floor-stories.quay.v1' + suffix)
-  for (const version of key === primary ? [7, 6, 5, 4, 3, 2, 1] : [7, 6]) {
+  if (quay) return load('floor-stories.quay.v3' + suffix) ?? load('floor-stories.quay.v2' + suffix) ?? load('floor-stories.quay.v1' + suffix)
+  for (const version of key === primary ? [8, 7, 6, 5, 4, 3, 2, 1] : [8, 7, 6]) {
     const old = load(key.replace(primary, 'floor-stories.tower.v' + version) + suffix)
     if (old !== null) return old
   }
@@ -65,7 +65,7 @@ function run(player, example) {
   let textMode = savedMode === 'text' || (!savedMode && matchMedia('(forced-colors: active)').matches)
   const personal = !demo && !quay
   if (personal) {
-    const keys = slots(), last = load(current) ?? upgraded(load('floor-stories.current.v7') ?? load('floor-stories.current'))
+    const keys = slots(), last = load(current) ?? upgraded(load('floor-stories.current.v8') ?? load('floor-stories.current.v7') ?? load('floor-stories.current'))
     const valid = key => player.InspectTower(readSlot(key) || '')
     storageKey = keys.includes(last) && valid(last) ? last : keys.find(valid) || primary
   }
@@ -121,6 +121,21 @@ function run(player, example) {
     draw()
   }
 
+  // Banners may wrap after a rotation or a font change. Keep the picture
+  // and its native controls in the same coordinate system when that happens.
+  function watchBanner(banner, property) {
+    function measure() {
+      const size = banner.offsetHeight + 'px'
+      if (stage.style.getPropertyValue(property) === size) return
+      stage.style.setProperty(property, size)
+      if (!stage.hidden && !textMode) resize()
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(banner)
+    return observer
+  }
+
   function frame(now) {
     if (!document.hidden) {
       const elapsed = now - lastFrame
@@ -149,10 +164,7 @@ function run(player, example) {
     player.Invoke('pause')
     player.Invoke('tab-1')
     tip.hidden = false
-    const measure = () => stage.style.setProperty('--rush', tip.offsetHeight + 'px')
-    measure()
-    tipObserver = new ResizeObserver(measure)
-    tipObserver.observe(tip)
+    tipObserver = watchBanner(tip, '--rush')
     tip.querySelector('button').onclick = () => {
       dismissTip()
       stage.querySelector('[data-action="pause"]')?.focus()
@@ -170,9 +182,6 @@ function run(player, example) {
       draw()
       openVoice()
     }
-    const measure = () => stage.style.setProperty('--demo', banner.offsetHeight + 'px')
-    measure()
-    new ResizeObserver(measure).observe(banner)
     if (openHouse) {
       banner.firstChild.textContent = 'Open house · Not saved '
       player.Invoke('pause')
@@ -180,6 +189,7 @@ function run(player, example) {
     } else {
       for (const id of ['lobby', 'build-2', 'build-5', 'tab-2', 'talk']) player.Invoke(id)
     }
+    watchBanner(banner, '--demo')
   }
   // Keep the original key untouched when upgrading older saves.
   if (snapshot && !player.InspectTower(snapshot)) {
@@ -250,6 +260,9 @@ function run(player, example) {
       manage(action === 'new-tower' ? 'new' : '')
       return
     }
+    if (action === 'tab-stats') { people.show('overview', true); return }
+    if (action === 'tab-2' && people.browsing()) { people.show('neighbours'); return }
+    if (action?.startsWith('place-')) { people.openPlace(Number(action.slice(6))); return }
     if (action === 'room-people') { people.forRoom(JSON.parse(player.Describe()).room); return }
     if (action === 'voice' && pilot) { openVoice(true); return }
     if (action === 'access') {
@@ -270,6 +283,14 @@ function run(player, example) {
     if (event.target.matches('input, summary, select') || event.defaultPrevented) return
     const key = event.key
     if (!shortcuts.checked && key !== 'Escape') return
+    if (people.browsing()) {
+      if (key === '3' || key === 'Escape') {
+        event.preventDefault()
+        people.show('neighbours', true)
+        return
+      }
+      if (key === 'ArrowLeft' || key === 'ArrowRight') return
+    }
     const camera = ['ArrowUp', 'ArrowDown', 'Home', 'End', 'z', 'Z'].includes(key)
     const pause = key === ' ' && event.target === document.body && !textMode
     if (!pause && !(camera && !textMode) &&
