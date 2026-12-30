@@ -869,6 +869,13 @@ def neighbourhood(browser, url):
     def fits():
         assert find("#directory").evaluate("el => el.scrollWidth <= el.clientWidth + 1")
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        # A wrapping banner can change the stage height independently of
+        # window.resize. A stretched picture puts the tabs behind the list.
+        if find("#city").is_visible():
+            page.wait_for_function("""() => {
+                const c = document.querySelector('#city')
+                return Math.abs(c.width / c.clientWidth * c.clientHeight - c.height) < 2
+            }""", timeout=3000)
     def review(name):
         # Only the disposable example, only in a pull request artifact.
         if os.getenv("GITHUB_EVENT_NAME") == "pull_request" and browser.browser_type.name == "chromium":
@@ -887,6 +894,7 @@ def neighbourhood(browser, url):
     switch("places").tap()
     expect(find(".place-row")).to_have_count(15)
     expect(find(".place-row svg")).to_have_count(15)
+    assert len(set(find(".place-row svg path").evaluate_all("paths => paths.map(p => p.getAttribute('d'))"))) == 15
     review("places")
     find("#find-place").fill("cafe")
     expect(find(".place-row:visible")).to_have_count(2)

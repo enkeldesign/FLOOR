@@ -121,6 +121,21 @@ function run(player, example) {
     draw()
   }
 
+  // Banners may wrap after a rotation or a font change. Keep the picture
+  // and its native controls in the same coordinate system when that happens.
+  function watchBanner(banner, property) {
+    function measure() {
+      const size = banner.offsetHeight + 'px'
+      if (stage.style.getPropertyValue(property) === size) return
+      stage.style.setProperty(property, size)
+      if (!stage.hidden && !textMode) resize()
+    }
+    measure()
+    const observer = new ResizeObserver(measure)
+    observer.observe(banner)
+    return observer
+  }
+
   function frame(now) {
     if (!document.hidden) {
       const elapsed = now - lastFrame
@@ -149,10 +164,7 @@ function run(player, example) {
     player.Invoke('pause')
     player.Invoke('tab-1')
     tip.hidden = false
-    const measure = () => stage.style.setProperty('--rush', tip.offsetHeight + 'px')
-    measure()
-    tipObserver = new ResizeObserver(measure)
-    tipObserver.observe(tip)
+    tipObserver = watchBanner(tip, '--rush')
     tip.querySelector('button').onclick = () => {
       dismissTip()
       stage.querySelector('[data-action="pause"]')?.focus()
@@ -170,9 +182,6 @@ function run(player, example) {
       draw()
       openVoice()
     }
-    const measure = () => stage.style.setProperty('--demo', banner.offsetHeight + 'px')
-    measure()
-    new ResizeObserver(measure).observe(banner)
     if (openHouse) {
       banner.firstChild.textContent = 'Open house · Not saved '
       player.Invoke('pause')
@@ -180,6 +189,7 @@ function run(player, example) {
     } else {
       for (const id of ['lobby', 'build-2', 'build-5', 'tab-2', 'talk']) player.Invoke(id)
     }
+    watchBanner(banner, '--demo')
   }
   // Keep the original key untouched when upgrading older saves.
   if (snapshot && !player.InspectTower(snapshot)) {
