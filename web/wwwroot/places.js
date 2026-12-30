@@ -80,7 +80,7 @@ function headline(a) {
   return plural(n, a.kind === 'Café' ? 'order' : 'sale') + ' · ' + kr(a.sales) + ' today'
 }
 
-export function places({ portrait, normal, address, openPerson, openRoom, openPlace }) {
+export function places({ portrait, normal, address, openPerson, openRoom, openPlace, meeting }) {
   const list = byId('businesses'), field = byId('find-place'), links = byId('workplaces')
   const rows = new Map()
   let selected = 0, lastLinks = ''
@@ -148,10 +148,13 @@ export function places({ portrait, normal, address, openPerson, openRoom, openPl
       door.onclick = () => openRoom(id)
       doors.append(door)
     }
-    card.append(lead, quote, figures, doors)
+    const proposal = node('button', 'proposal')
+    proposal.type = 'button'
+    proposal.onclick = meeting
+    card.append(lead, quote, proposal, figures, doors)
     li.append(button, card)
     list.append(li)
-    const row = { li, button, card, lead, quote, figures, performance, floor, location }
+    const row = { li, button, card, lead, quote, proposal, figures, performance, floor, location }
     rows.set(a.sign, row)
     return row
   }
@@ -162,7 +165,9 @@ export function places({ portrait, normal, address, openPerson, openRoom, openPl
       const person = t.people.find(p => p.id === a.lead)
       const title = person ? a.role + ' · ' + person.name : ''
       row.terms = normal([a.name, row.location.textContent, title].join(' '))
-      write(row.performance, headline(a))
+      write(row.performance, headline(a) + (a.proposal ? ' · Proposal' : ''))
+      row.proposal.hidden = !a.proposal
+      if (a.proposal) write(row.proposal, 'Review proposal · ' + a.proposal)
       if (row.speaker !== a.lead) {
         row.speaker = a.lead
         row.lead.hidden = row.quote.hidden = !person

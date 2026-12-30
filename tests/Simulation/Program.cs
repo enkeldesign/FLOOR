@@ -552,6 +552,9 @@ static void DirectorCases()
     var rush = Build(Office, Office, Home);
     Until(rush, 600);
     Require(rush.Case == CaseKind.Rush, "Offer flexible shifts after an observed rush");
+    var firm = rush.Places().Single();
+    Require(rush.Author == firm.Lead && rush.House(Tower.CaseCard).Text.Contains(firm.Name),
+        "The manager speaks for both offices");
     int morale = rush.Author!.Happiness;
     Ok(rush.Decide(rush.House(Tower.CaseCard).Action));
     Require(rush.People[0].Happiness == Math.Min(morale + 6, 100), "Paid cover helps staff immediately");

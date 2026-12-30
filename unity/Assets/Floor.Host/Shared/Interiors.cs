@@ -6,14 +6,19 @@ namespace Floor.Host
     {
         void Enamel(Room room, int x, int y)
         {
-            Disc(x,y+1,11,Frame,.55f);
-            Disc(x,y,10.5f,Paper);
-            Disc(x,y,9.3f,Signs.Colour(room.Sign));
-            if (unit < .35f) return;
-            var lines = Signs.Lines(room.Sign);
+            Badge(room.Sign,wx+x*unit,wy+y*unit,unit);
+        }
+
+        void Badge(int sign, float x, float y, float z)
+        {
+            Dot(x,y+z,11*z,Frame,.55f);
+            Dot(x,y,10.5f*z,Paper);
+            Dot(x,y,9.3f*z,Signs.Colour(sign));
+            if (z < .35f) return;
+            var lines = Signs.Lines(sign);
             for (int i=0; i<lines.Length; i+=4)
-                Stroke(x+(lines[i]-10)*.93f,y+(lines[i+1]-10)*.93f,
-                    x+(lines[i+2]-10)*.93f,y+(lines[i+3]-10)*.93f,1.9f,Paper);
+                L(x+(lines[i]-10)*.93f*z,y+(lines[i+1]-10)*.93f*z,
+                    x+(lines[i+2]-10)*.93f*z,y+(lines[i+3]-10)*.93f*z,1.9f*z,Paper);
         }
 
         // Anchor each home with a soft rug, a curtained window and a sofa.

@@ -850,6 +850,104 @@ def open_house(browser, url):
     print("Open house, adaptive zoom, demo isolation and V4 upgrade passed.")
 
 
+def neighbourhood(browser, url):
+    page = game_page(browser, viewport={"width": 393, "height": 852}, is_mobile=True,
+                     has_touch=True, reduced_motion="reduce", service_workers="block")
+    errors, calls = [], []
+    page.on("pageerror", lambda exc: errors.append(str(exc)))
+    page.route("https://**/*", lambda route: (calls.append(route.request.url), route.abort()))
+    page.goto(url + "en/plans/gemma/?visit=1")
+    find = page.locator
+    action = lambda key: find(f'[data-action="{key}"]')
+    switch = lambda key: find(f'#directory-nav [aria-controls="{key}"]')
+    expect(action("tab-stats")).to_be_visible(timeout=20_000)
+    def fits():
+        assert find("#directory").evaluate("el => el.scrollWidth <= el.clientWidth + 1")
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    def review(name):
+        # Only the disposable example, only in a pull request artifact.
+        if os.getenv("GITHUB_EVENT_NAME") == "pull_request" and browser.browser_type.name == "chromium":
+            page.screenshot(path=str(root / "review" / (name + ".png")))
+    action("tab-2").tap()
+    expect(find(".resident .mood")).to_have_count(102)
+    total = sum(int(n.strip("%")) for n in find(".resident .mood").all_text_contents())
+    review("people")
+    action("tab-stats").tap()
+    expect(switch("overview")).to_be_focused()
+    expect(find("#average")).to_have_text(f"{(total + 51) // 102}%")
+    expect(find("#sample")).to_contain_text("102 people")
+    expect(find("#travel")).to_contain_text("Average wait")
+    fits()
+    review("overview")
+    switch("places").tap()
+    expect(find(".place-row")).to_have_count(15)
+    expect(find(".place-row svg")).to_have_count(15)
+    review("places")
+    find("#find-place").fill("cafe")
+    expect(find(".place-row:visible")).to_have_count(2)
+    for row in find(".place-row:visible .performance").all_text_contents():
+        assert int(row.split()[0]) * 21 == int(row.split()[3].replace(",", "")), row
+    find("#find-place").fill("floor 5")
+    firm = find(".place-row:visible")
+    expect(firm).to_have_count(1)
+    expect(firm).to_contain_text("Both wings")
+    expect(firm).to_contain_text("14/16 desks")
+    title = firm.locator("strong").inner_text()
+    firm.tap()
+    expect(find(".place-card:visible .quote")).to_contain_text("both")
+    lead = find(".place-lead:visible")
+    manager = lead.inner_text().split(" · ")[-1]
+    expect(lead).to_contain_text("Manager")
+    review("firm")
+    lead.tap()
+    person = find('.resident[aria-expanded="true"]')
+    expect(person).to_be_focused()
+    expect(person).to_contain_text(manager)
+    expect(person).to_contain_text(title)
+    expect(find("#workplaces")).to_contain_text("Manager")
+    fits()
+    review("manager")
+    find("#workplaces button").first.tap()
+    expect(find('.place-row[aria-expanded="true"]')).to_be_focused()
+    door = find(".place-card:visible .pair button").first
+    door.tap()
+    sign = find('[data-action^="place-"]')
+    expect(sign).to_be_focused()
+    expect(sign).to_contain_text(title)
+    review("door")
+    page.keyboard.press("Enter")
+    expect(find('.place-row[aria-expanded="true"]')).to_contain_text(title)
+    for w, h in [(852, 393), (320, 568)]:
+        page.set_viewport_size({"width": w, "height": h})
+        fits()
+        switch("overview").tap()
+        fits()
+        switch("places").tap()
+    review("small")
+    action("access").tap()
+    find("#find-place").fill("library")
+    library = find(".place-row:visible")
+    expect(library).to_have_count(1)
+    library.focus()
+    page.keyboard.press("Enter")
+    expect(find(".place-lead:visible")).to_contain_text("Volunteer host")
+    fits()
+    page.keyboard.press("Escape")
+    expect(switch("neighbours")).to_be_focused()
+    find("#find-person").fill(title)
+    expect(find(".resident:visible")).to_have_count(14)
+    switch("places").tap()
+    find("#find-place").fill("")
+    proposal = find(".place-row").filter(has_text="Proposal")
+    proposal.click()
+    find(".place-card:visible .proposal").click()
+    expect(action("tab-4")).to_have_attribute("aria-pressed", "true")
+    expect(find("#selection")).to_contain_text("The morning crush")
+    assert not calls and not errors, (calls, errors)
+    page.close()
+    print("Workplaces, manager and room links, till receipts, mood, overview and text mode passed.")
+
+
 if __name__ == "__main__":
     root = Path(sys.argv[1]).resolve()
     if not (root / "index.html").is_file():
@@ -864,6 +962,7 @@ if __name__ == "__main__":
             print("Playing in", name, flush=True)
             with getattr(p, name).launch(executable_path=os.getenv(name.upper() + "_PATH")) as browser:
                 runtime_recovery(browser, f"http://127.0.0.1:{server.server_port}/{root.name}/")
+                neighbourhood(browser, f"http://127.0.0.1:{server.server_port}/{root.name}/")
                 community(browser, f"http://127.0.0.1:{server.server_port}/{root.name}/")
                 lantern_night(browser, f"http://127.0.0.1:{server.server_port}/{root.name}/")
                 open_house(browser, f"http://127.0.0.1:{server.server_port}/{root.name}/")

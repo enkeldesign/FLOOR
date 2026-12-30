@@ -355,6 +355,7 @@ namespace Floor.Host
                 Status = Talking.Speaker.Name + ". " + ConversationText;
                 return;
             }
+            if (id == "meeting" && Tower.Pending) { Invoke("tab-4"); card = Tower.CaseCard; Status = ActiveCard.Title + ". " + ActiveCard.Text; return; }
             if (id == "city" && Tower.CityVisit) { Invoke("tab-4"); card = Tower.CityCard; Status = ActiveCard.Title + ". " + ActiveCard.Text; return; }
             if (id == "post") { Invoke("tab-4"); card = Tower.PostCard; Status = ActiveCard.Title + ". " + ActiveCard.Text; return; }
             if (reply != "")

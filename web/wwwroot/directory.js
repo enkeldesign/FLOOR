@@ -49,7 +49,7 @@ export function directory(player, draw) {
   let owner = 0, mode = 'neighbours', active = false
   const neighbours = byId('neighbours')
   const tabs = [...byId('directory-nav').children]
-  const businesses = places({ portrait, normal, address, openPerson, openRoom, openPlace })
+  const businesses = places({ portrait, normal, address, openPerson, openRoom, openPlace, meeting })
   for (const button of tabs) button.onclick = () => show(button.getAttribute('aria-controls'))
 
   function section(next) {
@@ -71,11 +71,17 @@ export function directory(player, draw) {
     if (focus) byId('directory-nav').querySelector('[aria-pressed=true]').focus()
   }
 
+  function meeting() {
+    player.Invoke('meeting')
+    draw()
+    byId('actions').querySelector('[data-action^="case-"]')?.focus()
+  }
+
   function openRoom(id) {
     player.Invoke('room-' + id)
     draw()
     const actions = byId('actions')
-    ;(actions.querySelector('[data-action="room-people"]') || actions.querySelector('[data-action="back"]'))?.focus()
+    actions.querySelector('[data-action^="place-"]')?.focus()
   }
 
   function openPlace(sign) {
@@ -419,7 +425,7 @@ export function directory(player, draw) {
     pending = false
   }
   return {
-    render, reset, forRoom, show,
+    render, reset, forRoom, openPlace, show,
     browsing: () => active && mode !== 'neighbours',
     follow() {
       if (active && mode !== 'neighbours') section('neighbours')

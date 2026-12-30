@@ -6,7 +6,7 @@ namespace Floor.Web;
 
 internal record PlaceText(int Sign, string Name, string Kind, string Colour, int[] Lines, List<int> Addresses,
     int Lead, string Role, int Staff, int Present, int Happiness, int Visits, int Sales,
-    int Income, int Costs, int Yesterday, string Line, bool Ready, int Beds);
+    int Income, int Costs, int Yesterday, string Line, bool Ready, int Beds, string Proposal);
 
 internal static partial class Player
 {
@@ -14,13 +14,15 @@ internal static partial class Player
     {
         var entries = new List<PlaceText>();
         if (view.ActiveTab != 2) return entries;
+        Person speaker = t.Case == CaseKind.Rush || t.Case == CaseKind.Baking ? t.Author : null;
         foreach (var a in t.Places())
         {
             int id = a.Addresses[0];
             bool ready = t.RoomAt(id / 2, id % 2).Ready;
             entries.Add(new PlaceText(a.Sign, a.Name, Tower.Label(a.Kind), "#" + Signs.Colour(a.Sign).ToString("X6"),
                 Signs.Lines(a.Sign), a.Addresses, a.Lead?.Id ?? 0, a.Role, a.Staff, a.Present, a.Happiness,
-                a.Visits, a.Sales, a.Income, a.Costs, a.Yesterday, Dispatch(t, a, ready), ready, t.Beds));
+                a.Visits, a.Sales, a.Income, a.Costs, a.Yesterday, Dispatch(t, a, ready), ready, t.Beds,
+                speaker != null && a.Addresses.Contains(speaker.WorkId) ? t.House(Tower.CaseCard).Title : ""));
         }
         return entries;
     }

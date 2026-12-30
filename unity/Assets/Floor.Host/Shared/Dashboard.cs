@@ -312,8 +312,17 @@ namespace Floor.Host
             if (room >= 2)
             {
                 Room r = Tower.RoomAt(room/2,room%2);
-                T(r.Sign == 0 ? Tower.Label(r.Kind) : r.PlaceName,x,y+23,r.Sign == 0 ? 20 : 16,Dark,true);
-                T(Plan(room),x+w,y+23,14,Soft,false,1);
+                if (ShowAccess && r.Sign != 0 && !retiring)
+                {
+                    float width = w-103;
+                    R(x,y+3,width,42,Cream,10);
+                    Badge(r.Sign,x+19,y+24,1.26f);
+                    T(r.PlaceName,x+38,y+24,r.PlaceName.Length>16 ? 13 : 15,Pine,true);
+                    Chevron(x+width-12,y+24,1,0,Pine);
+                    Target("place-"+r.Sign,r.PlaceName+" · View "+Tower.Label(r.Kind).ToLowerInvariant(),x,y+2,width,44);
+                }
+                else T(Tower.Label(r.Kind),x,y+23,20,Dark,true);
+                T(Plan(room),x+w,y+23,13,Soft,false,1);
                 if (retiring)
                 {
                     Wrap("Remove this room? " + ClosureWarning(),x,y+58,w,14,4);

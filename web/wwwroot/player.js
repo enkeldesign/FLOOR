@@ -252,6 +252,7 @@ function run(player, example) {
     }
     if (action === 'tab-stats') { people.show('overview', true); return }
     if (action === 'tab-2' && people.browsing()) { people.show('neighbours'); return }
+    if (action?.startsWith('place-')) { people.openPlace(Number(action.slice(6))); return }
     if (action === 'room-people') { people.forRoom(JSON.parse(player.Describe()).room); return }
     if (action === 'voice' && pilot) { openVoice(true); return }
     if (action === 'access') {

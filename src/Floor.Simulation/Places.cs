@@ -84,6 +84,10 @@ namespace Floor.Simulation
             throw new InvalidOperationException("Every address already has a sign.");
         }
 
+        // The longest-standing neighbour on staff speaks for both wings.
+        private Person? Manager(int sign) =>
+            people.Find(p => p.WorksHere && rooms[p.WorkId].Sign == sign);
+
         public List<Place> Places()
         {
             var list = new List<Place>();
@@ -92,7 +96,7 @@ namespace Floor.Simulation
                 var room = rooms[id];
                 if (room.Sign == 0) continue;
                 var place = list.Find(a => a.Sign == room.Sign);
-                if (place == null) list.Add(place = new Place(room));
+                if (place == null) list.Add(place = new Place(room) { Lead = Manager(room.Sign) });
                 place.Addresses.Add(id);
                 place.Visits += room.Visits;
                 place.Sales += room.Sales;
@@ -107,8 +111,6 @@ namespace Floor.Simulation
                 if (!p.WorksHere) { volunteers.Add(p); continue; }
                 var place = list.Find(a => a.Sign == rooms[p.WorkId].Sign);
                 if (place == null) continue;
-                // The longest-standing neighbour on staff speaks for the team.
-                place.Lead ??= p;
                 place.Staff++;
                 place.Happiness += p.Happiness;
                 if (p.State == Activity.Working && p.Target == p.WorkId) place.Present++;

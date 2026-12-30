@@ -422,6 +422,7 @@ button {
 }
 .place-lead .portrait, #workplaces .sign { width: 2.25rem; flex: none; }
 .sign { width: 100%; display: block; border-radius: 30%; }
+.place-card .proposal { width: 100%; background: var(--pine); color: white; }
 .place-card .quote { font: 1.12rem/1.36 Georgia, serif; margin: .45rem .15rem .65rem; }
 .place-card dl, .figures dl {
   margin: .5rem 0 .65rem;
