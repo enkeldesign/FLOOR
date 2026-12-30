@@ -196,6 +196,8 @@ namespace Floor.Host
                 Wrap(desc,px,py+58,pw,15,3);
                 Button("lobby","Build lobby   ·   "+Num(Tower.Price(RoomKind.Lobby))+" kr",px,py+ph-68,pw,54,Pine,White);
             }
+            else if (ShowAccess && tab == 4 && ShowingOverview)
+                Target("tower-summary","Overview",x,py,w,ph,true);
             else if (tab==0) BuildPanel(px,py,pw,ph);
             else if (tab==1) LiftPanel(px,py,pw,ph);
             else if (tab==2) PersonPanel(px,py,pw,ph);
@@ -445,7 +447,7 @@ namespace Floor.Host
             Choice(0,Tower.Upgraded?"":"upgrade","Faster lifts",Tower.Transit==TransitPlan.Stairs ? Tower.StairTrips+" stair trips today" : "Twice as fast, 3 more places",Tower.Upgraded?"Done":Num(Tower.UpgradePrice)+" kr",Tower.Upgraded);
             bool second=Tower.Lifts.Count>1;
             Choice(1,second?"":"lift","Lift B","Open the second shaft",second?"Done":Num(Tower.LiftPrice)+" kr",second);
-            Choice(2,"express","Express zones",Tower.SkyLobby ? "Floor 4 · "+Tower.Transfers+" changes today" : "A serves 1–3, B serves 4–"+Tower.FloorLimit,Tower.Express?"Turn off":"Turn on",Tower.Express);
+            Choice(2,"express","Express zones",Tower.SkyLobby ? "Floor "+Tower.Junction+" · "+Tower.Transfers+" changes today" : "A serves 1–"+(Tower.Junction-1)+", B serves "+Tower.Junction+"–"+Tower.FloorLimit,Tower.Express?"Turn off":"Turn on",Tower.Express);
         }
 
         static string Does(Activity a) => a switch

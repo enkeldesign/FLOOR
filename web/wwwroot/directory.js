@@ -1,4 +1,4 @@
-import { places, overview, mood, moodBadge } from './places.js'
+import { places, mood, moodBadge } from './places.js'
 
 const byId = id => document.getElementById(id)
 const write = (node, text) => { if (node.textContent !== text) node.textContent = text }
@@ -348,7 +348,6 @@ export function directory(player, draw) {
   function render(t) {
     active = true
     if (mode === 'places') return businesses.render(t)
-    if (mode === 'overview') return overview(t)
     const follow = previous > 0 && t.person !== previous
     previous = t.person
     if (follow || pending || t.conversation || t.memory) selected = t.person
@@ -384,8 +383,8 @@ export function directory(player, draw) {
         'Home on ' + address(p.homeId) + (p.workId > 0 ? ' · Work on ' + job(p) : '') :
         'Work on ' + job(p) + ' · Commutes in')
       mood(row.badge, p.happiness)
-      write(row.details, details)
-      row.terms = normal([p.name, details, p.role, employer?.kind].join(' '))
+      write(row.details, p.issue ? p.issue.title + ' · ' + details : details)
+      row.terms = normal([p.name, details, p.role, employer?.kind, p.issue?.title, p.happiness < 60 ? 'unhappy' : ''].join(' '))
       const open = selected === p.id
       if (row.button.getAttribute('aria-expanded') !== String(open)) {
         row.button.setAttribute('aria-expanded', String(open))
@@ -400,6 +399,10 @@ export function directory(player, draw) {
       const mates = p.homeId ? t.people.filter(a => a.id !== p.id && a.householdId === p.householdId) : []
       const household = mates.length ? 'Shares bills with ' + mates.map(a => a.name).join(', ') + '.' :
         p.homeId ? 'Keeps a separate budget.' : 'Lives across the river.'
+      const concern = byId('concern')
+      concern.hidden = !p.issue
+      write(concern.firstElementChild, p.issue?.title || '')
+      write(concern.lastElementChild, p.issue?.evidence || '')
       write(byId('activity'), p.activity)
       write(byId('household'), p.visitId ? '' : household)
       opener.hidden = !!(p.visitId || t.conversation || t.memory)

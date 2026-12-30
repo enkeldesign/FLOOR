@@ -116,7 +116,7 @@ internal static partial class Player
             Nearby(RoomKind.Cafe), Nearby(RoomKind.Shop), Nearby(RoomKind.Library), Nearby(RoomKind.Garden),
             t.SkyLobby ? t.Junction : 0,
             !p.Visitor && t.Day == t.EveningDay && t.Minute < 1140 ? t.Evening.ToString() : "",
-            p.HomeId / 2, p.WorkId > 0 ? p.WorkId / 2 : 0, p.Seeking, p.LastSupport);
+            p.HomeId / 2, p.WorkId > 0 ? p.WorkId / 2 : 0, p.Seeking, p.LastSupport, t.ConcernFor(p), t.RoomAt(location / 2, location % 2).PlaceName);
         return JsonSerializer.Serialize(facts, WebJson.Default.VoiceFacts);
     }
 
@@ -247,7 +247,7 @@ internal static partial class Player
         foreach (var p in t.People)
             people.Add(new PersonText(p.Id, p.Name, ActivityText(p), p.Happiness, p.Story, Occupation(p),
                 p.Floor, p.Savings, p.Wing, p.FriendId, p.MetDay,
-                p.HomeId, p.WorkId, p.VisitId, p.HouseholdId, p.CuttingBack));
+                p.HomeId, p.WorkId, p.VisitId, p.HouseholdId, p.CuttingBack, t.ConcernFor(p)));
         var departed = new List<FormerText>();
         if (view.ActiveTab == 2)
             foreach (var p in t.Former) departed.Add(new FormerText(p.Id, p.Name, p.Day, p.Address, p.Memory));
@@ -256,7 +256,7 @@ internal static partial class Player
             t.MaxWait, t.Trips, t.Express, rooms, people, new List<string>(t.Journal),
             view.ActiveTab, view.ActiveSlot, view.ActivePerson, view.ActiveRoom, view.Paused,
             view.ActiveCard.Title + ". " + view.ActiveCard.Text, view.MemoryText, t.Paper, t.PostStatus, t.StairTrips, t.Transit == TransitPlan.Stairs, view.ConversationText,
-            view.PlanSummary, t.SkyLobby, t.Transfers, t.Alert, departed, BudgetDetails(t), Circle(t), Directory(t), t.Name);
+            view.PlanSummary, t.SkyLobby, t.Transfers, t.Alert, departed, BudgetDetails(t), Circle(t), Directory(t), t.Name, t.Junction, Traffic(t), view.Status, view.ActiveCard.Title, view.ActiveCard.Text);
         return JsonSerializer.Serialize(data, WebJson.Default.Overview);
     }
 }
@@ -264,17 +264,17 @@ internal static partial class Player
 internal record VoiceFacts(int Id, int Day, int Minute, string Topic, string Role, int Floor, int Wait,
     int DestinationFloor, string Friend, bool MetToday, string Peer, string Clerk, string Regular,
     int Customer, int RegularIndex, int Cafe, int Shop, int Library, int Garden, int Junction, string Tonight,
-    int HomeFloor, int WorkFloor, bool Seeking, int Support);
+    int HomeFloor, int WorkFloor, bool Seeking, int Support, Concern Issue, string Place);
 internal record TowerInfo(string Name, int Day, int Floors, int People);
 internal record PersonText(int Id, string Name, string Activity, int Happiness, string Story, string Role, int Floor, int Savings, int Wing, int FriendId, int MetDay,
-    int HomeId, int WorkId, int VisitId, int HouseholdId, bool CuttingBack);
+    int HomeId, int WorkId, int VisitId, int HouseholdId, bool CuttingBack, Concern Issue);
 internal record FormerText(int Id, string Name, int Day, string Address, string Memory);
 internal record RoomText(string Id, string Name, string Kind, int Style, string Details);
 internal record Overview(int Day, string Time, int Cash, int Stars, string Hint, int Income, int Expenses,
     int Net, int Lifts, int Capacity, int Waiting, int MeanWait, int MaxWait, int Trips, bool Express,
     List<RoomText> Rooms, List<PersonText> People, List<string> Journal, int Tab, int Slot, int Person,
     int Room, bool Paused, string Card, string Memory, string Paper, string Mail, int StairTrips, bool Stairs, string Conversation,
-    string Plans, bool SkyLobby, int Transfers, string Alert, List<FormerText> Former, string BudgetDetails, CircleText Circle, List<PlaceText> Places, string Name);
+    string Plans, bool SkyLobby, int Transfers, string Alert, List<FormerText> Former, string BudgetDetails, CircleText Circle, List<PlaceText> Places, string Name, int Junction, TrafficText Traffic, string Status, string Desk, string CardText);
 
 [JsonSerializable(typeof(List<Hit>))]
 [JsonSerializable(typeof(Overview))]

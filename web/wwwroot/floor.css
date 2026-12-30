@@ -64,7 +64,7 @@ button {
   top: 0;
 }
 #stage:not(.text) .inText { display: none; }
-#stage:not(.text) button[data-action]:not(#directory *) {
+#stage:not(.text) button[data-action]:not(#directory *, #tower-pages *, #traffic *) {
   position: absolute;
   padding: 0;
   top: var(--y);
@@ -82,12 +82,12 @@ button {
 }
 /* The zoom and pan controls sit over the edge of the right-hand building bay. */
 #stage:not(.text) #navigation button { z-index: 1; }
-#stage:not(.text) button[data-action]:not(#directory *):focus-visible {
+#stage:not(.text) button[data-action]:not(#directory *, #tower-pages *, #traffic *):focus-visible {
   outline: 3px solid white;
   outline-offset: -6px;
   box-shadow: inset 0 0 0 7px #042c46;
 }
-#stage:not(.text) button[data-action]:not(#directory *):active { background: rgb(0 0 0 / 12%); }
+#stage:not(.text) button[data-action]:not(#directory *, #tower-pages *, #traffic *):active { background: rgb(0 0 0 / 12%); }
 #stage.text {
   position: relative;
   inset: auto;
@@ -215,14 +215,14 @@ button {
 /* The directory takes the bounds of the active panel in picture view.
    In text view the same buttons and details stay in the document flow. */
 #stage.directory #census { display: none; }
-#directory {
+:is(#directory, #tower-pages, #traffic) {
   background: var(--paper);
   color: var(--navy);
   padding: 0 .75rem .75rem;
   overflow-wrap: anywhere;
   scroll-padding: 4.5rem 0 .6rem;
 }
-#stage:not(.text) #directory {
+#stage:not(.text) :is(#directory, #tower-pages, #traffic) {
   position: absolute;
   bottom: 0;
   overflow: auto;
@@ -230,7 +230,7 @@ button {
   -webkit-overflow-scrolling: touch;
   z-index: 2;
 }
-.text #directory { width: auto !important; padding: 0; }
+.text :is(#directory, #tower-pages, #traffic) { width: auto !important; padding: 0; }
 .find {
   display: flex;
   align-items: center;
@@ -241,7 +241,7 @@ button {
   color: #485c59;
   font-weight: 650;
 }
-#stage #directory-nav {
+#stage :is(#directory-nav, #tower-nav, #lift-nav) {
   display: flex;
   gap: .25rem;
   padding: .38rem 0;
@@ -249,8 +249,8 @@ button {
   margin: 0;
   border-bottom: 1px solid #d6cdb9;
 }
-#stage:not(.text) #directory-nav { position: sticky; top: 0; z-index: 1; }
-#directory-nav button {
+#stage:not(.text) :is(#directory-nav, #tower-nav, #lift-nav) { position: sticky; top: 0; z-index: 1; }
+:is(#directory-nav, #tower-nav, #lift-nav) button {
   flex: 1 1 auto;
   padding: .3rem .35rem;
   border: 1px solid transparent;
@@ -259,9 +259,9 @@ button {
   color: #355551;
   overflow-wrap: anywhere;
 }
-#directory-nav [aria-pressed=true] { background: var(--pine); color: white; }
-#directory-nav button:focus-visible { outline-offset: -2px; }
-#directory-nav [aria-pressed=true]:focus-visible { outline-color: white; }
+:is(#directory-nav, #tower-nav, #lift-nav) [aria-pressed=true] { background: var(--pine); color: white; }
+:is(#directory-nav, #tower-nav, #lift-nav) button:focus-visible { outline-offset: -2px; }
+:is(#directory-nav, #tower-nav, #lift-nav) [aria-pressed=true]:focus-visible { outline-color: white; }
 #neighbours, #places, #overview { scroll-margin-block-start: 4rem; }
 #matches, #place-count { flex-shrink: 0; }
 #life-choice, #tower-name, #find-person, #find-place {
@@ -394,7 +394,7 @@ button {
 #make-introduction { margin: .4rem 0; }
 
 /* Names and readings survive zoom, forced colours and very long job titles. */
-#directory { container-type: inline-size; }
+:is(#directory, #tower-pages, #traffic) { container-type: inline-size; }
 .identity { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .1rem .2rem; }
 .mood, .performance {
   display: flex;
@@ -458,19 +458,94 @@ button {
 .figures h3 { margin: .9rem 0 .4rem; padding-top: .55rem; border-top: 1px solid #d6cdb9; font-size: 1rem; color: var(--pine); }
 @container (max-width: 20rem) {
   :is(#residents .resident, #businesses .place-row) { grid-template-columns: 2.65rem minmax(0,1fr) .85rem; gap: .55rem; }
-  #directory-nav button { font-size: .86rem; padding-inline: .22rem; }
+  :is(#directory-nav, #tower-nav, #lift-nav) button { font-size: .86rem; padding-inline: .22rem; }
 }
 @container (max-width: 15rem) {
-  #directory-nav { flex-wrap: wrap; }
-  #stage:not(.text) #directory-nav { position: static; }
+  :is(#directory-nav, #tower-nav, #lift-nav) { flex-wrap: wrap; }
+  #stage:not(.text) :is(#directory-nav, #tower-nav, #lift-nav) { position: static; }
   .find, #overview .mast { flex-wrap: wrap; }
   #overview .average { text-align: left; }
   .place-card dl, .figures dl { display: block; }
   .place-card dd, .figures dd { text-align: left; }
 }
 @media (forced-colors: active) {
-  #directory-nav button { border-color: ButtonText; }
-  #directory-nav [aria-pressed=true] { border: 3px double ButtonText; }
+  :is(#directory-nav, #tower-nav, #lift-nav) button { border-color: ButtonText; }
+  :is(#directory-nav, #tower-nav, #lift-nav) [aria-pressed=true] { border: 3px double ButtonText; }
   .track { outline: 1px solid CanvasText; }
   .track span { background: Highlight; forced-color-adjust: none; }
 }
+
+#profile #concern {
+  padding: .6rem .8rem;
+  background: #fff0cf;
+  color: #693017;
+  border-inline-start: .3rem solid #a34a24;
+  border-radius: .4rem;
+  margin: .45rem 0 .65rem;
+}
+#concern p { font-size: .92rem; }
+#tower-desk, #equipment, #timetable { padding: .65rem .2rem; }
+#stage #tower-desk #selection { display: block; margin: .65rem 0; }
+#tower-desk h2, #traffic h2 { font-size: 1.15rem; margin: 0; line-height: 1.25; }
+#tower-desk #actions, #equipment #actions {
+  display: flex;
+  gap: .5rem;
+  flex-wrap: wrap;
+  margin: .65rem 0;
+}
+#tower-desk #actions button, #equipment #actions button { flex: 1 1 40%; font-size: .95rem; }
+#tower-desk #actions :is([data-action^="decide-"],[data-action^="sign-"]), #equipment #actions button:enabled {
+  background: var(--pine);
+  color: white;
+}
+#traffic { font-variant-numeric: tabular-nums; }
+#traffic p { font-size: .91rem; margin: .55rem 0; }
+#traffic .dispatch {
+  margin: .65rem 0;
+  background: var(--navy);
+  color: var(--paper);
+  padding: .85rem;
+  border-radius: .85rem;
+  box-shadow: 0 .23rem var(--gold);
+}
+#traffic .rush-line, #cars, #calls li, #split-point {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .45rem;
+}
+#longest { color: var(--gold); }
+#cars { margin-top: .65rem; }
+#cars div {
+  padding: .35rem .45rem;
+  flex: 1 auto;
+  text-align: center;
+  border-radius: .45rem;
+  font-weight: 650;
+  font-size: .95rem;
+  background: #344f55;
+}
+#traffic #running { margin: .9rem 0 .35rem; font-weight: 680; color: var(--pine); }
+#calls { list-style: none; margin: 0; padding: 0; }
+#calls li { border-top: 1px solid #d6cdb9; padding: .55rem 0; font-size: .93rem; }
+#calls li.late strong { color: #973b18; }
+#calls button { border-color: var(--pine); color: var(--pine); }
+#calls button[aria-pressed=true] { background: var(--pine); color: white; }
+#ride-score, #target { background: #e3eee2; border-radius: .6rem; padding: .6rem .7rem; }
+#periods > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: .2rem;
+  border-top: 1px solid #d6cdb9;
+  padding: .6rem .35rem;
+  font-size: .87rem;
+}
+#periods .now { border-inline-start: .25rem solid var(--pine); background: #e3eee2; }
+#periods label, #split-point { color: var(--pine); font-weight: 700; font-size: .93rem; }
+#periods > div > div { flex-basis: 100%; }
+#traffic select { font: inherit; max-width: 100%; min-height: 44px; padding: .3rem; border: 1px solid #536459; border-radius: .5rem; color: var(--navy); background: var(--paper); }
+#traffic button:disabled { opacity: 1; background: #eee8d8; color: #546162; }
+#lift-result { font-weight: 650; color: #833b19; }
