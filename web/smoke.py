@@ -147,8 +147,12 @@ def lantern_night(browser, url):
     expect(find("#rooms li")).to_have_count(10)
     # A quicker recovery changes rental income. The upgrade still costs 2,400 kr.
     expect(find("#numbers")).to_contain_text("3,272 kr")
+    find('[aria-controls="queues"]').tap()
+    find("#calls button").first.tap()
+    expect(find("#dispatch-hint")).to_contain_text("Next suitable car")
     action("pause").tap()
     expect(find("#rush")).to_be_hidden()
+    expect(find("#arrival")).to_contain_text("boarded lift", timeout=15_000)
     page.reload()
     expect(action("pause")).to_be_visible(timeout=20_000)
     expect(find("#lifts")).to_contain_text("6 places")

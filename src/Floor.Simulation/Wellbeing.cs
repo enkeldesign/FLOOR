@@ -52,6 +52,10 @@ namespace Floor.Simulation
             string when = $"Day {p.LossDay} at {p.LossMinute / 60:00}:{p.LossMinute % 60:00}";
             string impact = p.Points > 0 ? $" · −{p.Points} happiness" : "";
             int voice = (p.Id + p.LossDay) % 3;
+            if (p.Relief && (p.Loss == Trouble.Drill || p.Loss == Trouble.Fair))
+                return new Concern("company", "Finding my feet", $"{when}{impact}. " +
+                    (p.Loss == Trouble.Drill ? "Fire drill." : "Crowded fair.") + " Meeting a neighbour helped.",
+                    "I’m still rattled by the crowd. It helped to get to know one person properly.");
             switch (p.Loss)
             {
                 case Trouble.Lift:
@@ -87,7 +91,7 @@ namespace Floor.Simulation
                     if (p.Resident && rooms[p.HomeId].Noise >= 12)
                         return new Concern("noise", "Noisy home", $"Sound carries through the walls on floor {p.HomeId / 2}.",
                             "There’s nowhere quiet at home. Even with my head under the pillow I can hear the neighbours.");
-                    return new Concern("start", "A rough spell", "The trouble started before this week’s notes. Still worried about arriving late.",
+                    return new Concern("start", "A rough spell", "Still worried about getting there on time after a difficult spell.",
                         "It’s been a rough stretch. I’d like one day where I get there on time.");
             }
         }

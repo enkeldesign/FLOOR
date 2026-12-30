@@ -73,12 +73,13 @@ namespace Floor.Simulation
                 if (p.Id == other.Pickup && Eligible(other, p)) { claim = p; break; }
             if (claim == null) return Oldest(car);
 
-            int reserved = Capacity;
+            int reserved = Capacity - (claim.Id == PriorityCall ? 1 : 0);
             Person? oldest = null;
             int sign = Math.Sign(NextLeg(claim) * 4 - claim.Height);
             foreach (Person p in people)
             {
                 if (!Eligible(car, p)) continue;
+                if (claim.Id == PriorityCall && p == claim) continue;
                 if (p.Height == claim.Height && sign == Math.Sign(NextLeg(p) * 4 - p.Height)
                     && reserved-- > 0) continue;
                 if (Earlier(car, p, oldest)) oldest = p;
@@ -168,7 +169,7 @@ namespace Floor.Simulation
                 p.State = Activity.Riding;
                 Trips++;
                 totalWait += p.Wait;
-                RecordRide(p, floor);
+                RecordRide(p, floor, car);
                 p.Wait = 0;
                 car.Riders.Add(p);
                 car.Open = true;

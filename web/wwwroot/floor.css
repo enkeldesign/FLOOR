@@ -528,6 +528,8 @@ button {
   background: #344f55;
 }
 #traffic #running { margin: .9rem 0 .35rem; font-weight: 680; color: var(--pine); }
+#traffic #arrival:not(:empty) { font-weight: 650; color: var(--pine); background: #e3eee2; padding: .5rem; border-radius: .5rem; }
+#traffic #arrival:empty { margin: 0; }
 #calls { list-style: none; margin: 0; padding: 0; }
 #calls li { border-top: 1px solid #d6cdb9; padding: .55rem 0; font-size: .93rem; }
 #calls li.late strong { color: #973b18; }

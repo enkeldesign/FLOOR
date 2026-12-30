@@ -35,6 +35,10 @@ const exchanges = {
     ['I got caught in the middle of the fair.', 'Even the way to the doors was packed.', 'Did you stay long?', 'Much longer than I meant to. I miss the lobby when it’s just us.'],
     ['They had a stall right by the entrance.', 'I couldn’t get through with my bags.', 'What did you do?', 'Waited for a gap. I’d rather see a few familiar faces there next time.']
   ],
+  company: [
+    ['I don’t mind the lobby so much now.', 'There’s someone there I can wave to.', 'Even on busy days?', 'Especially then. One face I know makes the crowd feel smaller.'],
+    ['I said hello first this morning.', 'It makes a difference knowing someone here.', 'How are you feeling?', 'Better. I’m still happiest when the lobby’s quiet.']
+  ],
   start: [
     ['I keep checking the time.', 'Even before I get to the lift.', 'Why so early?', 'I’d like to have a few minutes to myself when I arrive.'],
     ['I’ve had a rough few days.', 'A smooth trip through those lift doors would be a start.', 'Where would you go?', 'Anywhere I could sit for a bit without worrying about getting back.']

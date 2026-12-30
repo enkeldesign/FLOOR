@@ -87,7 +87,8 @@ internal static partial class Player
         static string Given(Person person) => person.Name.Split(' ')[0];
         string friend = talk.Other != null && talk.Other.Id == p.FriendId &&
             talk.Other.LinkTo(p.Id)?.Friendly == true ? Given(talk.Other) : "";
-        bool aboutHome = talk.Topic == "noise" || talk.Topic == "quiet" || talk.Topic == "home";
+        var issue = t.ConcernFor(p);
+        bool aboutHome = issue?.Kind == "noise" || issue?.Kind == "rest" || talk.Topic == "noise" || talk.Topic == "quiet" || talk.Topic == "home";
         int location = aboutHome && p.Resident ? p.HomeId : p.Floor * 2 + p.Wing;
         var customers = new List<Person>();
         var peers = new List<Person>();
@@ -116,7 +117,7 @@ internal static partial class Player
             Nearby(RoomKind.Cafe), Nearby(RoomKind.Shop), Nearby(RoomKind.Library), Nearby(RoomKind.Garden),
             t.SkyLobby ? t.Junction : 0,
             !p.Visitor && t.Day == t.EveningDay && t.Minute < 1140 ? t.Evening.ToString() : "",
-            p.HomeId / 2, p.WorkId > 0 ? p.WorkId / 2 : 0, p.Seeking, p.LastSupport, t.ConcernFor(p), t.RoomAt(location / 2, location % 2).PlaceName);
+            p.HomeId / 2, p.WorkId > 0 ? p.WorkId / 2 : 0, p.Seeking, p.LastSupport, issue, t.RoomAt(location / 2, location % 2).PlaceName);
         return JsonSerializer.Serialize(facts, WebJson.Default.VoiceFacts);
     }
 

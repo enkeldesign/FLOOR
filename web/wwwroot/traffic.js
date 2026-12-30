@@ -85,6 +85,7 @@ export function traffic(player, draw) {
       go.value = chosen ? 0 : oldest.id
     }
     if (restore) (byId('calls').querySelector('button') || tabs[0]).focus({ preventScroll: true })
+    write(byId('arrival'), traffic.result)
     write(byId('waiting'), t.waiting ? t.waiting + ' waiting' : 'All clear')
     write(byId('longest'), max ? 'Longest ' + max + ' min' : '')
     const priority = traffic.calls.find(p => p.id === traffic.priority)
@@ -131,7 +132,7 @@ export function traffic(player, draw) {
       write(zone, t.express ? 'Return to all stops' : 'Start express service')
       zone.disabled = t.lifts < 2 || d.top < 4
     }
-    write(byId('lift-result'), /^(You need|The lifts are|A second lift|You can’t)/.test(t.status) ? t.status : '')
+    write(byId('lift-result'), /^(You need|The lifts are|A second lift|Keep |You can’t)/.test(t.status) ? t.status : '')
   }
 
   return { render, reset() { if (active) { active = false; calls.clear(); byId('calls').replaceChildren() } } }

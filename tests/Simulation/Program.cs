@@ -981,6 +981,7 @@ static void Services()
         "A free service pattern and a live request travel with the tower");
     Until(t, 630);
     Require(t.PriorityCall == 0 && t.ServiceAt(0).Trips == t.Trips && t.Trips >= 16, "Every boarding is counted once");
+    Require(t.CallResult.Contains(next.Name) && t.CallResult.Contains("boarded lift"), "Report actual priority boarding");
     NoOp(t, () => t.Call(next.Id));
     var am = t.ServiceAt(0);
     int total = am.Trips, quick = am.Quick;
@@ -1007,11 +1008,45 @@ static void Services()
     }
     Require(complaint && t.Waiting == 0, "Changing express stops during journeys leaves no one stranded");
     Require(t.Save() == Tower.Load(t.Save()).Save(), "Service statistics round trip");
+
+    var oldest = Tower.Load(t.Save());
+    var nearest = Tower.Load(t.Save());
+    for (int band = 0; band < 4; band++) Ok(nearest.Schedule(band, (int)Service.Nearest));
+    Until(oldest, 1320);
+    Until(nearest, 1320);
+    Require(Enumerable.Range(0, 4).Any(i => oldest.ServiceAt(i).Minutes != nearest.ServiceAt(i).Minutes),
+        "Dispatch strategy changes actual waits even with two upgraded cars");
+    CheckTransit(nearest);
+    CheckTransit(oldest);
+}
+
+static void Setbacks()
+{
+    var t = Build(Home, Cafe, Cafe);
+    for (int i = 0; i < 16 && !t.People.Any(p => t.ConcernFor(p)?.Kind == "noise"); i++)
+    {
+        t.Tick();
+        Until(t, 0);
+    }
+    var a = t.People.First(p => t.ConcernFor(p)?.Kind == "noise");
+    Require(a.Happiness < 60 && t.Talk(a.Id)!.Topic == "trouble" && t.Talk(a.Id)!.Detail.Contains("floor 1"),
+        "A bad night is visible on the card and takes over the conversation");
+    var copy = Tower.Load(t.Save());
+    Require(copy.Talk(a.Id)!.Detail == t.Talk(a.Id)!.Detail, "The cause survives a reload");
+    int before = a.Happiness;
+    Ok(t.Decide(t.House(1).Action));
+    Require(t.RoomAt(1, 0).Noise < 12 && a.Happiness > before && t.ConcernFor(a)?.Kind != "noise",
+        "A real acoustic change removes the complaint");
+    t.Tick();
+    Until(t, 0);
+    copy.Tick();
+    Until(copy, 0);
+    Require(a.Happiness > copy.People.First(p => p.Id == a.Id).Happiness, "A quieter night improves the outcome");
 }
 
 var tests = new (string Name, Action Run)[]
 {
-    (nameof(Services), Services), (nameof(Places), Places), (nameof(Connections), Connections), (nameof(Community), Community), (nameof(HouseholdBooks), HouseholdBooks), (nameof(CrowdedCommunity), CrowdedCommunity),
+    (nameof(Services), Services), (nameof(Setbacks), Setbacks), (nameof(Places), Places), (nameof(Connections), Connections), (nameof(Community), Community), (nameof(HouseholdBooks), HouseholdBooks), (nameof(CrowdedCommunity), CrowdedCommunity),
     (nameof(CityVisitors), CityVisitors), (nameof(DirectorCases), DirectorCases), (nameof(Innovations), Innovations),
     (nameof(Conversation), Conversation), (nameof(Letters), Letters), (nameof(Transfer), Transfer), (nameof(Construction), Construction), (nameof(Economy), Economy),
     (nameof(Snapshots), Snapshots), (nameof(Rush), Rush),

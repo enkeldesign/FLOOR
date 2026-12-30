@@ -205,6 +205,15 @@ namespace Floor.Simulation
             if (day != Day || a == null || b == null || b.Id != otherId)
                 return "This suggestion has expired.";
             Connect(a, b, Day, Bond.Friend, Encounter.Introduction);
+            // After an overwhelming public event, meeting one person on
+            // their own terms restores the points lost to that event once.
+            foreach (var neighbour in new[] { a, b })
+            {
+                if (neighbour.Happiness >= 60 || neighbour.Relief ||
+                    (neighbour.Loss != Trouble.Drill && neighbour.Loss != Trouble.Fair)) continue;
+                neighbour.Relief = true;
+                neighbour.Happiness = Math.Min(100, neighbour.Happiness + neighbour.Points);
+            }
             a.Remember(Day, $"The caretaker introduced me to {b.Name}.");
             b.Remember(Day, $"Got to know {a.Name} thanks to the caretaker.");
             Note($"{a.Name} and {b.Name} became friends.");

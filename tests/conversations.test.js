@@ -95,7 +95,7 @@ test('evening friends and co-workers rotate stories across the tower, including 
 
 test('personal setbacks always take precedence and never become remote scenes', () => {
   const tell = storyteller()
-  for (const kind of ['lift','queue','ride','noise','rest','drill','fair','start']) {
+  for (const kind of ['lift','queue','ride','noise','rest','drill','fair','company','start']) {
     const lines = Array.from({ length: 2 }, () => tell({ ...base, issue: {kind}, topic:'trouble',
       friend:'Lo', metToday:true, seeking:true, support:100, tonight:'Postcards' }))
     assert.notEqual(lines[0].opening, lines[1].opening)

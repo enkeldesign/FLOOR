@@ -28,6 +28,9 @@ namespace Floor.Simulation
         public Shift ServiceAt(int band) => shifts[band];
         public int CurrentShift => Minute < 300 ? 3 : Minute < 660 ? 0 : Minute < 900 ? 1 : Minute < 1260 ? 2 : 3;
         public int PriorityCall { get; private set; }
+        // Like other feedback, the boarding receipt is transient. Only the
+        // pending request and its effect on the shift totals belong in a save.
+        public string CallResult { get; private set; } = "";
 
         public string Schedule(int band, int mode)
         {
@@ -50,6 +53,7 @@ namespace Floor.Simulation
         {
             if (id != 0 && !people.Exists(p => p.Id == id && p.State == Activity.Waiting))
                 return "That passenger has already left the queue.";
+            CallResult = "";
             PriorityCall = id;
             return "";
         }
@@ -76,8 +80,9 @@ namespace Floor.Simulation
             return order < 0 || (order == 0 && p.QueueTime < first.QueueTime);
         }
 
-        private void RecordRide(Person p, int floor)
+        private void RecordRide(Person p, int floor, Lift car)
         {
+            int before = p.Happiness;
             var shift = shifts[CurrentShift];
             shift.Trips++;
             shift.Minutes += p.Wait;
@@ -96,6 +101,13 @@ namespace Floor.Simulation
                     p.Relief = true;
                     p.Story = $"Only {p.Wait} min to catch the lift this time. I made it!";
                 }
+            }
+            if (p.Id == PriorityCall)
+            {
+                string letter = car == lifts[0] ? "A" : "B";
+                int change = p.Happiness - before;
+                string effect = change == 0 ? "" : $" · {change:+0;-0} happiness";
+                CallResult = $"{p.Name} boarded lift {letter} after {p.Wait} min{effect}.";
             }
         }
     }
