@@ -13,7 +13,8 @@ namespace Floor.Simulation
         // V5 appends research, hotel readiness, pending and active cases and one vote per subject.
         // V6 appends the tower name and last response to a city visitor.
         // V7 separates addresses and appends the household ledger and recent departures.
-        private const int Version = 7;
+        // V8 adds a bounded list of undirected relationships, each saved once.
+        private const int Version = 8;
         private const int MaxBytes = 65536;
 
         public string Save()
@@ -82,6 +83,18 @@ namespace Floor.Simulation
                 w.Write(p.Id); w.Write(p.Day); w.Write(p.Address); w.Write(p.Memory);
                 w.Write(p.Savings); w.Write(p.HouseholdId); w.Write(p.FriendId);
             }
+            foreach (var p in people)
+            {
+                int count = 0;
+                foreach (var link in p.Links) if (link.A == p.Id || link.Ended != 0) count++;
+                w.Write((byte)count);
+                foreach (var link in p.Links)
+                {
+                    if (link.A != p.Id && link.Ended == 0) continue;
+                    w.Write(link.Other(p.Id)); w.Write((byte)link.Kind); w.Write((byte)link.Last);
+                    w.Write((sbyte)link.Strength); w.Write(link.Since); w.Write(link.LastDay); w.Write(link.Ended);
+                }
+            }
             w.Flush();
             // The file and offline slots retain their 64 KiB binary ceiling even
             // when a full tower has three memories per neighbour.
@@ -128,7 +141,7 @@ namespace Floor.Simulation
                 int version = r.ReadInt32();
                 Check(version >= 1 && version <= Version);
                 var result = new Tower();
-                if (version == 7 && r.ReadInt32() == -2)
+                if (version >= 7 && r.ReadInt32() == -2)
                 {
                     int length = r.ReadInt32();
                     Check(length > 0 && length <= MaxBytes * 4);
@@ -348,7 +361,6 @@ namespace Floor.Simulation
                 LastShortfall = Number(0, 24 * Rent(RoomKind.Home));
                 foreach (var p in people)
                 {
-                    if (p.FriendId != 0) Check(people.Exists(a => a.Id == p.FriendId && a != p && a.FriendId == p.Id));
                     Check(p.Target == 0 || rooms[p.Target].Kind != RoomKind.Empty);
                     if (p.Visitor) continue;
                     Check(p.HouseholdId < nextHousehold);
@@ -375,6 +387,58 @@ namespace Floor.Simulation
             }
             else if (lastCase == CaseKind.Pads && backed)
                 padHome = people.Find(p => p.Id == lastSpeaker)?.HomeId ?? 0;
+            if (version < 8)
+            {
+                foreach (var p in people)
+                {
+                    if (p.FriendId == 0) continue;
+                    var friend = people.Find(a => a.Id == p.FriendId && a != p && a.FriendId == p.Id)
+                        ?? throw new FormatException();
+                    if (p.Id < friend.Id) Connect(p, friend, p.MetDay, Bond.Friend, Encounter.Earlier);
+                }
+            }
+            else foreach (var p in people)
+            {
+                int saved = reader.ReadByte();
+                Check(saved <= LinkLimit + PastLimit);
+                for (int i = 0; i < saved; i++)
+                {
+                    int id = Number(1, nextId - 1);
+                    Check(id != p.Id && p.LinkTo(id) == null);
+                    var other = people.Find(a => a.Id == id);
+                    var link = new Relationship
+                    {
+                        A = Math.Min(p.Id, id), B = Math.Max(p.Id, id),
+                        Kind = (Bond)reader.ReadByte(), Last = (Encounter)reader.ReadByte(),
+                        Strength = reader.ReadSByte(), Since = Number(0, Day), LastDay = Number(0, Day),
+                        Ended = Number(0, Day)
+                    };
+                    Check(link.Kind <= Bond.Partner && link.Last <= Encounter.Earlier && link.Since <= link.LastDay);
+                    Check(link.Kind switch
+                    {
+                        Bond.Dispute => link.Strength == -1,
+                        Bond.Acquaintance => link.Strength == 1 || link.Strength == 2,
+                        Bond.Friend => link.Strength >= 3 && link.Strength <= 6,
+                        _ => link.Strength == 6
+                    });
+                    if (link.Ended == 0)
+                    {
+                        if (other == null || id < p.Id) throw new FormatException();
+                        Attach(other, link);
+                    }
+                    else Check(other == null && link.Ended >= link.LastDay);
+                    Attach(p, link);
+                }
+                int active = p.ActiveLinks;
+                Check(active <= LinkLimit && p.links.Count - active <= PastLimit);
+                int partners = 0;
+                foreach (var link in p.links)
+                    if (link.Ended == 0 && link.Kind == Bond.Partner) partners++;
+                Check(partners <= 1);
+                int friend = p.FriendId, since = p.MetDay;
+                p.FeatureFriend();
+                Check(friend == p.FriendId && since == p.MetDay);
+            }
             CountQueue();
         }
     }

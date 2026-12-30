@@ -8,7 +8,7 @@ namespace Floor.Simulation
         public readonly Person Speaker;
         public readonly Person? Other;
         public readonly string Topic, Line, Detail, Reason;
-        public bool CanIntroduce => Other != null && Speaker.FriendId == 0;
+        public bool CanIntroduce => Other != null && Speaker.LinkTo(Other.Id) == null;
         public Conversation(Person speaker, string topic, string line, string detail, Person? other, string reason)
         {
             Speaker = speaker;
@@ -25,29 +25,34 @@ namespace Floor.Simulation
         // Learn from the friendships in this tower, including spontaneous encounters.
         // Each existing pair casts one vote in each direction. No separate save or
         // player profile. Departures immediately remove the corresponding evidence.
-        private Person? Suggest(Person speaker, out string reason)
+        private Person? Suggest(Person speaker, out string reason, bool additional = false)
         {
             reason = "";
-            if (speaker.FriendId != 0)
+            if (!additional && speaker.FriendId != 0)
             {
-                var friend = people.Find(p => p.Id == speaker.FriendId && p.FriendId == speaker.Id);
+                var friend = people.Find(p => p.Id == speaker.FriendId && p.LinkTo(speaker.Id)?.Friendly == true);
                 if (friend != null) reason = $"Friends since day {speaker.MetDay}.";
                 return friend;
             }
-            if (speaker.Visitor) return null;
+            if (speaker.Visitor || speaker.ActiveLinks >= LinkLimit || speaker.MetDay == Day) return null;
             var votes = new int[(int)RoomKind.Library + 1];
             foreach (var other in people)
             {
-                if (other.Visitor || other.FriendId == 0 || other.Role != speaker.Role) continue;
-                var match = people.Find(p => p.Id == other.FriendId && p.FriendId == other.Id);
-                if (match == null || match.Visitor || (match.Role == other.Role && match.Id < other.Id)) continue;
-                votes[(int)match.Role]++;
+                if (other.Visitor || other.Role != speaker.Role) continue;
+                foreach (var link in other.Links)
+                {
+                    if (!link.Friendly) continue;
+                    var match = people.Find(p => p.Id == link.Other(other.Id));
+                    if (match == null || match.Visitor || (match.Role == other.Role && match.Id < other.Id)) continue;
+                    votes[(int)match.Role]++;
+                }
             }
             int best = int.MinValue;
             Person? pick = null;
             foreach (var candidate in people)
             {
-                if (candidate.Visitor || candidate.Origin == speaker.Origin || candidate.FriendId != 0) continue;
+                if (candidate.Visitor || candidate.Origin == speaker.Origin || candidate.ActiveLinks >= LinkLimit ||
+                    candidate.MetDay == Day || speaker.LinkTo(candidate.Id) != null) continue;
                 int distance = Math.Abs(speaker.Floor - candidate.Floor);
                 int score = 3 * Math.Min(3, votes[(int)candidate.Role]) - distance;
                 if (candidate.Role != speaker.Role) score++;
@@ -74,8 +79,23 @@ namespace Floor.Simulation
             var (topic, line, detail) = Voice(p, room);
             string followUp = Reflection(p);
             if (followUp != "") line = followUp;
-            else if (p.FriendId != 0 && p.MetDay == Day && topic != "noise" && topic != "quiet" && topic != "queue")
-                line = $"I met {NameFor(p.FriendId)} today. It feels different coming in when someone knows your name.";
+            else if (topic != "noise" && topic != "quiet" && topic != "queue" && !p.Seeking)
+            {
+                var change = p.links.Find(a => a.Ended == 0 && a.LastDay == Day &&
+                    (a.Last == Encounter.Argument || a.Last == Encounter.Reconciliation || a.Last == Encounter.Together));
+                if (change != null)
+                {
+                    string name = NameFor(change.Other(p.Id)).Split(' ')[0];
+                    line = change.Last switch
+                    {
+                        Encounter.Argument => $"I said I was here first. {name} said that was yesterday. The lift came and neither of us got in.",
+                        Encounter.Reconciliation => $"I apologised to {name} for making such a fuss about the lift. We laughed about it in the end.",
+                        _ => $"{name} and I said we’d tell everyone together. You’re the first to know. We’re a couple."
+                    };
+                }
+                else if (p.FriendId != 0 && p.MetDay == Day)
+                    line = $"I met {NameFor(p.FriendId)} today. It feels different coming in when someone knows your name.";
+            }
             return new Conversation(p, topic, line, detail, other, reason);
         }
 
@@ -169,16 +189,19 @@ namespace Floor.Simulation
                 $"I take the long way back from work. From the bridge I can wave to {who}."), "Commutes across the river.");
         }
 
+        public Person? Introduction(int id)
+        {
+            var p = people.Find(a => a.Id == id);
+            return p == null ? null : Suggest(p, out _, true);
+        }
+
         public string Introduce(int speakerId, int otherId, int day)
         {
-            var talk = Talk(speakerId);
-            if (day != Day || talk == null || !talk.CanIntroduce || talk.Other?.Id != otherId)
+            var a = people.Find(p => p.Id == speakerId);
+            var b = Introduction(speakerId);
+            if (day != Day || a == null || b == null || b.Id != otherId)
                 return "This suggestion has expired.";
-            var a = talk.Speaker;
-            var b = talk.Other!;
-            a.FriendId = b.Id;
-            b.FriendId = a.Id;
-            a.MetDay = b.MetDay = Day;
+            Connect(a, b, Day, Bond.Friend, Encounter.Introduction);
             a.Remember(Day, $"The caretaker introduced me to {b.Name}.");
             b.Remember(Day, $"Got to know {a.Name} thanks to the caretaker.");
             Note($"{a.Name} and {b.Name} became friends.");

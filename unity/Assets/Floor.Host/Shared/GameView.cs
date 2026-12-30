@@ -61,6 +61,8 @@ namespace Floor.Host
                     : "I don’t know anyone here yet. Is someone in another room looking for a friend too?";
                 if (!talk.CanIntroduce)
                 {
+                    if (talk.Speaker.LinkTo(other.Id)?.Kind == Bond.Partner)
+                        return $"“{other.Name} and I are partners. We still leave each other little notes by the lift.”";
                     if (talk.Speaker.MetDay == Tower.Day) return $"“{other.Name} and I became friends today. Next time we meet I’ll know what to say.”";
                     return $"“{other.Name}? We’ve been friends since day {talk.Speaker.MetDay}. I wonder what they’re up to.”";
                 }
@@ -236,6 +238,19 @@ namespace Floor.Host
             if (floor < 0 || floor > Tower.Top || x < left || x > left + unit * 440) return;
             if (floor == 0 || Math.Abs(x - stageW * .5f) < unit * 44) { Invoke("tab-1"); return; }
             Invoke("room-" + (floor * 2 + (x > stageW * .5f ? 1 : 0)));
+        }
+
+        public void ConnectNeighbours(int id, int other, int day)
+        {
+            if (id < 1 || ActivePerson != id || Reading || Talking != null) return;
+            string error = Tower.Introduce(id, other, day);
+            if (error == "")
+            {
+                NeedsSave = true;
+                memory = -1;
+                Say(Tower.Journal[0]);
+            }
+            else Say(error);
         }
 
         public string ChangeLife(int id, string choice, int target)

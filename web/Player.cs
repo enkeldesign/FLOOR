@@ -37,6 +37,7 @@ internal static partial class Player
     [JSExport] public static bool IsProposal() => view.DirectorScene;
     [JSExport] public static void Reading(bool value) => view.Reading = value;
     [JSExport] public static string Save() => view.Save();
+    [JSExport] public static void ConnectNeighbours(int id, int other, int day) => view.ConnectNeighbours(id, other, day);
     [JSExport] public static string ChangeLife(int id, string choice, int target) => view.ChangeLife(id, choice, target);
 
     [JSExport] public static void EnableLibrary() => view.CanManage = true;
@@ -85,7 +86,7 @@ internal static partial class Player
         var p = talk.Speaker;
         static string Given(Person person) => person.Name.Split(' ')[0];
         string friend = talk.Other != null && talk.Other.Id == p.FriendId &&
-            talk.Other.FriendId == p.Id ? Given(talk.Other) : "";
+            talk.Other.LinkTo(p.Id)?.Friendly == true ? Given(talk.Other) : "";
         bool aboutHome = talk.Topic == "noise" || talk.Topic == "quiet" || talk.Topic == "home";
         int location = aboutHome && p.Resident ? p.HomeId : p.Floor * 2 + p.Wing;
         var customers = new List<Person>();
@@ -254,7 +255,7 @@ internal static partial class Player
             t.MaxWait, t.Trips, t.Express, rooms, people, new List<string>(t.Journal),
             view.ActiveTab, view.ActiveSlot, view.ActivePerson, view.ActiveRoom, view.Paused,
             view.ActiveCard.Title + ". " + view.ActiveCard.Text, view.MemoryText, t.Paper, t.PostStatus, t.StairTrips, t.Transit == TransitPlan.Stairs, view.ConversationText,
-            view.PlanSummary, t.SkyLobby, t.Transfers, t.Alert, departed, BudgetDetails(t));
+            view.PlanSummary, t.SkyLobby, t.Transfers, t.Alert, departed, BudgetDetails(t), Circle(t));
         return JsonSerializer.Serialize(data, WebJson.Default.Overview);
     }
 }
@@ -272,7 +273,7 @@ internal record Overview(int Day, string Time, int Cash, int Stars, string Hint,
     int Net, int Lifts, int Capacity, int Waiting, int MeanWait, int MaxWait, int Trips, bool Express,
     List<RoomText> Rooms, List<PersonText> People, List<string> Journal, int Tab, int Slot, int Person,
     int Room, bool Paused, string Card, string Memory, string Paper, string Mail, int StairTrips, bool Stairs, string Conversation,
-    string Plans, bool SkyLobby, int Transfers, string Alert, List<FormerText> Former, string BudgetDetails);
+    string Plans, bool SkyLobby, int Transfers, string Alert, List<FormerText> Former, string BudgetDetails, CircleText Circle);
 
 [JsonSerializable(typeof(List<Hit>))]
 [JsonSerializable(typeof(Overview))]

@@ -1,6 +1,6 @@
-export const primary = 'floor-stories.tower.v7'
-export const current = 'floor-stories.current.v7'
-export const upgraded = key => key?.replace(/^floor-stories\.tower\.v6(?=\.|$)/, primary)
+export const primary = 'floor-stories.tower.v8'
+export const current = 'floor-stories.current.v8'
+export const upgraded = key => key?.replace(/^floor-stories\.tower\.v[67](?=\.|$)/, primary)
 const byId = id => document.getElementById(id)
 
 // Each tower is its own complete checkpoint. There is no separate index to
@@ -8,7 +8,7 @@ const byId = id => document.getElementById(id)
 export function slots() {
   try {
     return [...new Set([primary, ...Object.keys(localStorage)
-      .filter(key => /^floor-stories\.tower\.v[67]\.[a-f0-9-]{36}$/.test(key)).map(upgraded)])]
+      .filter(key => /^floor-stories\.tower\.v[678]\.[a-f0-9-]{36}$/.test(key)).map(upgraded)])]
   } catch { return [primary] }
 }
 

@@ -43,6 +43,8 @@ export function directory(player, draw) {
   const scope = byId('whole-tower'), past = byId('past')
   let selected = 0, pending = false, previous = -1, room = 0, history = ''
   const rows = new Map()
+  const circle = byId('circle'), invite = byId('make-introduction'), relations = byId('relations')
+  let owner = 0
 
   function reset() {
     if (!rows.size && !history && !room) { pending = false; return }
@@ -51,6 +53,7 @@ export function directory(player, draw) {
     past.hidden = scope.hidden = true
     past.open = false
     byId('former').replaceChildren()
+    owner = 0
     selected = 0
     pending = false
     previous = -1
@@ -227,6 +230,62 @@ export function directory(player, draw) {
     else if (!opener.hidden) opener.focus()
   }
 
+  function connections(t, p) {
+    const group = t.circle
+    if (owner !== p.id) {
+      owner = p.id
+      circle.open = false
+      relations.replaceChildren()
+    }
+    circle.hidden = !group || t.person !== p.id || !!(t.conversation || t.memory) ||
+      !(group.links.length || group.suggestion)
+    if (circle.hidden) return
+    const count = group.links.length
+    write(circle.querySelector('summary'), count ? 'Connections (' + count + ')' : 'Meet a neighbour')
+    // Keep individual controls in place while the clock advances. Only a
+    // deliberate navigation moves focus. The list is not a live region.
+    const known = new Map([...relations.children].map(node => [Number(node.dataset.link), node]))
+    for (const link of group.links) {
+      let row = known.get(link.id)
+      known.delete(link.id)
+      if (!row) {
+        row = document.createElement('li')
+        row.dataset.link = link.id
+        const title = document.createElement(link.active ? 'button' : 'strong')
+        if (link.active) {
+          title.type = 'button'
+          const face = document.createElement('span')
+          face.className = 'portrait'
+          face.setAttribute('aria-hidden', 'true')
+          portrait(face, link.id, link.name)
+          title.append(face, document.createTextNode(link.name))
+          title.onclick = () => {
+            room = 0
+            scope.hidden = true
+            field.value = ''
+            player.Invoke('person-' + link.id)
+            pending = true
+            draw()
+            rows.get(link.id)?.button.focus({ preventScroll: true })
+          }
+        } else title.textContent = link.name
+        row.append(title, document.createElement('span'))
+        relations.append(row)
+      }
+      write(row.lastElementChild, link.label + ' · ' + link.detail)
+    }
+    for (const row of known.values()) row.remove()
+    invite.hidden = !group.suggestion
+    if (group.suggestion) {
+      write(invite, 'Introduce ' + p.name.split(' ')[0] + ' to ' + group.name)
+      invite.onclick = () => {
+        player.ConnectNeighbours(p.id, group.suggestion, t.day)
+        draw()
+        circle.querySelector('summary').focus()
+      }
+    }
+  }
+
   function render(t) {
     const follow = previous > 0 && t.person !== previous
     previous = t.person
@@ -272,7 +331,10 @@ export function directory(player, draw) {
       opener.hidden = !!(p.visitId || t.conversation || t.memory)
       write(byId('wellbeing'), p.happiness + '% happy · ' + p.savings + ' kr saved' +
         (p.cuttingBack ? ' · Cutting back' : ''))
-      write(byId('friend'), friend ? 'Friends with ' + friend.name + ' since day ' + p.metDay + '.' : '')
+      const bond = t.circle?.links.find(link => link.id === p.friendId)
+      write(byId('friend'), !friend ? '' : bond?.label === 'Partner' ? 'Partners with ' + friend.name + '.' :
+        'Friends with ' + friend.name + (p.metDay ? ' since day ' + p.metDay : '') + '.')
+      connections(t, p)
       write(byId('selection'), t.conversation || t.memory || p.story)
       profile.classList.toggle('speaking', !!t.conversation)
     }
