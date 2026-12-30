@@ -250,6 +250,8 @@ function run(player, example) {
       manage(action === 'new-tower' ? 'new' : '')
       return
     }
+    if (action === 'tab-stats') { people.show('overview', true); return }
+    if (action === 'tab-2' && people.browsing()) { people.show('neighbours'); return }
     if (action === 'room-people') { people.forRoom(JSON.parse(player.Describe()).room); return }
     if (action === 'voice' && pilot) { openVoice(true); return }
     if (action === 'access') {
@@ -270,6 +272,14 @@ function run(player, example) {
     if (event.target.matches('input, summary, select') || event.defaultPrevented) return
     const key = event.key
     if (!shortcuts.checked && key !== 'Escape') return
+    if (people.browsing()) {
+      if (key === '3' || key === 'Escape') {
+        event.preventDefault()
+        people.show('neighbours', true)
+        return
+      }
+      if (key === 'ArrowLeft' || key === 'ArrowRight') return
+    }
     const camera = ['ArrowUp', 'ArrowDown', 'Home', 'End', 'z', 'Z'].includes(key)
     const pause = key === ' ' && event.target === document.body && !textMode
     if (!pause && !(camera && !textMode) &&

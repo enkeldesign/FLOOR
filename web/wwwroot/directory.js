@@ -1,3 +1,5 @@
+import { places, overview, mood, moodBadge } from './places.js'
+
 const byId = id => document.getElementById(id)
 const write = (node, text) => { if (node.textContent !== text) node.textContent = text }
 const normal = text => text.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').trim()
@@ -44,10 +46,59 @@ export function directory(player, draw) {
   let selected = 0, pending = false, previous = -1, room = 0, history = ''
   const rows = new Map()
   const circle = byId('circle'), invite = byId('make-introduction'), relations = byId('relations')
-  let owner = 0
+  let owner = 0, mode = 'neighbours', active = false
+  const neighbours = byId('neighbours')
+  const tabs = [...byId('directory-nav').children]
+  const businesses = places({ portrait, normal, address, openPerson, openRoom, openPlace })
+  for (const button of tabs) button.onclick = () => show(button.getAttribute('aria-controls'))
+
+  function section(next) {
+    mode = next
+    for (const button of tabs) {
+      const id = button.getAttribute('aria-controls')
+      button.setAttribute('aria-pressed', String(next === id))
+      byId(id).hidden = next !== id
+    }
+    pane.scrollTop = 0
+  }
+
+  function show(next, focus = false) {
+    // Switching lists ends any conversation and releases its pause.
+    player.Invoke('tab-2')
+    section(next)
+    pending = false
+    draw()
+    if (focus) byId('directory-nav').querySelector('[aria-pressed=true]').focus()
+  }
+
+  function openRoom(id) {
+    player.Invoke('room-' + id)
+    draw()
+    const actions = byId('actions')
+    ;(actions.querySelector('[data-action="room-people"]') || actions.querySelector('[data-action="back"]'))?.focus()
+  }
+
+  function openPlace(sign) {
+    show('places')
+    businesses.focus(sign)
+  }
+
+  function openPerson(id) {
+    section('neighbours')
+    room = 0
+    scope.hidden = true
+    field.value = ''
+    player.Invoke('person-' + id)
+    pending = true
+    draw()
+    rows.get(id)?.button.focus({ preventScroll: true })
+  }
 
   function reset() {
-    if (!rows.size && !history && !room) { pending = false; return }
+    if (!active) { pending = false; return }
+    active = false
+    section('neighbours')
+    businesses.reset()
     room = 0
     history = ''
     past.hidden = scope.hidden = true
@@ -59,7 +110,7 @@ export function directory(player, draw) {
     previous = -1
     field.value = ''
     profile.hidden = true
-    pane.append(profile)
+    neighbours.append(profile)
     list.replaceChildren()
     rows.clear()
     pane.scrollTop = 0
@@ -80,7 +131,10 @@ export function directory(player, draw) {
     const name = document.createElement('strong')
     const details = document.createElement('span')
     name.textContent = p.name
-    label.append(name, details)
+    const title = document.createElement('span'), badge = moodBadge()
+    title.className = 'identity'
+    title.append(name, badge)
+    label.append(title, details)
     button.append(face, label)
     button.onclick = () => {
       player.Invoke('person-' + p.id)
@@ -93,7 +147,7 @@ export function directory(player, draw) {
     }
     li.append(button)
     list.append(li)
-    const row = { li, button, details }
+    const row = { li, button, details, badge }
     rows.set(p.id, row)
     return row
   }
@@ -108,6 +162,9 @@ export function directory(player, draw) {
       if (!row.li.hidden) count++
     }
     write(byId('matches'), count + (count === 1 ? ' person' : ' people'))
+    byId('no-people').hidden = !!count
+    if (!count) write(byId('no-people'), room ? 'Nobody is based here at the moment.' :
+      rows.size ? 'Try another name, job or floor.' : 'No one has moved in yet.')
   }
 
   field.oninput = () => {
@@ -121,13 +178,17 @@ export function directory(player, draw) {
     pane.scrollTop = 0
   }
 
-  const address = id => 'Floor ' + Math.floor(id / 2) + (id % 2 ? ' right' : ' left')
+  function address(id) { return 'Floor ' + Math.floor(id / 2) + (id % 2 ? ' right' : ' left') }
   const home = p => p.homeId ? address(p.homeId) : 'Across the river'
   const job = p => p.workId > 0 ? address(p.workId) :
     p.workId === 0 ? 'Across the river' : p.workId === -1 ? 'At home' : 'Looking for work'
 
   function forRoom(id) {
+    section('neighbours')
     player.Invoke('tab-2')
+    field.value = ''
+    selected = 0
+    previous = -1
     room = id
     scope.textContent = address(id) + ' · Show everyone'
     scope.hidden = false
@@ -259,15 +320,7 @@ export function directory(player, draw) {
           face.setAttribute('aria-hidden', 'true')
           portrait(face, link.id, link.name)
           title.append(face, document.createTextNode(link.name))
-          title.onclick = () => {
-            room = 0
-            scope.hidden = true
-            field.value = ''
-            player.Invoke('person-' + link.id)
-            pending = true
-            draw()
-            rows.get(link.id)?.button.focus({ preventScroll: true })
-          }
+          title.onclick = () => openPerson(link.id)
         } else title.textContent = link.name
         row.append(title, document.createElement('span'))
         relations.append(row)
@@ -287,6 +340,9 @@ export function directory(player, draw) {
   }
 
   function render(t) {
+    active = true
+    if (mode === 'places') return businesses.render(t)
+    if (mode === 'overview') return overview(t)
     const follow = previous > 0 && t.person !== previous
     previous = t.person
     if (follow || pending || t.conversation || t.memory) selected = t.person
@@ -299,18 +355,29 @@ export function directory(player, draw) {
     if (!ids.has(selected)) selected = 0
     for (const [id, row] of rows) {
       if (ids.has(id)) continue
-      if (row.li.contains(profile)) pane.append(profile)
+      if (row.li.contains(profile)) neighbours.append(profile)
       row.li.remove()
       rows.delete(id)
     }
     departures(t.former)
     subject = null
+    const employers = new Map(), leaders = new Map()
+    for (const a of t.places) {
+      for (const id of a.addresses) employers.set(id, a)
+      if (!a.lead) continue
+      if (!leaders.has(a.lead)) leaders.set(a.lead, [])
+      leaders.get(a.lead).push(a)
+    }
     for (const p of t.people) {
       const row = rows.get(p.id) || createRow(p)
       row.rooms = [p.homeId, p.workId, p.visitId].filter(id => id > 0)
-      const details = p.role + ' · ' + (p.visitId ? address(p.visitId) : p.homeId ?
+      const employer = employers.get(p.workId)
+      const roles = (leaders.get(p.id) || []).map(a => a.role + ' · ' + a.name)
+      const jobTitle = employer && employer.lead !== p.id ? p.role + ' · ' + employer.name : p.role
+      const details = [...roles, jobTitle].join(' · ') + ' · ' + (p.visitId ? address(p.visitId) : p.homeId ?
         'Home on ' + address(p.homeId) + (p.workId > 0 ? ' · Work on ' + job(p) : '') :
         'Work on ' + job(p) + ' · Commutes in')
+      mood(row.badge, p.happiness)
       write(row.details, details)
       row.terms = normal(p.name + ' ' + details)
       const open = selected === p.id
@@ -323,6 +390,7 @@ export function directory(player, draw) {
       if (profile.parentNode !== row.li) row.li.append(profile)
       const friend = t.people.find(other => other.id === p.friendId)
       subject = p
+      businesses.work(t, p)
       const mates = p.homeId ? t.people.filter(a => a.id !== p.id && a.householdId === p.householdId) : []
       const household = mates.length ? 'Shares bills with ' + mates.map(a => a.name).join(', ') + '.' :
         p.homeId ? 'Keeps a separate budget.' : 'Lives across the river.'
@@ -344,11 +412,18 @@ export function directory(player, draw) {
       const { button, li } = rows.get(selected)
       if (follow) button.focus({ preventScroll: true })
       li.scrollIntoView({ block: 'nearest' })
-      if (button.getBoundingClientRect().top < field.getBoundingClientRect().bottom) {
+      if (button.getBoundingClientRect().top < byId('directory-nav').getBoundingClientRect().bottom) {
         li.scrollIntoView({ block: 'start' })
       }
     }
     pending = false
   }
-  return { render, reset, forRoom, follow: () => { pending = true } }
+  return {
+    render, reset, forRoom, show,
+    browsing: () => active && mode !== 'neighbours',
+    follow() {
+      if (active && mode !== 'neighbours') section('neighbours')
+      pending = true
+    }
+  }
 }

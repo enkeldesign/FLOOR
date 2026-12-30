@@ -247,9 +247,11 @@ namespace Floor.Host
             bool busy = crowd[id]>0;
             bool lit = type==RoomKind.Lobby || (busy && (type!=RoomKind.Home ||
                 (Tower.Minute>=340 && Tower.Minute<1320+(id*47%103))));
+            var bay=Tower.RoomAt(floor, side);
+            int style=bay.Style;
             int wall=type switch
             {
-                RoomKind.Home=>id%3==0 ? 0xD29D87 : 0xE2B786,
+                RoomKind.Home=>style%2==0 ? 0xD8A38A : 0xE7C096,
                 RoomKind.Office=>0x87B2B1, RoomKind.Shop=>0xDB9073,
                 RoomKind.Garden=>0x91B4A1, RoomKind.Cafe=>0xDFA669,
                 RoomKind.Hotel=>0xCA9487, RoomKind.Library=>0xD2B787,
@@ -286,67 +288,10 @@ namespace Floor.Host
                     }
                     Pendant(44,13,lit);
                     break;
-                case RoomKind.Home:
-                    if (Tower.RoomAt(floor,side).Lined)
-                    {
-                        for (int i=0;i<7;i++) Block(126+i*6,5,4,48,0x93644B,1);
-                    }
-                    Window(62,11,61,34);
-                    Block(57,7,71,4,Wood,1);
-                    for(int i=0;i<2;i++) Block(59+i*59,10,9,37,0xAE5545,2);
-                    Block(8,11,34,24,Wood);
-                    Block(10,13,30,20,Paper);
-                    Block(12,15,26,16,0xB4D1C9);
-                    Disc(24,22,5,Gold); Block(12,25,26,6,0x7CA692);
-                    Block(40,60,76,6,0xB97858,3);
-                    Sofa(55,43,id%2==0?0x1B6E62:0xA24935);
-                    Plant(20,62,.76f);
-                    Block(132,13,27,48,Wood,1);
-                    for(int i=0;i<3;i++) Shelf(135,17+i*14,22,i);
-                    Pendant(42,19,lit);
-                    break;
-                case RoomKind.Office:
-                    for(int i=0;i<3;i++) Window(5+i*54,7,50,33);
-                    for(int i=0;i<3;i++)
-                    {
-                        int x=7+i*48;
-                        Block(x,42,45,5,0xEED2A1,1);
-                        Block(x+4,47,3,16,Frame); Block(x+39,47,3,16,Frame);
-                        Block(x+6,25,24,15,Frame,1); Block(x+16,40,4,3,Frame);
-                        Block(x+8,27,20,10,busy?0x94D4D0:Ink);
-                        if (busy) Block(x+10,29,12,2,White);
-                        Block(x+34,36,6,6,Copper,1);
-                    }
-                    Plant(155,61,.64f);
-                    break;
-                case RoomKind.Shop:
-                    for(int i=0;i<3;i++)
-                    {
-                        Block(7+i*39,11,36,44,Wood,1);
-                        for(int j=0;j<3;j++) Shelf(9+i*39,15+j*13,32,i+j);
-                    }
-                    Block(113,44,50,18,0x407669,2);
-                    Block(109,42,55,4,Paper,1);
-                    Block(130,33,17,9,Ink,1);
-                    for (int j=0;j<12;j++) Block(1+j*14,0,14,13,j%2==0?0xC75B44:Paper,3);
-                    Plant(28,64,.55f);
-                    break;
-                case RoomKind.Cafe:
-                    Window(84,8,75,35);
-                    Block(10,9,51,25,Wood,1); Block(12,11,47,21,Ink);
-                    Mark("CAFÉ",35,21,12,Paper);
-                    Block(6,42,72,21,Wood,1); Block(4,40,76,4,Paper,1);
-                    Block(14,32,20,8,0xA78363,1);
-                    for(int j=0;j<4;j++) Disc(49+j*7,37,3,Gold);
-                    for(int j=0;j<2;j++)
-                    {
-                        int x=83+j*40;
-                        Block(x+16,50,3,14,Frame);
-                        Block(x+4,47,28,4,Wood,2);
-                        Block(x+7,42,5,5,Paper,1);
-                        Pendant(x+17,18,lit);
-                    }
-                    break;
+                case RoomKind.Home: Flat(bay,lit); break;
+                case RoomKind.Office: Office(bay,busy); break;
+                case RoomKind.Shop: Shop(bay); break;
+                case RoomKind.Cafe: Cafe(bay,lit); break;
                 case RoomKind.Hotel:
                     Window(47,6,69,32);
                     for (int j=0;j<2;j++)
@@ -355,11 +300,12 @@ namespace Floor.Host
                         Block(dx,28,12,34,Wood,3);
                         Block(dx+4,42,63,14,Paper,3);
                         Block(dx+5,37,18,8,White,3);
-                        Block(dx+23,40,44,16,0x356A75,3);
-                        Block(dx+48,40,9,16,Gold,1);
+                        Block(dx+23,40,44,16,style%2==0 ? 0x356A75 : 0x844259,3);
+                        Block(dx+37+style*5,40,9,16,Gold,1);
                         Block(dx+4,56,63,6,Wood,2);
                         Pendant(dx+17,19,lit);
                     }
+                    Enamel(bay,84,17);
                     if (busy) { Block(69,49,21,15,0xB86C37,2); Block(77,46,7,3,Ink,1); }
                     break;
                 case RoomKind.Library:
@@ -369,9 +315,10 @@ namespace Floor.Host
                         Shelf(119,7+row*12,43,row+2);
                     }
                     Window(54,5,60,37);
-                    Sofa(56,44,0x995349);
+                    Sofa(56,44,style%2==0 ? 0x995349 : 0x386661);
                     Plant(20,66,.68f);
                     Pendant(84,17,lit);
+                    Enamel(bay,style%2==0 ? 27 : 141,17);
                     break;
                 case RoomKind.Garden:
                     for(int j=0;j<3;j++) Window(4+j*54,4,52,49);
@@ -379,7 +326,8 @@ namespace Floor.Host
                     Block(60,47,50,8,Wood,1);
                     Block(58,55,54,4,Copper,1);
                     Block(63,57,4,7,Wood); Block(102,57,4,7,Wood);
-                    for(int j=0;j<5;j++) Disc(136+Sin(j*2.7)*12,19+j*4,2.4f,Gold);
+                    for(int j=0;j<5;j++) Disc((style%2==0 ? 136 : 29)+Sin(j*2.7)*12,19+j*4,2.4f,Gold);
+                    Enamel(bay,84,17);
                     break;
             }
             float shade=lit?.04f:(.15f+(1-light)*.56f);
