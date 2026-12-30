@@ -114,7 +114,7 @@ internal static partial class Player
             p.Wait, p.Destination, friend, p.MetDay == t.Day, peer, clerk,
             regular == null ? "" : Given(regular), customers.IndexOf(p), customers.IndexOf(regular),
             Nearby(RoomKind.Cafe), Nearby(RoomKind.Shop), Nearby(RoomKind.Library), Nearby(RoomKind.Garden),
-            t.SkyLobby ? Tower.Junction : 0,
+            t.SkyLobby ? t.Junction : 0,
             !p.Visitor && t.Day == t.EveningDay && t.Minute < 1140 ? t.Evening.ToString() : "",
             p.HomeId / 2, p.WorkId > 0 ? p.WorkId / 2 : 0, p.Seeking, p.LastSupport);
         return JsonSerializer.Serialize(facts, WebJson.Default.VoiceFacts);

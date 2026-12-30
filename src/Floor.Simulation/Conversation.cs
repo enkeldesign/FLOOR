@@ -75,6 +75,9 @@ namespace Floor.Simulation
             var p = people.Find(a => a.Id == id);
             if (p == null) return null;
             var other = Suggest(p, out string reason);
+            var concern = ConcernFor(p);
+            if (concern != null)
+                return new Conversation(p, "trouble", concern.Line, concern.Evidence, other, reason);
             var room = rooms[p.Origin];
             var (topic, line, detail) = Voice(p, room);
             string followUp = Reflection(p);

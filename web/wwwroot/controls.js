@@ -152,7 +152,7 @@ export function describe(t) {
     ' with ' + t.capacity + (t.lifts > 1 ? ' places each' : ' places') + (t.express ? ', express service' : '') + '. ' +
     t.waiting + ' waiting. Average wait ' + t.meanWait + ' min, longest ' + t.maxWait +
     ' min. ' + t.trips + ' trips.' : 'The first lift comes with the lobby.'
-  const journeys = lifts + (t.skyLobby ? ' Change at the sky lobby on floor 4. ' + t.transfers + ' changes today.' : '') + (t.stairs ? ' ' + t.stairTrips + ' trips by stairs today.' : '')
+  const journeys = lifts + (t.skyLobby ? ' Change at the sky lobby on floor ' + t.junction + '. ' + t.transfers + ' changes today.' : '') + (t.stairs ? ' ' + t.stairTrips + ' trips by stairs today.' : '')
   const money = 'Income today ' + kr(t.income) + '. Expenses ' + kr(t.expenses) + '. Net ' +
     kr(t.income - t.expenses) + '.' + (t.day > 1 ? ' Yesterday’s net ' + kr(t.net) + '.' : '')
   const room = t.rooms.find(r => r.id === 'room-' + t.room)
