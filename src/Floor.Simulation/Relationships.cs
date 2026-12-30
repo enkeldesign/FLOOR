@@ -197,7 +197,6 @@ namespace Floor.Simulation
             if (p.Visitor) return null;
             if (p.State == Activity.Waiting && p.Wait >= 12) return Encounter.Queue;
             if (p.State == Activity.Walking && p.Height == 0) return Encounter.Lobby;
-            if (p.State == Activity.Home && p.LastSupport != 0) return Encounter.Help;
             if (p.State == Activity.Eating || (p.State == Activity.Working && p.Role == RoomKind.Cafe))
                 return Encounter.Cafe;
             if (p.State == Activity.Working && p.Role == RoomKind.Office) return Encounter.Office;
@@ -221,8 +220,6 @@ namespace Floor.Simulation
                 var other = encounters[key];
                 encounters[key] = p;
                 if (other == null || Place(other) != place) continue;
-                if (place == Encounter.Help && (other.HouseholdId != p.HouseholdId ||
-                    Math.Sign(other.LastSupport) == Math.Sign(p.LastSupport))) continue;
                 if (EncounterPair(p, other, place.Value)) encounters[key] = null;
             }
         }

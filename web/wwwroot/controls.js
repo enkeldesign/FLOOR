@@ -34,7 +34,7 @@ export function controls(json) {
     list.style.width = last.x + last.w - first.x + 'px'
   }
   const actions = byId('actions')
-  if (listing && !list.contains(actions)) byId('profile').append(byId('selection'), actions)
+  if (listing && !list.contains(actions)) byId('profile').append(byId('selection'), actions, byId('circle'))
   if (!listing && list.contains(actions)) list.before(byId('selection'), actions)
   for (const [id, button] of buttons) {
     if (!ids.has(id)) {

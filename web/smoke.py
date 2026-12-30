@@ -289,6 +289,20 @@ def play(browser, url):
     expect(page.locator("#selection")).to_contain_text("introduced me")
     action("memory").tap()
     expect(page.locator("#selection")).to_contain_text("soundproof walls")
+    # Introduce a second friend without replacing the first. Reading the
+    # circle never announces every encounter over the live status.
+    page.locator(".resident").first.tap()
+    page.locator(".resident").first.tap()
+    circle = page.locator("#circle")
+    circle.locator("summary").tap()
+    before = circle.locator("li").count()
+    assert before >= 1 and circle.get_attribute("aria-live") is None
+    invite = page.locator("#make-introduction")
+    invite.focus()
+    page.keyboard.press("Enter")
+    expect(circle.locator("li")).to_have_count(before + 1)
+    expect(circle.locator("summary")).to_be_focused()
+    expect(circle).to_contain_text("You introduced them")
     if offline:
         assert page.evaluate("!navigator.onLine")
         page.context.set_offline(False)
@@ -448,6 +462,11 @@ def community(browser, url):
     assert person.locator(".portrait").get_attribute("style") == face
     person.tap()
     expect(page.locator("#friend")).to_contain_text("Inez")
+    page.locator("#circle summary").tap()
+    page.locator('#relations [data-link="4"] button').tap()
+    expect(page.locator('[data-person="4"]')).to_be_focused()
+    expect(page.locator("#whole-tower")).to_be_hidden()
+    expect(page.locator("#friend")).to_contain_text("Alva")
     page.locator('[data-room="room-4"]').tap()
     action("convert").tap()
     action("tab-2").tap()
@@ -456,6 +475,13 @@ def community(browser, url):
     expect(page.locator("#wellbeing")).to_contain_text("Cutting back")
     page.locator("#past summary").tap()
     expect(page.locator("#former li")).to_have_count(7)
+    change("home-0")
+    expect(page.locator("#former li")).to_have_count(8)
+    page.locator('[data-person="4"]').tap()
+    page.locator("#circle summary").tap()
+    past = page.locator('#relations [data-link="1"]')
+    expect(past).to_contain_text("Past connection")
+    expect(past.locator("button")).to_have_count(0)
     action("towers").tap()
     expect(page.locator("#saved-towers li")).to_have_count(0)
     assert not errors, errors

@@ -131,6 +131,8 @@ namespace Floor.Simulation
                     mate.LastSupport -= amount;
                     p.Savings += amount;
                     p.LastSupport += amount;
+                    if (p.State == Activity.Home && mate.State == Activity.Home && p.HomeId == mate.HomeId)
+                        EncounterPair(p, mate, Encounter.Help);
                     need -= amount;
                 }
             }

@@ -12,7 +12,7 @@ namespace Floor.Simulation
         private static readonly string[] Last = {
             "Lind", "Åberg", "Le", "Haddad", "Ny", "Gran", "Ström", "Ali", "Ek", "Berg", "Lund"
         };
-        private static string NameFor(int id) => First[(id - 1) % First.Length] + " " +
+        public static string NameFor(int id) => First[(id - 1) % First.Length] + " " +
             Last[(id - 1) * 7 % Last.Length];
 
         private void Populate(RoomKind kind, int floor, int wing)

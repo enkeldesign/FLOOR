@@ -79,8 +79,23 @@ namespace Floor.Simulation
             var (topic, line, detail) = Voice(p, room);
             string followUp = Reflection(p);
             if (followUp != "") line = followUp;
-            else if (p.FriendId != 0 && p.MetDay == Day && topic != "noise" && topic != "quiet" && topic != "queue")
-                line = $"I met {NameFor(p.FriendId)} today. It feels different coming in when someone knows your name.";
+            else if (topic != "noise" && topic != "quiet" && topic != "queue" && !p.Seeking)
+            {
+                var change = p.links.Find(a => a.Ended == 0 && a.LastDay == Day &&
+                    (a.Last == Encounter.Argument || a.Last == Encounter.Reconciliation || a.Last == Encounter.Together));
+                if (change != null)
+                {
+                    string name = NameFor(change.Other(p.Id)).Split(' ')[0];
+                    line = change.Last switch
+                    {
+                        Encounter.Argument => $"I said I was here first. {name} said that was yesterday. The lift came and neither of us got in.",
+                        Encounter.Reconciliation => $"I apologised to {name} for making such a fuss about the lift. We laughed about it in the end.",
+                        _ => $"{name} and I said we’d tell everyone together. You’re the first to know. We’re a couple."
+                    };
+                }
+                else if (p.FriendId != 0 && p.MetDay == Day)
+                    line = $"I met {NameFor(p.FriendId)} today. It feels different coming in when someone knows your name.";
+            }
             return new Conversation(p, topic, line, detail, other, reason);
         }
 
