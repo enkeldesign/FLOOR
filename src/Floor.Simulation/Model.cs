@@ -74,6 +74,7 @@ namespace Floor.Simulation
         static readonly string[] Trades = {
             "Architects", "Press", "Design", "Films", "Studio", "Shipping", "Maps", "Radio"
         };
+        public string Trade => Kind == RoomKind.Office && Sign > 0 ? Trades[(Sign - 1) % Trades.Length] : "";
         public string PlaceName
         {
             get
@@ -82,7 +83,7 @@ namespace Floor.Simulation
                 string name = Names[Sign - 1];
                 return Kind switch
                 {
-                    RoomKind.Office => name + " " + Trades[(Sign - 1) % Trades.Length],
+                    RoomKind.Office => name + " " + Trade,
                     RoomKind.Cafe => "Café " + name,
                     RoomKind.Shop => name + " Goods",
                     RoomKind.Library => name + " Library",

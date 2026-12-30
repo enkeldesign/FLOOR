@@ -113,12 +113,29 @@ function renderList(id, entries, empty, render) {
   while (list.childElementCount > entries.length) list.lastElementChild.remove()
 }
 
+// Match the four sets of furniture in Interiors.cs. Keep the labels short
+// when moving between buttons, with the description in the room details.
+const furnishings = {
+  Home: ['A green sofa by a bookcase.', 'A record player and a rust-red sofa.',
+    'A fruit bowl on the dining table.', 'A cat asleep beside a mustard sofa.'],
+  Office: ['Three desks in a row.', 'Plans pinned to a blue board.',
+    'A shared table by the windows.', 'A board covered in colourful notes.'],
+  Shop: ['Full shelves under a red awning.', 'Potted flowers under a green awning.',
+    'Wrapped gifts under a berry-red awning.', 'Rows of bottles under a blue awning.'],
+  Cafe: ['Two little tables by a wooden counter.', 'A red sofa and a green counter.',
+    'A green booth and a terracotta counter.', 'Plum chairs under pendant lights.']
+}
+function roomDetails(room) {
+  const furniture = furnishings[room.kind]?.[room.style]
+  return furniture ? room.details + ' ' + furniture : room.details
+}
+
 function roomRow(li, room) {
   if (!li.firstElementChild) li.replaceChildren(document.createElement('button'), document.createElement('p'))
   const button = li.firstElementChild
   button.dataset.room = room.id
   write(button, room.name)
-  write(li.lastElementChild, room.details)
+  write(li.lastElementChild, roomDetails(room))
 }
 
 function biography(person) {
@@ -148,7 +165,7 @@ export function describe(t) {
   else if (t.tab === 3) selection = money + ' ' + t.budgetDetails
   else if (t.tab === 4) selection = t.card
   else if (t.tab === 5) selection = t.plans
-  else if (room) selection = room.name + '. ' + room.details
+  else if (room) selection = room.name + '. ' + roomDetails(room)
   else if (t.lifts) selection = t.slot < 2 ? t.mail :
     'Build on floor ' + Math.floor(t.slot / 2) + ', ' + (t.slot % 2 ? 'right' : 'left') + '.'
 

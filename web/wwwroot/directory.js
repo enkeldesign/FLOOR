@@ -379,13 +379,13 @@ export function directory(player, draw) {
       row.rooms = [p.homeId, p.workId, p.visitId].filter(id => id > 0)
       const employer = employers.get(p.workId)
       const roles = (leaders.get(p.id) || []).map(a => a.role + ' · ' + a.name)
-      const jobTitle = employer && employer.lead !== p.id ? p.role + ' · ' + employer.name : p.role
-      const details = [...roles, jobTitle].join(' · ') + ' · ' + (p.visitId ? address(p.visitId) : p.homeId ?
+      if (employer?.lead !== p.id) roles.push(employer ? p.role + ' · ' + employer.name : p.role)
+      const details = roles.join(' · ') + ' · ' + (p.visitId ? address(p.visitId) : p.homeId ?
         'Home on ' + address(p.homeId) + (p.workId > 0 ? ' · Work on ' + job(p) : '') :
         'Work on ' + job(p) + ' · Commutes in')
       mood(row.badge, p.happiness)
       write(row.details, details)
-      row.terms = normal(p.name + ' ' + details)
+      row.terms = normal([p.name, details, p.role, employer?.kind].join(' '))
       const open = selected === p.id
       if (row.button.getAttribute('aria-expanded') !== String(open)) {
         row.button.setAttribute('aria-expanded', String(open))

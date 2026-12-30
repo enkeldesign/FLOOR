@@ -44,6 +44,14 @@ The list icon opens the full text interface. Use **P** to pause, **Z** to change
 
 Once tenants move in, look for a visitor in the lobby from midday on day one and every three days after that. The architect, fire inspector and councillor each have two proposals. You have through the following day to choose. You can let an invitation expire without a charge.
 
+## Behind the shop signs
+
+Open **People → Places** in the [open house](https://enkeldesign.github.io/FLOOR/en/plans/gemma/?visit=1). Look up floor 5 and open **Fjord Studio**. Both offices share a sign and a manager. Tap Noor Lind’s portrait to visit her card, or pick a wing to see its desks. Search for the company under **Neighbours** to find the whole team. A manager or café owner with a proposal can bring you straight to the vote.
+
+Each flat, office, café and shop gets one of four interiors. The first four of each kind are different. On four out of five landings, two offices will belong to the same firm. The first tenant keeps its name, even if you close the other wing or rename your tower. Employees represent their own businesses. Libraries and winter gardens can have volunteer hosts.
+
+Tap **Overview** beside the stars to check average happiness, housing, jobs, lift waits and today’s balance. Each person in the directory counts once, including visitors. Compare the three groups or check individual faces and percentages under **Neighbours**. In **Places**, counter sales for the day are separate from the tower’s total income from each tenant.
+
 ## Who knows whom
 
 Open a card under **People** and expand **Connections**. Each name takes you straight to the other person. You can also introduce neighbours here. The labels show how people know one another, including any disagreement or reconciliation. Someone who has left remains in their friends’ memories.
@@ -92,6 +100,6 @@ For Unity, add `unity/` in Unity Hub with 6000.3.26f1. Allow package resolution,
 
 The [checks workflow](.github/workflows/verify.yml) independently tests the game and Worker. A passing push of code to main publishes only the browser build to GitHub Pages. Pull requests produce a downloadable web artifact. No Cloudflare credentials, live inference, analytics, background sync or remote deployment are part of this workflow.
 
-The connections update uses V8 saves. The browser upgrades V1–V7 files and named slots on opening, preserving the old storage keys for rollback. Returning to an old browser build restores the progress it last saved. Export new progress from the current build before a rollback. No Worker deployment or data migration is needed for this Pages release.
+The places update uses V9 saves. The browser assigns interiors and signs when opening V1–V8 files and named slots, preserving the old storage keys for rollback. Returning to an old browser build restores the progress it last saved. Export new progress from the current build before a rollback. No Worker deployment or server migration is needed for this Pages release.
 
 This is an early playable release. The isolated Cloudflare backend and Unity client are available for development. The Director raises proposals and checks decisions on the device. New neighbour stories use version 6 of the separate dialogue Worker. Older deployments, invalid replies and exhausted budgets use local responses. Public accounts, automatic sync, generational households and model-authored events remain future work.

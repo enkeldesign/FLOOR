@@ -204,6 +204,11 @@ def play(browser, url):
         return white > 25 && dark > white
     }"""):
         raise AssertionError("Missing visual label on the build button")
+    action("tab-stats").tap()
+    expect(page.locator("#average")).to_have_text("—")
+    page.locator('#directory-nav [aria-controls="places"]').tap()
+    expect(page.locator("#no-places")).to_contain_text("Build an office")
+    action("tab-0").tap()
     action("lobby").tap()
     expect(status).to_contain_text("Lobby")
     button("Pause").tap()
@@ -946,6 +951,41 @@ def neighbourhood(browser, url):
     assert not calls and not errors, (calls, errors)
     page.close()
     print("Workplaces, manager and room links, till receipts, mood, overview and text mode passed.")
+
+    # A previous browser build selected a named tower, alongside another
+    # valid save in the default slot. Only the selected one should upgrade.
+    page = game_page(browser, viewport={"width": 320, "height": 568}, service_workers="block")
+    page.on("pageerror", lambda exc: errors.append(str(exc)))
+    folder = Path(__file__).resolve().parents[1] / "tests/Simulation"
+    legacy = (folder / "tower-v8.txt").read_text().strip()
+    other = (folder / "tower-v7.txt").read_text().strip()
+    key = "floor-stories.tower.v8.12345678-1234-1234-1234-123456789abc"
+    page.add_init_script(f"""if (!localStorage.getItem('{key}')) {{
+        localStorage.setItem('floor-stories.tower.v7', '{other}')
+        localStorage.setItem('{key}', '{legacy}')
+        localStorage.setItem('floor-stories.current.v8', '{key}')
+        localStorage.setItem('floor-stories.mode', 'text')
+    }}""")
+    find = page.locator
+    page.goto(url + "en/plans/gemma/?tower=1")
+    action("pause").click(timeout=20_000)
+    expect(find("#rooms")).to_contain_text("A cat asleep")
+    expect(find("#rooms")).to_contain_text("A shared table")
+    action("tab-2").click()
+    expect(find(".resident")).to_have_count(23)
+    switch("places").click()
+    names = find(".place-row strong").all_text_contents()
+    assert names == ["Café Copper", "Fjord Studio"], names
+    assert page.evaluate("key => !!localStorage.getItem(key)", key.replace("v8", "v9"))
+    assert not page.evaluate("localStorage.getItem('floor-stories.tower.v9')")
+    page.reload()
+    action("tab-2").click(timeout=20_000)
+    switch("places").click()
+    assert find(".place-row strong").all_text_contents() == names
+    assert page.evaluate("key => localStorage.getItem(key)", key) == legacy
+    assert not errors, errors
+    page.close()
+    print("V8 named tower, accessible interiors, upgraded identities and original saves passed.")
 
 
 if __name__ == "__main__":

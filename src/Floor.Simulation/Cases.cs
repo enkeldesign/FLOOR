@@ -96,6 +96,11 @@ namespace Floor.Simulation
         private void Revisit()
         {
             if (!Pending || StillRelevant(Author)) return;
+            Withdraw();
+        }
+
+        private void Withdraw()
+        {
             Note(Title(Case) + (Day > caseDay + 1 ? " closed without a vote." : " withdrawn as things changed."));
             ClearCase();
         }

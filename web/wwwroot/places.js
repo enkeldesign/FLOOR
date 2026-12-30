@@ -25,6 +25,8 @@ export function moodBadge() {
   path.setAttribute('d', 'M10 1.5a8.5 8.5 0 1 1 0 17a8.5 8.5 0 1 1 0 -17M7 7.5v.7M13 7.5v.7')
   face.append(path, svg('path'))
   badge.append(face, node('span'))
+  badge.lastChild.setAttribute('aria-hidden', 'true')
+  badge.setAttribute('role', 'img')
   return badge
 }
 
@@ -36,8 +38,6 @@ export function mood(badge, value) {
       tone === 'steady' ? 'M7 12.5h6' : 'M6.5 11.5Q10 16 13.5 11.5')
   }
   write(badge.lastChild, value + '%')
-  badge.lastChild.setAttribute('aria-hidden', 'true')
-  if (!badge.hasAttribute('role')) badge.setAttribute('role', 'img')
   const label = 'Happiness ' + value + '%'
   if (badge.getAttribute('aria-label') !== label) badge.setAttribute('aria-label', label)
 }
@@ -194,7 +194,7 @@ export function places({ portrait, normal, address, openPerson, openRoom, openPl
 
   function work(t, person) {
     const places = t.places.filter(a => a.addresses.includes(person.workId) || a.lead === person.id)
-    const key = person.id + '-' + places.map(a => a.sign).join('-')
+    const key = person.id + '-' + places.map(a => a.sign + (a.lead === person.id ? 'L' : '')).join('-')
     if (key === lastLinks) return
     lastLinks = key
     links.replaceChildren(...places.map(a => {
@@ -231,9 +231,9 @@ export function overview(t) {
   write(byId('overview-day'), 'Day ' + t.day + ' · ' + t.time + ' · ' + plural(t.stars, 'star'))
   write(byId('average'), average === null ? '—' : average + '%')
   write(byId('sample'), average === null ? 'Happiness appears when the first neighbours arrive.' :
-    'Across all ' + all.length + (all.length === 1 ? ' person' : ' people') + ' on the list, including visitors.')
+    all.length === 1 ? 'Based on one person.' : 'Across all ' + all.length + ' people on the list, including visitors.')
   const moods = byId('moods')
-  for (const [index, [title, group]] of [['Residents', residents], ['Commuters in', commuters], ['Visitors', visitors]].entries()) {
+  for (const [index, [title, group]] of [['Residents', residents], ['Commuters', commuters], ['Visitors', visitors]].entries()) {
     let line = moods.children[index]
     if (!line) {
       line = node('div')
@@ -251,7 +251,7 @@ export function overview(t) {
   const total = kind => t.rooms.filter(room => room.kind === kind).length
   const jobs = total('Office') * 8 + total('Shop') + total('Cafe') + total('Hotel')
   readings(byId('population'), [
-    ['Above-ground floors', t.rooms.length / 2], ['Places to live taken', residents.length + ' of ' + 4 * total('Home')],
+    ['Above-ground floors', t.rooms.length / 2], ['Home occupancy', residents.length + ' of ' + 4 * total('Home')],
     ['Businesses & shared spaces', t.places.length], ['Jobs filled', staff.length + ' of ' + jobs],
     ['Looking for work', residents.filter(p => p.workId === -2).length],
     ['Cutting back', all.filter(p => p.cuttingBack).length]

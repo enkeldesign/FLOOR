@@ -135,6 +135,10 @@ namespace Floor.Simulation
 
         private void Assign(Person p, int work)
         {
+            // A proposal can follow a manager across the landing, but never
+            // to a different employer, even if the new job is also in an office.
+            if (speaker == p.Id && (Case == CaseKind.Rush || Case == CaseKind.Baking) &&
+                (work <= 0 || rooms[work].Sign != rooms[p.WorkId].Sign)) Withdraw();
             p.WorkId = work;
             p.Role = p.WorksHere ? rooms[work].Kind : RoomKind.Home;
             p.LostDay = p.Seeking ? Day : 0;

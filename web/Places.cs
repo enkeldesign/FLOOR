@@ -33,6 +33,7 @@ internal static partial class Player
     {
         if (a.Lead == null) return "";
         int floor = a.Addresses[0] / 2;
+        var room = t.RoomAt(floor, a.Addresses[0] % 2);
         bool late = t.Minute >= 1210;
         bool alternate = (t.Day + a.Sign) % 2 == 0;
         switch (a.Kind)
@@ -41,23 +42,38 @@ internal static partial class Player
                 if (a.Addresses.Count == 2)
                     return a.Present == 0 ? $"Last one out of {a.Name} has to check both wings. Guess who’s got the keys?"
                         : $"We’ve taken both sides of floor {floor}. We still meet by the lift to swap the good pencils.";
-                if (a.Happiness < 60) return "I asked what would make Mondays better. Nearly everyone drew a faster lift.";
-                if (t.TrialShifts || t.Flex) return $"At {a.Name} we start at different times now. I’ve moved the team breakfast to lunch.";
-                if (a.Present == 0) return $"I left a note on the whiteboard at {a.Name}. First one in gets to pick the music.";
-                return alternate ? "I keep a desk free by the window for interviews. I’ve caught three of us having lunch there."
-                    : $"You can tell which floor is ours. Somebody’s put a little paper {((a.Sign & 1) == 0 ? "boat" : "bird")} on every desk.";
+                if (a.Happiness < 60 && (t.Day + a.Sign) % 4 == 0) return "I asked what would make Mondays better. Nearly everyone drew a faster lift.";
+                if ((t.TrialShifts || t.Flex) && (t.Day + a.Sign) % 4 == 1) return $"At {a.Name} we start at different times now. I’ve moved the team breakfast to lunch.";
+                return room.Trade switch
+                {
+                    "Architects" => $"I made a model of floor {floor}. Someone’s added a diving board on the river side.",
+                    "Press" => "We’re printing recipes from the tower. I’ve got seven different versions of the same bun.",
+                    "Design" => "We tried a new sign on the door. By lunch we’d had three people asking for haircuts.",
+                    "Films" => "We need an extra for a scene in the lift. All you have to do is miss your floor.",
+                    "Studio" => "Our life drawing group meets tonight. The model’s a neighbour’s cat, if it turns up.",
+                    "Shipping" => $"I can get a parcel across the sea. Getting it to floor {floor} at rush hour is another matter.",
+                    "Maps" => "We’re mapping shortcuts along the quay. One ends at a very good place to sit and eat chips.",
+                    _ => $"Listen out for the lift bell tonight. We’ve recorded it for the news jingle at {a.Name}."
+                };
             case RoomKind.Cafe:
                 if (a.Present == 0 && !late) return "You’ll know we’re open when you hear the grinder. The first cup is mine.";
                 if (a.Visits == 0) return late ? "A whole tray of buns left tonight. I’ll share them with the neighbours."
                     : "Still waiting for the first order. I’ve put the warm buns nearest the lift.";
-                if (a.Visits >= 6) return $"We’ve had {a.Visits} orders today. I’m down to the little cups with the blue birds.";
+                if (a.Visits >= 6) return room.Style < 2
+                    ? $"We’ve had {a.Visits} orders today. I’m down to the little cups with the blue birds."
+                    : $"After {a.Visits} orders I’ve finally got the hang of drawing a heart in the foam. The first one looked like a turnip.";
                 return alternate ? "One of our regulars buys two buns and leaves one for whoever’s next. I love seeing their face."
                     : $"We put a chessboard by the window at {a.Name}. One move per coffee. It’s been my turn for a week.";
             case RoomKind.Shop:
                 if (a.Present == 0 && !late) return $"If anyone asks, I’m bringing the keys to {a.Name}. Don’t let them start a queue!";
                 if (a.Visits == 0) return "No sales yet. I might put that clockwork bird back in the window. It always draws a crowd.";
-                return alternate ? $"We’ve made {a.Sales} kr at the till today. Enough for a new roll of that lovely striped wrapping paper."
-                    : $"Someone came into {a.Name} for a birthday present and left with two. Twins, apparently.";
+                return room.Style switch
+                {
+                    1 => "A neighbour bought flowers for a secret admirer. I got the job of sneaking them upstairs.",
+                    2 => $"Someone came into {a.Name} for a birthday present and left with two. Twins, apparently.",
+                    3 => "People keep bringing back the blue bottles with little ships inside. I’ve started a fleet.",
+                    _ => $"We’ve made {a.Sales} kr at the till today. Enough for a new roll of that lovely striped wrapping paper."
+                };
             case RoomKind.Hotel:
                 if (!ready) return "The beds need doing before I can welcome anyone. I’ve got the clean linen ready.";
                 if (a.Visits == t.Beds) return "Every pillow has a head on it tonight. Even the spare key’s gone quiet.";

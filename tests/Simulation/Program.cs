@@ -555,6 +555,15 @@ static void DirectorCases()
     var firm = rush.Places().Single();
     Require(rush.Author == firm.Lead && rush.House(Tower.CaseCard).Text.Contains(firm.Name),
         "The manager speaks for both offices");
+    var changed = Tower.Load(rush.Save());
+    int lead = changed.Author!.Id;
+    Ok(changed.MoveHome(lead, 4));
+    Ok(changed.TakeJob(lead, 3));
+    Require(changed.Pending, "The same manager can speak from the other wing");
+    Ok(changed.Build(Office, 2, 1));
+    Ok(changed.TakeJob(lead, 5));
+    Require(!changed.Pending && Tower.Load(changed.Save()).Places().Count == 2,
+        "A new employer cannot inherit a proposal from the old one");
     int morale = rush.Author!.Happiness;
     Ok(rush.Decide(rush.House(Tower.CaseCard).Action));
     Require(rush.People[0].Happiness == Math.Min(morale + 6, 100), "Paid cover helps staff immediately");
