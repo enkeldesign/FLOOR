@@ -79,10 +79,15 @@ namespace Floor.Simulation
                     // Older saves have no ledger. Only cite surviving evidence.
                     if (p.Story.StartsWith("Waited ", StringComparison.Ordinal))
                         return new Concern("lift", "Long lift wait", p.Story, "I still allow extra time for the lift. I hate having to do that.");
+                    // Visitors neither sleep in flats nor take city penalties.
+                    // Even without a log, only long waits can have lowered their mood.
+                    if (p.Visitor)
+                        return new Concern("lift", "Long lift waits", "Previous journeys left little time for the visit.",
+                            "It’s hard to enjoy a visit when you spend so much of it waiting for the lift.");
                     if (p.Resident && rooms[p.HomeId].Noise >= 12)
                         return new Concern("noise", "Noisy home", $"Sound carries through the walls on floor {p.HomeId / 2}.",
                             "There’s nowhere quiet at home. Even with my head under the pillow I can hear the neighbours.");
-                    return new Concern("start", "A rough spell", "No recent setback on record. Every short lift wait helps.",
+                    return new Concern("start", "A rough spell", "The trouble started before this week’s notes. Still worried about arriving late.",
                         "It’s been a rough stretch. I’d like one day where I get there on time.");
             }
         }

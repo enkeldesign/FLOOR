@@ -475,6 +475,7 @@ button {
   .track span { background: Highlight; forced-color-adjust: none; }
 }
 
+#check-in { width: 100%; margin-top: .45rem; color: var(--pine); border-color: var(--pine); }
 #profile #concern {
   padding: .6rem .8rem;
   background: #fff0cf;

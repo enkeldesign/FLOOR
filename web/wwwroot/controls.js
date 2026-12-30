@@ -185,7 +185,7 @@ export function describe(t) {
   else if (t.tab === 2 && person && t.conversation) selection = person.name + '. ' + t.conversation
   else if (t.tab === 2) selection = person ? (t.memory ? person.name + '. ' + t.memory : biography(person)) : 'No one has moved in yet.'
   else if (t.tab === 3) selection = money + ' ' + t.budgetDetails
-  else if (t.tab === 4) selection = t.card
+  else if (t.tab === 4) selection = t.cardText
   else if (t.tab === 5) selection = t.plans
   else if (room) selection = room.name + '. ' + roomDetails(room)
   else if (t.lifts) selection = t.slot < 2 ? t.mail :

@@ -1,7 +1,7 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { moments } from '../web/wwwroot/moments.js'
-import { pickMoment } from '../web/wwwroot/voices.js'
+import { pickMoment, storyteller } from '../web/wwwroot/voices.js'
 
 const base = {
   id: 1, day: 1, minute: 390, floor: 7, role: 'Home', topic: 'commute',
@@ -9,7 +9,7 @@ const base = {
   customer: 0, regularIndex: 0, cafe: 2, library: 3, garden: 4, shop: 7, junction: 4
 }
 const chat = (overrides = {}, turn = 0) => pickMoment({ ...base, ...overrides }, turn)
-const hook = reply => reply.scene.split(':')[0]
+const hook = reply => reply.key || reply.scene.split(':')[0]
 
 test('a regular and an employee know each other, and each visitor has a different story', () => {
   const teller = chat({ role: 'Shop', topic: 'shop' })
@@ -28,7 +28,7 @@ test('a regular and an employee know each other, and each visitor has a differen
 
 test('personal follow-ups use local friendships, current events, timing and actual amenities', () => {
   assert.equal(hook(chat({ metToday: true, friend: 'Lo' })), 'first')
-  assert.match(chat({ friend: 'Lo', minute: 1070 }).opening, /Lo.*supper tonight/)
+  assert.notEqual(hook(chat({ friend: 'Lo', minute: 1070 })), 'supper')
   assert.equal(hook(chat({ tonight: 'Postcards', friend: 'Lo' })), 'post')
   assert.notEqual(hook(chat({ tonight: 'Postcards' })), 'post')
   assert.equal(hook(chat({ tonight: 'Lanterns' })), 'lantern')
@@ -51,7 +51,8 @@ test('all authored exchanges can play offline, with a specific question and no u
       for (let i=0; i<20; i++) {
         if (topic === 'visit' && !extra.role) continue
         const result = chat({ topic, ...extra }, i)
-        assert.match(result.scene, /^[a-z]{3,10}:[0-3]:[0-5]:[0-2]$/)
+        if (result.key) assert.equal(result.key, 'supper')
+        else assert.match(result.scene, /^[a-z]{3,10}:[0-3]:[0-5]:[0-2]$/)
         assert.doesNotMatch(Object.values(result).join(' '), /[{}]|undefined|\bAI\b|Gemma|your day better/i)
         assert.match(result.question, /\?$/)
         assert.ok(result.line.length && result.wish.length && result.line !== result.wish)
@@ -72,4 +73,36 @@ test('jobs and household support get a local exchange grounded in both addresses
   assert.match(chat({ seeking: true, topic: 'home' }).line, /No shift/)
   for (let i = 1; i < 10; i++) assert.notEqual(hook(chat({ topic: 'home', seeking: true }, i)), 'mending')
   assert.equal(hook(chat({ seeking: true, topic: 'queue' })), 'queue')
+})
+
+test('evening friends and co-workers rotate stories across the tower, including local place names', () => {
+  const tell = storyteller()
+  const crowd = Array.from({length: 16}, (_, i) => tell({ ...base, id: i + 1, role: 'Office',
+    topic: 'flex', minute: 1070, place: 'Sund Films', friend: 'Lo', peer: 'Ali' }))
+  assert.equal(new Set(crowd.map(hook)).size, crowd.length)
+  assert.ok(crowd.some(s => s.opening.includes('Sund Films')))
+  assert.ok(crowd.some(s => s.scene))
+  for (const story of crowd) {
+    assert.doesNotMatch(Object.values(story).join(' '), /potato|soup|toast|undefined|[{}]/i)
+    assert.match(story.question, /\?$/)
+    if (story.scene) assert.match(story.scene, /^[a-z]{3,10}:[0-3]:[0-5]:[0-2]$/)
+  }
+  const sparse = storyteller()
+  const lines = Array.from({length: 8}, () => sparse({ ...base, cafe: 0, library: 0, shop: 0, garden: 0, junction: 0, peer: '', minute: 1350 }))
+  assert.equal(new Set(lines.map(hook)).size, 5)
+  for (const s of lines) assert.doesNotMatch(s.opening, /café|shop|library|garden|tonight|undefined/)
+})
+
+test('personal setbacks always take precedence and never become remote scenes', () => {
+  const tell = storyteller()
+  for (const kind of ['lift','queue','ride','noise','rest','drill','fair','start']) {
+    const lines = Array.from({ length: 2 }, () => tell({ ...base, issue: {kind}, topic:'trouble',
+      friend:'Lo', metToday:true, seeking:true, support:100, tonight:'Postcards' }))
+    assert.notEqual(lines[0].opening, lines[1].opening)
+    for (const s of lines) {
+      assert.equal(s.scene, undefined)
+      assert.ok(s.key.startsWith(kind))
+      assert.doesNotMatch(Object.values(s).join(' '), /undefined|[{}]|upgrade|soundproof|schedule|click|supper/i)
+    }
+  }
 })

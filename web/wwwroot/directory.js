@@ -71,6 +71,14 @@ export function directory(player, draw) {
     if (focus) byId('directory-nav').querySelector('[aria-pressed=true]').focus()
   }
 
+  byId('check-in').onclick = () => {
+    field.value = 'unhappy'
+    show('neighbours')
+    const first = list.querySelector('li:not([hidden]) .resident')
+    if (first) first.focus()
+    else field.focus()
+  }
+
   function meeting() {
     player.Invoke('meeting')
     draw()
@@ -170,7 +178,7 @@ export function directory(player, draw) {
     write(byId('matches'), count + (count === 1 ? ' person' : ' people'))
     byId('no-people').hidden = !!count
     if (!count) write(byId('no-people'), room ? 'Nobody is based here at the moment.' :
-      rows.size ? 'Try another name, job or floor.' : 'No one has moved in yet.')
+      rows.size ? 'Try another name, job, floor or concern.' : 'No one has moved in yet.')
   }
 
   field.oninput = () => {

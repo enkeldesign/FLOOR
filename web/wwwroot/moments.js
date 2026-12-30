@@ -143,10 +143,10 @@ export const moments = {
     'How long you have to live here before it stops feeling like a hotel. We’re still working it out.'
   ],
   supper: [
-    'I’m thinking of inviting {friend} round for supper tonight.',
-    'What’s on the menu?',
-    'I’ve been practising a very confident way of saying it’s nearly ready.',
-    'Potato soup. And if it all goes wrong, toast cut into very smart triangles.'
+    'I’m taking {friend} to a quiz in town tonight.',
+    'What’s your strongest subject?',
+    'We’ve been practising on the bus.',
+    'Local history. Ask me anything about the old ferry, just don’t ask me when it ran.'
   ],
   knock: [
     '{friend} and I have been trying to invent a knock that’s just ours.',
