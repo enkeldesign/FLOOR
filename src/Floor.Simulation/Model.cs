@@ -63,6 +63,34 @@ namespace Floor.Simulation
         public bool Lined { get; internal set; }
         public int Noise { get; internal set; }
         public int Cost => Tower.Upkeep(Kind);
+        public int Style { get; internal set; } = -1;
+        public int Sign { get; internal set; }
+        // Each name belongs to one of the 24 signs available in a full tower.
+        static readonly string[] Names = {
+            "Svala", "Birch", "Juniper", "Copper", "Fjord", "Fika", "Poppy", "Norr",
+            "Alva", "Gull", "Willow", "Otter", "Vega", "Linden", "Saffron", "Moss",
+            "Skipper", "Fern", "Finch", "Sol", "Skerry", "Fable", "Ember", "Clover"
+        };
+        static readonly string[] Trades = {
+            "Architects", "Press", "Design", "Films", "Studio", "Shipping", "Maps", "Radio"
+        };
+        public string PlaceName
+        {
+            get
+            {
+                if (Sign == 0) return "";
+                string name = Names[Sign - 1];
+                return Kind switch
+                {
+                    RoomKind.Office => name + " " + Trades[(Sign - 1) % Trades.Length],
+                    RoomKind.Cafe => "Café " + name,
+                    RoomKind.Shop => name + " Goods",
+                    RoomKind.Library => name + " Library",
+                    RoomKind.Garden => name + " Garden",
+                    _ => "Hotel " + name
+                };
+            }
+        }
         internal int Sales, Start, Balance;
         internal int Minutes => 1440 - Start;
     }

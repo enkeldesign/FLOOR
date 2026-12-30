@@ -237,7 +237,8 @@ internal static partial class Player
                     r.Kind == RoomKind.Office ? $" {t.Vacancies(id)} of 8 desks available." :
                     r.Kind == RoomKind.Hotel || Tower.Sale(r.Kind) > 0 ? (t.Vacancies(id) > 0 ? " Hiring." : " Staff hired.") : "";
                 string label = $"Floor {f}, {(w == 0 ? "left" : "right")} · {Tower.Label(r.Kind)}";
-                rooms.Add(new RoomText("room-" + (f * 2 + w), label, r.Kind == RoomKind.Empty ? "" :
+                if (r.Sign != 0) label += " · " + r.PlaceName;
+                rooms.Add(new RoomText("room-" + id, label, r.Kind.ToString(), r.Style, r.Kind == RoomKind.Empty ? "" :
                     $"Today’s income {r.Revenue} kr. Visits today {r.Visits}. Daily upkeep {r.Cost} kr." + use +
                     (r.Kind == RoomKind.Hotel ? $" {r.Visits} of {t.Beds} check-ins. " +
                         (r.Ready ? "Ready for guests." : "Awaiting housekeeping.") : "")));
@@ -255,7 +256,7 @@ internal static partial class Player
             t.MaxWait, t.Trips, t.Express, rooms, people, new List<string>(t.Journal),
             view.ActiveTab, view.ActiveSlot, view.ActivePerson, view.ActiveRoom, view.Paused,
             view.ActiveCard.Title + ". " + view.ActiveCard.Text, view.MemoryText, t.Paper, t.PostStatus, t.StairTrips, t.Transit == TransitPlan.Stairs, view.ConversationText,
-            view.PlanSummary, t.SkyLobby, t.Transfers, t.Alert, departed, BudgetDetails(t), Circle(t));
+            view.PlanSummary, t.SkyLobby, t.Transfers, t.Alert, departed, BudgetDetails(t), Circle(t), Directory(t), t.Name);
         return JsonSerializer.Serialize(data, WebJson.Default.Overview);
     }
 }
@@ -268,12 +269,12 @@ internal record TowerInfo(string Name, int Day, int Floors, int People);
 internal record PersonText(int Id, string Name, string Activity, int Happiness, string Story, string Role, int Floor, int Savings, int Wing, int FriendId, int MetDay,
     int HomeId, int WorkId, int VisitId, int HouseholdId, bool CuttingBack);
 internal record FormerText(int Id, string Name, int Day, string Address, string Memory);
-internal record RoomText(string Id, string Name, string Details);
+internal record RoomText(string Id, string Name, string Kind, int Style, string Details);
 internal record Overview(int Day, string Time, int Cash, int Stars, string Hint, int Income, int Expenses,
     int Net, int Lifts, int Capacity, int Waiting, int MeanWait, int MaxWait, int Trips, bool Express,
     List<RoomText> Rooms, List<PersonText> People, List<string> Journal, int Tab, int Slot, int Person,
     int Room, bool Paused, string Card, string Memory, string Paper, string Mail, int StairTrips, bool Stairs, string Conversation,
-    string Plans, bool SkyLobby, int Transfers, string Alert, List<FormerText> Former, string BudgetDetails, CircleText Circle);
+    string Plans, bool SkyLobby, int Transfers, string Alert, List<FormerText> Former, string BudgetDetails, CircleText Circle, List<PlaceText> Places, string Name);
 
 [JsonSerializable(typeof(List<Hit>))]
 [JsonSerializable(typeof(Overview))]

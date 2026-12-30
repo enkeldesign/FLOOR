@@ -10,14 +10,14 @@ const canvas = document.querySelector('#city')
 const shortcuts = document.querySelector('#shortcuts')
 // Keep earlier versions intact for cached clients during the upgrade.
 const quay = new URL('.', location.href).pathname.endsWith('/quay/')
-let storageKey = quay ? 'floor-stories.quay.v3' : primary
+let storageKey = quay ? 'floor-stories.quay.v4' : primary
 const settings = quay ? 'floor-stories.quay.' : 'floor-stories.'
 const fitKey = settings + 'fit'
 function readSlot(key, suffix = '') {
   const value = load(key + suffix)
   if (value !== null) return value
-  if (quay) return load('floor-stories.quay.v2' + suffix) ?? load('floor-stories.quay.v1' + suffix)
-  for (const version of key === primary ? [7, 6, 5, 4, 3, 2, 1] : [7, 6]) {
+  if (quay) return load('floor-stories.quay.v3' + suffix) ?? load('floor-stories.quay.v2' + suffix) ?? load('floor-stories.quay.v1' + suffix)
+  for (const version of key === primary ? [8, 7, 6, 5, 4, 3, 2, 1] : [8, 7, 6]) {
     const old = load(key.replace(primary, 'floor-stories.tower.v' + version) + suffix)
     if (old !== null) return old
   }
@@ -65,7 +65,7 @@ function run(player, example) {
   let textMode = savedMode === 'text' || (!savedMode && matchMedia('(forced-colors: active)').matches)
   const personal = !demo && !quay
   if (personal) {
-    const keys = slots(), last = load(current) ?? upgraded(load('floor-stories.current.v7') ?? load('floor-stories.current'))
+    const keys = slots(), last = load(current) ?? upgraded(load('floor-stories.current.v8') ?? load('floor-stories.current.v7') ?? load('floor-stories.current'))
     const valid = key => player.InspectTower(readSlot(key) || '')
     storageKey = keys.includes(last) && valid(last) ? last : keys.find(valid) || primary
   }

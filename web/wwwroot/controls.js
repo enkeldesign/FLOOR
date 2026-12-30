@@ -13,7 +13,7 @@ function group(id) {
   if (isPanel(id)) return 'panels'
   if (id === 'access' || id === 'towers') return 'mode'
   if (id === 'pause' || id === 'speed' || id === 'city') return 'clock'
-  if (['up', 'down', 'fit', 'tab-cash', 'tab-lifts'].includes(id)) return 'navigation'
+  if (['up', 'down', 'fit', 'tab-cash', 'tab-lifts', 'tab-stats'].includes(id)) return 'navigation'
   return 'actions'
 }
 

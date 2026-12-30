@@ -99,7 +99,11 @@ namespace Floor.Simulation
             room.Ready = kind == RoomKind.Hotel;
             room.Start = Minute;
             if (kind == RoomKind.Lobby) lifts.Add(new Lift(450));
-            else Populate(kind, floor, wing);
+            else
+            {
+                Furnish(2 * floor + wing);
+                Populate(kind, floor, wing);
+            }
             RefreshRents();
             Note(Label(kind) + (floor == 0 ? " and lift ready." : " opens on floor " + floor + "."));
             return "";
@@ -154,6 +158,7 @@ namespace Floor.Simulation
             room.Balance = room.Revenue * (Minute - room.Start) / room.Minutes;
             room.Start = Minute;
             room.Kind = RoomKind.Home;
+            Furnish(id);
             Populate(RoomKind.Home, floor, wing);
             RefreshRents();
             Note("An office on floor " + floor + " is now home to three neighbours.");
