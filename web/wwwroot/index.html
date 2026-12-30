@@ -18,7 +18,7 @@
     <noscript>The game needs JavaScript and WebAssembly.</noscript>
   </div>
   <div id="rush" hidden>
-    <span>Morning rush! Try a faster lift or add Lift B, then press ▶ to resume.</span>
+    <span>Morning rush! Pick a queue or set a timetable, then press ▶ to resume.</span>
     <button type="button" aria-label="Dismiss morning tip">×</button>
   </div>
   <div id="demo" hidden>Visiting Solkajen · Not saved <a href="./?tower=1">Go to my tower →</a></div>
@@ -36,11 +36,61 @@
     <p id="feedback" role="status" aria-atomic="true"></p>
     <p class="inText" id="selection"></p>
     <div id="actions" role="group" aria-label="Actions"></div>
+    <div id="tower-pages" hidden>
+      <div id="tower-nav" role="group" aria-label="Tower pages">
+        <button type="button" aria-controls="tower-desk" aria-pressed="true">Tower desk</button>
+        <button type="button" aria-controls="overview" aria-pressed="false">Overview</button>
+      </div>
+      <div id="tower-desk"><h2 id="desk-heading"></h2></div>
+      <div id="overview" hidden>
+        <div class="mast">
+          <div><h2 id="overview-name"></h2><p id="overview-day"></p></div>
+          <div class="average"><strong id="average"></strong><span>Average happiness</span></div>
+        </div>
+        <p id="sample"></p>
+        <div id="moods"></div>
+        <button type="button" id="check-in" hidden></button>
+        <div class="figures">
+          <h3>Life in the tower</h3><dl id="population"></dl>
+          <h3>On the move today</h3><dl id="travel"></dl>
+          <h3>Money today</h3><dl id="takings"></dl>
+        </div>
+      </div>
+    </div>
+    <div id="traffic" hidden>
+      <div id="lift-nav" role="group" aria-label="Lift management">
+        <button type="button" aria-controls="queues" aria-pressed="true">Queues</button>
+        <button type="button" aria-controls="timetable" aria-pressed="false">Timetable</button>
+        <button type="button" aria-controls="equipment" aria-pressed="false">Equipment</button>
+      </div>
+      <div id="queues">
+        <div class="dispatch">
+          <div class="rush-line"><h2 id="waiting"></h2><strong id="longest"></strong></div>
+          <div id="cars"></div>
+        </div>
+        <p id="running"></p>
+        <p id="arrival" role="status" aria-atomic="true"></p>
+        <ul id="calls" aria-label="Queues by landing and direction"></ul>
+        <p id="dispatch-hint"></p>
+        <p id="ride-score"></p>
+      </div>
+      <div id="timetable" hidden>
+        <h2>Daily timetable</h2>
+        <p>Choose which call an empty car takes first. After 24 minutes, the oldest calls take precedence. A manual request goes first.</p>
+        <p id="target"></p>
+        <div id="periods"></div>
+      </div>
+      <div id="equipment" hidden>
+        <h2 id="fleet"></h2>
+        <p id="routes"></p>
+        <label id="split-point" hidden>First express floor <select id="junction"></select></label>
+        <p id="lift-result"></p>
+      </div>
+    </div>
     <div id="directory" hidden>
       <div id="directory-nav" role="group" aria-label="Explore the tower">
         <button type="button" aria-controls="neighbours" aria-pressed="true">Neighbours</button>
         <button type="button" aria-controls="places" aria-pressed="false">Places</button>
-        <button type="button" aria-controls="overview" aria-pressed="false">Overview</button>
       </div>
       <div id="places" hidden>
         <div class="find">
@@ -50,28 +100,16 @@
         <p id="no-places" hidden></p>
         <ul id="businesses" aria-label="Businesses and shared spaces"></ul>
       </div>
-      <div id="overview" hidden>
-        <div class="mast">
-          <div><h2 id="overview-name"></h2><p id="overview-day"></p></div>
-          <div class="average"><strong id="average"></strong><span>Average happiness</span></div>
-        </div>
-        <p id="sample"></p>
-        <div id="moods"></div>
-        <div class="figures">
-          <h3>Life in the tower</h3><dl id="population"></dl>
-          <h3>On the move today</h3><dl id="travel"></dl>
-          <h3>Money today</h3><dl id="takings"></dl>
-        </div>
-      </div>
       <div id="neighbours">
         <div class="find">
-          <input type="search" id="find-person" placeholder="Name, job or floor" aria-label="Find a person by name, job or floor" autocomplete="off">
+          <input type="search" id="find-person" placeholder="Name, floor or concern" aria-label="Find a person by name, job, floor or concern" autocomplete="off">
           <span id="matches" aria-live="polite"></span>
         </div>
         <button id="whole-tower" hidden></button>
         <p id="no-people" hidden></p>
         <ul id="residents" aria-label="People in the tower"></ul>
         <div id="profile" hidden>
+          <div id="concern" hidden><strong></strong><p></p></div>
           <div id="workplaces"></div>
           <p id="activity"></p>
           <p id="household"></p>
@@ -98,7 +136,7 @@
         <ul>
           <li><kbd>P</kbd> pauses or resumes the game. <kbd>+</kbd> and <kbd>−</kbd> change the speed.</li>
           <li><kbd>1</kbd> to <kbd>6</kbd> open Build, Lifts, People, Cash, Tower or Plans.</li>
-          <li>Open People for neighbours, places and the tower overview. Select the stars to go straight to the overview.</li>
+          <li>People lists neighbours and places. Tower has the desk and overview. Select the stars to go straight to the overview.</li>
           <li>Use the left and right arrows to browse vacant rooms, people or tower pages. <kbd>Esc</kbd> takes you back.</li>
           <li>In picture view, press <kbd>Z</kbd> or choose Fit to keep the whole tower in view. Press again to zoom in. In detailed view the up and down arrows move the camera. <kbd>Home</kbd> and <kbd>End</kbd> take you to the lobby and the roof.</li>
         </ul>

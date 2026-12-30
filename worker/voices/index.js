@@ -115,7 +115,7 @@ const details = {
   sugar: ['patient', 'cup'], paper: ['handwriting', 'clue'], crumbs: ['bag', 'brother'],
   overlap: ['tea', 'crosses'], early: ['alarms', 'early'], trial: ['crossword', 'clues'],
   relay: ['chair', 'pencil'], lunch: ['allergies', 'pie'], desk: ['lift', 'cables'],
-  rush: ['shoes', 'tie'], first: ['button', 'hotel'], supper: ['ready', 'soup'],
+  rush: ['shoes', 'tie'], first: ['button', 'hotel'], supper: ['bus', 'ferry'],
   knock: ['hands', 'elbow'], landing: ['slow', 'reading'], tea: ['photographs', 'album'],
   errand: ['shuffle', 'lobby'], pages: ['cover', 'fox'], sketch: ['knee', 'bench'],
   transfer: ['lift', 'doors'], chairs: ['cello', 'encore'], sleep: ['pillow', 'headboard'],

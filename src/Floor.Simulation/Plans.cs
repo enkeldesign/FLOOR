@@ -14,7 +14,7 @@ namespace Floor.Simulation
         public int Transfers { get; private set; }
         public bool Learned(PlanKind kind) => (uint)kind < PlanCount && (plans & (1 << (int)kind)) != 0;
         public bool SkyLobby => Express && Learned(PlanKind.Interchange);
-        public const int Junction = 4;
+        public int Junction { get; private set; } = 4;
         public static string PlanName(PlanKind kind) => kind switch
         {
             PlanKind.Hotel => "Quay hotel", PlanKind.Laundry => "Laundry",
@@ -28,7 +28,7 @@ namespace Floor.Simulation
             PlanKind.Laundry => "The laundry handles a fourth bed in every hotel. The extra guest can check in this evening.",
             PlanKind.Library => "Build a library for 1,300 kr. It buffers noise. Readers gain 10 happiness and the tower earns 15 kr per visit.",
             PlanKind.Classes => "A library with at least one reader earns the tower one extra idea at midnight. One bonus per day.",
-            PlanKind.Interchange => "With express on, both lifts stop at floor 4. Change there between zones instead of going down to the lobby.",
+            PlanKind.Interchange => "With express on, both lifts stop at your first express floor. Change there between zones instead of going down to the lobby.",
             PlanKind.Dispatch => "From 15:00 to 18:00 an idle lift B waits upstairs for the rush home. A stays near the entrance.",
             _ => ""
         };

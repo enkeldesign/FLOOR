@@ -961,9 +961,92 @@ static void Places()
     Require(garden.Places().Single().Lead?.Resident == true && garden.Places().Single().Staff == 0, "Community host without a paid shift");
 }
 
+static void Services()
+{
+    var t = Tower.Load(System.IO.File.ReadAllText(System.IO.Path.Combine(AppContext.BaseDirectory, "tower-v9.txt")).Trim());
+    Require(t.Name == "Testtorn" && t.Top == 2 && t.Junction == 4 && t.ServiceAt(0).Service == Service.Oldest,
+        "An existing V9 tower keeps first-come service");
+    NoOp(t, () => t.Zone(2));
+    NoOp(t, () => t.Schedule(4, 0));
+    NoOp(t, () => t.Call(999));
+    t = Build(Office, Office, Home);
+    int cash = t.Cash;
+    Ok(t.Schedule(0, (int)Service.Lobby));
+    Ok(t.Schedule(2, (int)Service.Down));
+    for (int i = 0; t.Waiting == 0 && i < 250; i++) t.Tick();
+    var next = t.People.First(p => p.State == Activity.Waiting);
+    Ok(t.Call(next.Id));
+    t = Tower.Load(t.Save());
+    Require(t.PriorityCall == next.Id && t.CurrentShift == 0 && t.ServiceAt(2).Service == Service.Down && t.Cash == cash,
+        "A free service pattern and a live request travel with the tower");
+    Until(t, 630);
+    Require(t.PriorityCall == 0 && t.ServiceAt(0).Trips == t.Trips && t.Trips >= 16, "Every boarding is counted once");
+    Require(t.CallResult.Contains(next.Name) && t.CallResult.Contains("boarded lift"), "Report actual priority boarding");
+    NoOp(t, () => t.Call(next.Id));
+    var am = t.ServiceAt(0);
+    int total = am.Trips, quick = am.Quick;
+    Until(t, 0);
+    Require(am.Trips == 0 && am.LastTrips >= total && am.LastQuick >= quick, "Compare morning service after midnight");
+    t = AtCapacity();
+    Ok(t.SetExpress(true));
+    Ok(t.Research(PlanKind.Interchange));
+    bool complaint = false;
+    for (int i = 0; i < 1440; i++)
+    {
+        if (i % 41 == 0) Ok(t.Zone(2 + (i / 41) % 7));
+        t.Tick();
+        if (i % 60 == 0) t = Tower.Load(t.Save());
+        if (!complaint)
+        {
+            var p = t.People.FirstOrDefault(a => t.ConcernFor(a)?.Kind == "queue");
+            if (p != null)
+            {
+                Require(t.Talk(p.Id)!.Topic == "trouble" && t.Talk(p.Id)!.Detail.Contains(p.Wait + " min"), "A wait overrides other chat");
+                complaint = true;
+            }
+        }
+    }
+    Require(complaint && t.Waiting == 0, "Changing express stops during journeys leaves no one stranded");
+    Require(t.Save() == Tower.Load(t.Save()).Save(), "Service statistics round trip");
+
+    var oldest = Tower.Load(t.Save());
+    var nearest = Tower.Load(t.Save());
+    for (int band = 0; band < 4; band++) Ok(nearest.Schedule(band, (int)Service.Nearest));
+    Until(oldest, 1320);
+    Until(nearest, 1320);
+    Require(Enumerable.Range(0, 4).Any(i => oldest.ServiceAt(i).Minutes != nearest.ServiceAt(i).Minutes),
+        "Dispatch strategy changes actual waits even with two upgraded cars");
+    CheckTransit(nearest);
+    CheckTransit(oldest);
+}
+
+static void Setbacks()
+{
+    var t = Build(Home, Cafe, Cafe);
+    for (int i = 0; i < 16 && !t.People.Any(p => t.ConcernFor(p)?.Kind == "noise"); i++)
+    {
+        t.Tick();
+        Until(t, 0);
+    }
+    var a = t.People.First(p => t.ConcernFor(p)?.Kind == "noise");
+    Require(a.Happiness < 60 && t.Talk(a.Id)!.Topic == "trouble" && t.Talk(a.Id)!.Detail.Contains("floor 1"),
+        "A bad night is visible on the card and takes over the conversation");
+    var copy = Tower.Load(t.Save());
+    Require(copy.Talk(a.Id)!.Detail == t.Talk(a.Id)!.Detail, "The cause survives a reload");
+    int before = a.Happiness;
+    Ok(t.Decide(t.House(1).Action));
+    Require(t.RoomAt(1, 0).Noise < 12 && a.Happiness > before && t.ConcernFor(a)?.Kind != "noise",
+        "A real acoustic change removes the complaint");
+    t.Tick();
+    Until(t, 0);
+    copy.Tick();
+    Until(copy, 0);
+    Require(a.Happiness > copy.People.First(p => p.Id == a.Id).Happiness, "A quieter night improves the outcome");
+}
+
 var tests = new (string Name, Action Run)[]
 {
-    (nameof(Places), Places), (nameof(Connections), Connections), (nameof(Community), Community), (nameof(HouseholdBooks), HouseholdBooks), (nameof(CrowdedCommunity), CrowdedCommunity),
+    (nameof(Services), Services), (nameof(Setbacks), Setbacks), (nameof(Places), Places), (nameof(Connections), Connections), (nameof(Community), Community), (nameof(HouseholdBooks), HouseholdBooks), (nameof(CrowdedCommunity), CrowdedCommunity),
     (nameof(CityVisitors), CityVisitors), (nameof(DirectorCases), DirectorCases), (nameof(Innovations), Innovations),
     (nameof(Conversation), Conversation), (nameof(Letters), Letters), (nameof(Transfer), Transfer), (nameof(Construction), Construction), (nameof(Economy), Economy),
     (nameof(Snapshots), Snapshots), (nameof(Rush), Rush),

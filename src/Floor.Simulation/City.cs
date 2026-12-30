@@ -71,7 +71,11 @@ namespace Floor.Simulation
             Cash -= fee;
             if (VisitorKind < 2 && !b) Ideas = Math.Min(9, Ideas + 1);
             foreach (var p in people)
-                if (!p.Visitor) p.Happiness = Math.Clamp(p.Happiness + mood, 0, 100);
+            {
+                if (p.Visitor) continue;
+                if (mood < 0) Lose(p, VisitorKind == 1 ? Trouble.Drill : Trouble.Fair, -mood);
+                else p.Happiness = Math.Min(100, p.Happiness + mood);
+            }
             var witness = people.Find(p => !p.Visitor && p.Floor == Top) ?? people.Find(p => !p.Visitor);
             witness?.Remember(Day, CityReport);
             RefreshRents();

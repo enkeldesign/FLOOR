@@ -13,7 +13,7 @@ internal static partial class Player
     static List<PlaceText> Directory(Tower t)
     {
         var entries = new List<PlaceText>();
-        if (view.ActiveTab != 2) return entries;
+        if (view.ActiveTab != 2 && !view.ShowingOverview) return entries;
         Person speaker = t.Case == CaseKind.Rush || t.Case == CaseKind.Baking ? t.Author : null;
         foreach (var a in t.Places())
         {

@@ -46,11 +46,7 @@ namespace Floor.Simulation
                 if (Mail != Letter.None) return PostStatus;
                 if (Waiting >= 4 || MeanWait > 7)
                 {
-                    if (!Upgraded) return "Long queue? Double lift speed and add three places.";
-                    if (lifts.Count == 1) return "Queues are growing. A second lift could help.";
-                    if (Top >= 4) return Express
-                        ? "Uneven queues? Let both lifts serve every floor."
-                        : "Try express. Lift B skips floors 1 to 3.";
+                    return "Watch the live queues in Lifts. Which floors need a car first?";
                 }
                 if (!HasTenant) return "Build a home or office to cover running costs.";
                 if (LoudHome) return "Noise cuts rent. A winter garden nearby helps.";
@@ -141,7 +137,7 @@ namespace Floor.Simulation
             {
                 Express = on;
                 foreach (Lift car in lifts) car.Pickup = 0;
-                Note(on ? "Lift B runs express to floor 4 and above." : "Both lifts stop on every floor.");
+                Note(on ? $"Lift B runs express to floor {Junction} and above." : "Both lifts stop on every floor.");
             }
             return "";
         }
@@ -250,6 +246,7 @@ namespace Floor.Simulation
             Minute = 0;
             Note("Daily net " + (LastNet >= 0 ? "+" : "") + LastNet + " kr. Average wait " + MeanWait + " min.");
             if (Stars != before) Note("The tower earned " + Stars + " stars!");
+            foreach (var shift in shifts) shift.Close();
             totalWait = Trips = MaxWait = StairTrips = Transfers = 0;
             foreach (Room room in rooms)
             {
@@ -262,7 +259,17 @@ namespace Floor.Simulation
                 if (p.Visitor) p.Savings = Math.Min(9999, p.Savings + (p.Role == RoomKind.Hotel ? NightRate : 52));
                 int noise = p.Resident ? rooms[p.HomeId].Noise / 3 : 0;
                 int glasshouseBonus = Roof == RoofPlan.Glasshouse && !p.Visitor ? 5 : 0;
-                p.Happiness = Math.Clamp(p.Happiness + 3 + glasshouseBonus - noise, 0, 100);
+                int net = 3 + glasshouseBonus - noise;
+                if (net < 0) Lose(p, Trouble.Noise, -net, p.HomeId / 2);
+                else
+                {
+                    if (p.Loss == Trouble.Noise && p.Happiness < 60 && noise < 3)
+                    {
+                        net += 5;
+                        p.Relief = true;
+                    }
+                    p.Happiness = Math.Min(100, p.Happiness + net);
+                }
             }
             RefreshRents();
         }

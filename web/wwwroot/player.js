@@ -1,3 +1,5 @@
+import { overview } from './places.js'
+import { traffic } from './traffic.js'
 import { directory } from './directory.js'
 import { towers, slots, primary, current, upgraded } from './towers.js'
 import { transfer } from './transfer.js'
@@ -10,14 +12,14 @@ const canvas = document.querySelector('#city')
 const shortcuts = document.querySelector('#shortcuts')
 // Keep earlier versions intact for cached clients during the upgrade.
 const quay = new URL('.', location.href).pathname.endsWith('/quay/')
-let storageKey = quay ? 'floor-stories.quay.v4' : primary
+let storageKey = quay ? 'floor-stories.quay.v5' : primary
 const settings = quay ? 'floor-stories.quay.' : 'floor-stories.'
 const fitKey = settings + 'fit'
 function readSlot(key, suffix = '') {
   const value = load(key + suffix)
   if (value !== null) return value
-  if (quay) return load('floor-stories.quay.v3' + suffix) ?? load('floor-stories.quay.v2' + suffix) ?? load('floor-stories.quay.v1' + suffix)
-  for (const version of key === primary ? [8, 7, 6, 5, 4, 3, 2, 1] : [8, 7, 6]) {
+  if (quay) return load('floor-stories.quay.v4' + suffix) ?? load('floor-stories.quay.v3' + suffix) ?? load('floor-stories.quay.v2' + suffix) ?? load('floor-stories.quay.v1' + suffix)
+  for (const version of key === primary ? [9, 8, 7, 6, 5, 4, 3, 2, 1] : [9, 8, 7, 6]) {
     const old = load(key.replace(primary, 'floor-stories.tower.v' + version) + suffix)
     if (old !== null) return old
   }
@@ -65,13 +67,21 @@ function run(player, example) {
   let textMode = savedMode === 'text' || (!savedMode && matchMedia('(forced-colors: active)').matches)
   const personal = !demo && !quay
   if (personal) {
-    const keys = slots(), last = load(current) ?? upgraded(load('floor-stories.current.v8') ?? load('floor-stories.current.v7') ?? load('floor-stories.current'))
+    const keys = slots(), last = load(current) ?? upgraded(load('floor-stories.current.v9') ?? load('floor-stories.current.v8') ?? load('floor-stories.current.v7') ?? load('floor-stories.current'))
     const valid = key => player.InspectTower(readSlot(key) || '')
     storageKey = keys.includes(last) && valid(last) ? last : keys.find(valid) || primary
   }
   let snapshot = readTower()
   let welcome = personal && !player.InspectTower(snapshot || '')
   const people = directory(player, draw)
+  const dispatch = traffic(player, draw)
+  const tower = document.querySelector('#tower-pages')
+  const overviewButton = document.querySelector('#tower-nav [aria-controls="overview"]')
+  const lifts = document.querySelector('#traffic')
+  for (const button of document.querySelectorAll('#tower-nav button')) button.onclick = () => {
+    player.Invoke(button === overviewButton ? 'tower-summary' : 'tower-desk')
+    draw()
+  }
   let fit = openHouse || (quay && !snapshot) || load(fitKey) === 'on'
   let width, height, lastFrame = 0, lastSummary = 0, gesture
   let conflict = false, tipObserver
@@ -106,10 +116,22 @@ function run(player, example) {
     }
     const listing = stage.classList.contains('directory')
     if (!listing) people.reset()
-    if ((textMode || listing) && (dt === 0 || performance.now() - lastSummary > 950)) {
+    if (lifts.hidden) dispatch.reset()
+    if ((textMode || listing || !lifts.hidden || !tower.hidden) &&
+        (dt === 0 || performance.now() - lastSummary > (lifts.hidden ? 950 : 250))) {
       const state = JSON.parse(player.Describe())
       if (textMode) describe(state)
       if (listing) people.render(state)
+      if (!lifts.hidden) dispatch.render(state)
+      if (!tower.hidden) {
+        if (!document.querySelector('#overview').hidden) overview(state)
+        else {
+          const label = document.querySelector('#desk-heading')
+          const line = document.querySelector('#selection')
+          if (label.textContent !== state.desk) label.textContent = state.desk
+          if (line.textContent !== state.cardText) line.textContent = state.cardText
+        }
+      }
       lastSummary = performance.now()
     }
   }
@@ -260,7 +282,6 @@ function run(player, example) {
       manage(action === 'new-tower' ? 'new' : '')
       return
     }
-    if (action === 'tab-stats') { people.show('overview', true); return }
     if (action === 'tab-2' && people.browsing()) { people.show('neighbours'); return }
     if (action?.startsWith('place-')) { people.openPlace(Number(action.slice(6))); return }
     if (action === 'room-people') { people.forRoom(JSON.parse(player.Describe()).room); return }
@@ -274,6 +295,7 @@ function run(player, example) {
     }
     player.Invoke(action || room)
     draw()
+    if (action === 'tab-stats') overviewButton.focus({ preventScroll: true })
     if (room) focusActions()
   })
 

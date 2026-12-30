@@ -40,9 +40,10 @@ namespace Floor.Host
         }
         public int ActiveSlot => slot;
         public int ActiveTab => tab;
+        public bool ShowingOverview { get; private set; }
         public bool FitTower { get; set; }
         public bool Reading { get; set; }
-        public bool DirectorScene => tab == 4 && card == Tower.CaseCard && Tower.Pending && reply == "";
+        public bool DirectorScene => tab == 4 && !ShowingOverview && card == Tower.CaseCard && Tower.Pending && reply == "";
         public bool Paused => Reading || paused || restart || reply != "" || Talking != null;
         public bool IsDemo { get; set; }
         public bool CanNarrate { get; set; }
@@ -198,7 +199,7 @@ namespace Floor.Host
                 case "ArrowDown": Scroll(-level * scale); break;
                 case "Home": Scroll(-100000); break;
                 case "End": Scroll(100000); break;
-                case "Escape": plan = -1; catalogue = false; Talking = null; reply = ""; memory = -1; restart = retiring = false; room = -1; toastTime = 0; Status = Tower.Hint; break;
+                case "Escape": ShowingOverview = false; plan = -1; catalogue = false; Talking = null; reply = ""; memory = -1; restart = retiring = false; room = -1; toastTime = 0; Status = Tower.Hint; break;
             }
         }
 
@@ -274,6 +275,32 @@ namespace Floor.Host
             else Say(name + " · " + Tower.People[person].Story);
             NeedsSave = true;
             return "";
+        }
+
+        private bool Route(string id)
+        {
+            string[] parts = id.Split('-');
+            if (parts.Length < 2 || !int.TryParse(parts[1], out int key)) return false;
+            string error, success;
+            if (parts[0] == "service" && parts.Length == 3 && int.TryParse(parts[2], out int mode))
+            {
+                error = Tower.Schedule(key, mode);
+                success = "Daily timetable updated.";
+            }
+            else if (parts[0] == "priority" && parts.Length == 2)
+            {
+                error = Tower.Call(key);
+                success = key == 0 ? "Priority cleared." : "Next suitable lift requested.";
+            }
+            else if (parts[0] == "zone" && parts.Length == 2)
+            {
+                error = Tower.Zone(key);
+                success = "Lift B starts at floor " + key + ".";
+            }
+            else return false;
+            if (error == "") NeedsSave = true;
+            Status = error == "" ? success : error;
+            return true;
         }
 
         public void Invoke(string id)
@@ -387,8 +414,23 @@ namespace Floor.Host
             if (id != "confirm-remove") retiring = false;
             if (restart && id != "confirm" && id != "cancel") restart = false;
             toastTime = 0;
+            if (id == "tab-stats" || id == "tower-summary")
+            {
+                Invoke("tab-4");
+                ShowingOverview = true;
+                Status = "Tower overview";
+                return;
+            }
+            if (id == "tower-desk" && tab == 4)
+            {
+                ShowingOverview = false;
+                Status = ActiveCard.Title + ". " + ActiveCard.Text;
+                return;
+            }
+            if (tab == 1 && Route(id)) return;
             if (id.StartsWith("tab-", StringComparison.Ordinal) && int.TryParse(id.Substring(4), out int t) && t >= 0 && t < Titles.Length)
             {
+                ShowingOverview = false;
                 tab = t; plan = room = memory = -1; catalogue = false; follow = true;
                 if (tab == 4) card = Tower.RecommendedCard;
                 if (tab == 5) { Status = PlanSummary; return; }
@@ -436,6 +478,7 @@ namespace Floor.Host
                 }
                 else if (tab == 4)
                 {
+                    ShowingOverview = false;
                     card = (card + d + Tower.CardCount) % Tower.CardCount;
                     var page = ActiveCard;
                     Status = page.Title + ". " + page.Text;
@@ -540,7 +583,7 @@ namespace Floor.Host
             panelX = W - panelW;
             head = H < 425 ? 98 : 108;
             body = split ? Clamp(H - head, 242, 310) : Clamp(H * .32f, 246, 289);
-            if (ShowAccess && tab == 2)
+            if (ShowAccess && (tab == 2 || tab == 4 || (tab == 1 && Tower.Top >= 0)))
                 body = split ? H - head : Clamp(H * .62f, 308, H - head - 122);
             panelY = split ? head : H - body;
             stageW = split ? panelX : W;

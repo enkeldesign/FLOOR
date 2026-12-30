@@ -31,7 +31,7 @@ export function moodBadge() {
 }
 
 export function mood(badge, value) {
-  const tone = value < 50 ? 'low' : value < 75 ? 'steady' : 'happy'
+  const tone = value < 60 ? 'low' : value < 75 ? 'steady' : 'happy'
   if (badge.dataset.tone !== tone) {
     badge.dataset.tone = tone
     badge.firstChild.lastChild.setAttribute('d', tone === 'low' ? 'M7 14Q10 10 13 14' :
@@ -232,6 +232,9 @@ export function overview(t) {
   write(byId('average'), average === null ? '—' : average + '%')
   write(byId('sample'), average === null ? 'Happiness appears when the first neighbours arrive.' :
     all.length === 1 ? 'Based on one person.' : 'Across all ' + all.length + ' people on the list, including visitors.')
+  const unhappy = all.filter(p => p.happiness < 60).length
+  byId('check-in').hidden = !unhappy
+  write(byId('check-in'), unhappy === 1 ? 'Visit one unhappy neighbour' : 'See ' + unhappy + ' unhappy neighbours')
   const moods = byId('moods')
   for (const [index, [title, group]] of [['Residents', residents], ['Commuters', commuters], ['Visitors', visitors]].entries()) {
     let line = moods.children[index]

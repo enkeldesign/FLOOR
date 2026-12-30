@@ -12,7 +12,7 @@ Alva’s mum is on the last ferry. Drive the lift to light up Solkajen, one lant
 
 Share sends the selected language and night. Each player gets a fresh puzzle, with three routes to try. The story runs locally, supports reduced motion, and works offline after its first successful cache. Sound effects are optional.
 
-**Run this tower** opens the full English simulation in a separate save slot. It starts at the morning rush in the same ten rooms. Try a faster lift or open a second shaft and watch the queue. The original build-from-scratch game and its saves remain at **Play Solkajen** above. The story, morning shift and original game can each be opened separately. No AI or account is required.
+**Run this tower** opens the full English simulation in a separate save slot. It starts at the morning rush in the same ten rooms. Try a timetable, prioritise a queue and see who gets to work on time. The original build-from-scratch game and its saves remain at **Play Solkajen** above. The story, morning shift and original game can each be opened separately. No AI or account is required.
 
 ## An evening on the twelfth floor
 
@@ -20,7 +20,7 @@ Share sends the selected language and night. Each player gets a fresh puzzle, wi
 
 In your own tower, watch for the exclamation mark on **Tower** from 10:00. Neighbours can propose quieter chairs, staggered shifts, an evening batch of buns or a book swap. The writer remembers your answer. Read tomorrow’s paper or find them in **People**.
 
-Spend ideas under **Plans**. Each profitable day earns one. A hotel needs a housekeeper to arrive in time for the next guests. A library can host night school. A sky lobby lets passengers change between express and local lifts on floor 4. Unlock the first plan in a row to reach the next.
+Spend ideas under **Plans**. Each profitable day earns one. A hotel needs a housekeeper to arrive in time for the next guests. A library can host night school. A sky lobby lets passengers change between express and local lifts at your first express stop. Unlock the first plan in a row to reach the next.
 
 Tap **Fit** once to keep the roof and the lobby in view as you build or turn the phone. Tap **+** on the picture to return to the detailed view.
 
@@ -28,7 +28,7 @@ Tap **Fit** once to keep the roof and the lobby in view as you build or turn the
 
 [Visit Alva](https://enkeldesign.github.io/FLOOR/en/plans/gemma/). Choose **Ask more** and listen to what’s keeping her awake. Try **Soundproof the flat** and hear what’s changed. Visiting leaves your own tower alone.
 
-[Open your own tower with neighbour stories](https://enkeldesign.github.io/FLOOR/en/plans/gemma/?tower=1) in the same browser. Choose **People**, expand a portrait and choose **Talk → Ask more**. Ask about the wind-up bird at the shop, a colleague’s new hours or a friend’s plans for supper. Visit the other side of the counter to hear the story from a different angle. At a meeting, choose **Debate** to hear both sides.
+[Open your own tower with neighbour stories](https://enkeldesign.github.io/FLOOR/en/plans/gemma/?tower=1) in the same browser. Choose **People**, expand a portrait and choose **Talk → Ask more**. Ask about the wind-up bird at the shop, a colleague’s new hours or a friend’s plans for the evening. Visit the other side of the counter to hear the story from a different angle. At a meeting, choose **Debate** to hear both sides.
 
 Only **Ask more** and **Debate** can send a short scene code to Cloudflare. The follow-up is ready in the same exchange. Your neighbours’ names and your save stay on your device. Conversations also work offline.
 
@@ -44,13 +44,21 @@ The list icon opens the full text interface. Use **P** to pause, **Z** to change
 
 Once tenants move in, look for a visitor in the lobby from midday on day one and every three days after that. The architect, fire inspector and councillor each have two proposals. You have through the following day to choose. You can let an invitation expire without a charge.
 
+## Run the rush hour
+
+Start in the [full tower](https://enkeldesign.github.io/FLOOR/en/plans/gemma/?visit=1). It opens paused at 18:06. In **Lifts → Queues**, send the next suitable car to a landing. Then press play. The boarding report names the passenger and shows their wait and change in happiness. A new priority replaces the previous one.
+
+**Timetable** repeats four choices each day for free. Try different services at lunch and on the way home. Each period shows the average wait, number of rides and share boarding within seven minutes, alongside yesterday’s results. At 24 minutes a waiting group outranks the timetable. A manual request goes first. **Equipment** includes the express split. Moving it reroutes waiting passengers while riders keep their next stop.
+
+Go to **Tower → Overview** and select the unhappy neighbours, or search for “unhappy” in **People**. The first item on a person’s card explains the setback. Try **Talk → Ask more**. Give a change time to affect the next trip or night, then visit again. Stories rotate between speakers and the details of personal setbacks stay on your device.
+
 ## Behind the shop signs
 
 Open **People → Places** in the [open house](https://enkeldesign.github.io/FLOOR/en/plans/gemma/?visit=1). Look up floor 5 and open **Fjord Studio**. Both offices share a sign and a manager. Tap Noor Lind’s portrait to visit her card, or pick a wing to see its desks. Search for the company under **Neighbours** to find the whole team. A manager or café owner with a proposal can bring you straight to the vote.
 
 Each flat, office, café and shop gets one of four interiors. The first four of each kind are different. On four out of five landings, two offices will belong to the same firm. The first tenant keeps its name, even if you close the other wing or rename your tower. Employees represent their own businesses. Libraries and winter gardens can have volunteer hosts.
 
-Tap **Overview** beside the stars to check average happiness, housing, jobs, lift waits and today’s balance. Each person in the directory counts once, including visitors. Compare the three groups or check individual faces and percentages under **Neighbours**. In **Places**, counter sales for the day are separate from the tower’s total income from each tenant.
+Tap **Overview** in Tower or the stars in the header to check average happiness, housing, jobs, lift waits and today’s balance. Each person in the directory counts once, including visitors. Compare the three groups or check individual faces and percentages under **Neighbours**. In **Places**, counter sales for the day are separate from the tower’s total income from each tenant.
 
 ## Who knows whom
 
@@ -100,6 +108,6 @@ For Unity, add `unity/` in Unity Hub with 6000.3.26f1. Allow package resolution,
 
 The [checks workflow](.github/workflows/verify.yml) independently tests the game and Worker. A passing push of code to main publishes only the browser build to GitHub Pages. Pull requests produce a downloadable web artifact. No Cloudflare credentials, live inference, analytics, background sync or remote deployment are part of this workflow.
 
-The places update uses V9 saves. The browser assigns interiors and signs when opening V1–V8 files and named slots, preserving the old storage keys for rollback. Returning to an old browser build restores the progress it last saved. Export new progress from the current build before a rollback. No Worker deployment or server migration is needed for this Pages release.
+V10 saves keep the timetable, express stop, pending call, two days of ride totals and each neighbour’s recent setback. The browser upgrades V1–V9 files and named slots while preserving old storage keys. Earlier saves have no per-person loss log or per-shift totals. New records begin as you play. Returning to an old browser build restores the progress it last saved. Export new progress from the current build before a rollback. No Worker deployment or server migration is needed for this Pages release.
 
 This is an early playable release. The isolated Cloudflare backend and Unity client are available for development. The Director raises proposals and checks decisions on the device. New neighbour stories use version 6 of the separate dialogue Worker. Older deployments, invalid replies and exhausted budgets use local responses. Public accounts, automatic sync, generational households and model-authored events remain future work.

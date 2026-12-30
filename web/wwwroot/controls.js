@@ -24,18 +24,39 @@ export function controls(json) {
   const lostFocus = document.activeElement?.dataset.action
   const listing = ids.has('talk') || ids.has('talk-back') || ids.has('former')
   stage.classList.toggle('directory', listing)
-  const list = byId('directory')
-  list.hidden = !listing
-  if (listing) {
+  const tower = ids.has('tower-summary') || (ids.has('prev') && targets.some(t => t.id === 'tab-4' && t.selected))
+  const lifts = ids.has('express')
+  const container = listing ? 'directory' : tower ? 'tower-pages' : lifts ? 'traffic' : ''
+  for (const id of ['directory', 'tower-pages', 'traffic']) {
+    const pane = byId(id)
+    pane.hidden = id !== container
+    if (pane.hidden) continue
     const first = targets.find(t => t.id === 'tab-0')
     const last = targets.find(t => t.id === 'tab-5')
-    list.style.left = first.x + 'px'
-    list.style.top = first.y + first.h + 'px'
-    list.style.width = last.x + last.w - first.x + 'px'
+    pane.style.left = first.x + 'px'
+    pane.style.top = first.y + first.h + 'px'
+    pane.style.width = last.x + last.w - first.x + 'px'
   }
-  const actions = byId('actions')
-  if (listing && !list.contains(actions)) byId('profile').append(byId('selection'), actions, byId('circle'))
-  if (!listing && list.contains(actions)) list.before(byId('selection'), actions)
+  if (tower) {
+    for (const button of byId('tower-nav').children) {
+      const page = byId(button.getAttribute('aria-controls'))
+      const active = (page.id === 'overview') === ids.has('tower-summary')
+      page.hidden = !active
+      if (button.getAttribute('aria-pressed') !== String(active)) {
+        button.setAttribute('aria-pressed', String(active))
+        byId('tower-pages').scrollTop = 0
+      }
+    }
+  }
+  const actions = byId('actions'), selection = byId('selection')
+  const parent = listing ? byId('profile') : tower ? byId('tower-desk') : lifts ? byId('equipment') : stage
+  if (actions.parentNode !== parent) {
+    if (parent === stage) byId('tower-pages').before(selection, actions)
+    else parent.append(selection, actions)
+    if (listing) parent.append(byId('circle'))
+    if (container) byId(container).scrollTop = 0
+  }
+  selection.hidden = lifts
   for (const [id, button] of buttons) {
     if (!ids.has(id)) {
       button.remove()
@@ -45,7 +66,7 @@ export function controls(json) {
 
   for (const target of targets) {
     const { id, label, selected } = target
-    if (id === 'former') continue
+    if (id === 'former' || id === 'tower-summary') continue
     let button = buttons.get(id)
     if (!button) {
       button = document.createElement('button')
@@ -79,7 +100,8 @@ export function controls(json) {
     const replacement = talkTarget || planTarget || buttons.get('post-back') || buttons.get('build-menu') || buttons.get('cancel') || buttons.get('back') || buttons.get('lobby') ||
       buttons.get('build-2') ||
       byId('actions').querySelector('button') || byId('panels').querySelector('[aria-pressed=true]')
-    replacement?.focus()
+    if (!replacement?.closest('[hidden]')) replacement?.focus()
+    else byId('panels').querySelector('[aria-pressed=true]')?.focus()
   }
 }
 
@@ -152,7 +174,7 @@ export function describe(t) {
     ' with ' + t.capacity + (t.lifts > 1 ? ' places each' : ' places') + (t.express ? ', express service' : '') + '. ' +
     t.waiting + ' waiting. Average wait ' + t.meanWait + ' min, longest ' + t.maxWait +
     ' min. ' + t.trips + ' trips.' : 'The first lift comes with the lobby.'
-  const journeys = lifts + (t.skyLobby ? ' Change at the sky lobby on floor 4. ' + t.transfers + ' changes today.' : '') + (t.stairs ? ' ' + t.stairTrips + ' trips by stairs today.' : '')
+  const journeys = lifts + (t.skyLobby ? ' Change at the sky lobby on floor ' + t.junction + '. ' + t.transfers + ' changes today.' : '') + (t.stairs ? ' ' + t.stairTrips + ' trips by stairs today.' : '')
   const money = 'Income today ' + kr(t.income) + '. Expenses ' + kr(t.expenses) + '. Net ' +
     kr(t.income - t.expenses) + '.' + (t.day > 1 ? ' Yesterday’s net ' + kr(t.net) + '.' : '')
   const room = t.rooms.find(r => r.id === 'room-' + t.room)
@@ -163,7 +185,7 @@ export function describe(t) {
   else if (t.tab === 2 && person && t.conversation) selection = person.name + '. ' + t.conversation
   else if (t.tab === 2) selection = person ? (t.memory ? person.name + '. ' + t.memory : biography(person)) : 'No one has moved in yet.'
   else if (t.tab === 3) selection = money + ' ' + t.budgetDetails
-  else if (t.tab === 4) selection = t.card
+  else if (t.tab === 4) selection = t.cardText
   else if (t.tab === 5) selection = t.plans
   else if (room) selection = room.name + '. ' + roomDetails(room)
   else if (t.lifts) selection = t.slot < 2 ? t.mail :

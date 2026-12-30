@@ -1,4 +1,5 @@
 import { portrait } from './directory.js'
+import { localStories, hearConcern } from './smalltalk.js'
 import { moments } from './moments.js'
 
 const endpoint = 'https://floor-stories-voices-dev.erik-jansson-ux.workers.dev/'
@@ -23,6 +24,7 @@ function rotate(options, by) {
 // Pick the hook and put real details into it on this device. The remote
 // conversation can be shared across towers without sharing those details.
 export function pickMoment(f, turn = 0) {
+  if (f.issue) return hearConcern(f, turn)
   // A change of circumstances can be more interesting than the usual shift.
   // Keep the entire exchange local. No employment or budget data leaves the game.
   if (!turn && !['queue', 'stairs', 'lanterns', 'postcard', 'read', 'garden'].includes(f.topic)) {
@@ -36,7 +38,7 @@ export function pickMoment(f, turn = 0) {
       opening: 'Someone at home covered my share of the bills yesterday.',
       line: 'We agreed it was my turn to cook.',
       question: 'What’s for dinner?',
-      wish: 'Potato pancakes. I’m going to do the first one in secret because it always sticks.'
+      wish: 'Dumplings. We’ll fold them together and see who gets the odd one.'
     }
     if (f.homeFloor && f.workFloor && ['office', 'flex', 'shifts', 'shop', 'cafe', 'linen'].includes(f.topic)) {
       if (f.homeFloor === f.workFloor) return {
@@ -65,7 +67,7 @@ export function pickMoment(f, turn = 0) {
     : rotate(topics[f.topic], seed)
   // Two views of the same small story, even when spoken to in reverse order.
   if (f.topic === 'shop' && f.day % 2 === 1) now.push('counter')
-  const social = f.minute < 1260 ? ['supper', 'knock'] : ['knock']
+  const social = f.minute >= 300 && f.minute < 1140 ? ['knock', 'supper'] : ['knock']
   const places = ['tea', 'errand', 'pages', 'sketch', 'transfer', 'landing']
   if (f.role === 'Home') places.push('film')
   const around = rotate(places, seed + period)
@@ -74,19 +76,52 @@ export function pickMoment(f, turn = 0) {
   // sometimes talk about their friends or plans instead of the shift.
   if (urgent) now.unshift(work[0])
   else if (['home', 'commute', 'office', 'shifts', 'flex'].includes(f.topic)) {
-    if (f.friend && (seed % 2 === 0 || period === 2)) now.push(...rotate(social, seed))
+    if (f.friend && seed % 7 === 5) now.push(...rotate(social, seed + period))
     if (seed % 4 === 3) now.push(...around)
   }
-  const options = [...new Set([...now, work[0], ...social, ...work, ...around])].filter(key =>
+  const options = [...new Set([...now, ...work, ...around, ...social])].filter(key =>
     !(f.seeking && key === 'mending') &&
     (f.minute < 1260 || !['mending', 'crumbs', 'buttons', 'puzzle'].includes(key)) &&
     moments[key].every(part => [...part.matchAll(/\{(\w+)\}/g)].every(([, name]) => facts[name])))
   const key = options[turn % options.length]
   const [opening, question, line, wish] = moments[key].map(part =>
     part.replace(/\{(\w+)\}/g, (_, name) => facts[name]))
+  // Older voice servers still associate this code with a different story.
+  // Never send the replacement or replay old cached lines for this scene.
+  if (key === 'supper') return { key, opening, question, line, wish }
   const tone = (f.id - 1) % 6
   const angle = (f.day - 1 + Math.floor((f.id - 1) / 6)) % 3
   return { scene: [key, period, tone, angle].join(':'), opening, question, line, wish }
+}
+
+// A short history shared by all speakers prevents neighbours from taking
+// turns telling the same anecdote. Personal concerns stay on topic even if
+// several people share the same problem. No additional generation requests.
+export function storyteller() {
+  const recent = new Map()
+  let sequence = 0
+  return f => {
+    const choices = new Map()
+    function add(story) {
+      const key = story.key || story.scene?.split(':')[0] || story.question
+      if (!choices.has(key)) choices.set(key, story)
+    }
+    const local = f.issue ? [] : rotate(localStories(f), f.day * 7 + f.id * 11 + Math.floor(f.minute / 180))
+    const localFirst = !f.issue && !f.metToday && !f.tonight && !f.seeking && !f.support &&
+      ['office','shifts','flex','commute','home','stay','linen','shop','cafe'].includes(f.topic) &&
+      (f.day * 3 + f.id) % 5 < 2
+    if (localFirst) add(local[0])
+    // All eligible scene codes form a bounded cycle. The first turn can be
+    // a one-off personal event, followed by one complete pass through it.
+    for (let i = 0; i < (f.issue ? 6 : 20); i++) {
+      add(pickMoment(f, i))
+      if (i > 0 && local[i - 1]) add(local[i - 1])
+    }
+    const rank = key => recent.get(key) || 0
+    const key = [...choices.keys()].sort((a, b) => rank(a) - rank(b))[0]
+    recent.set(key, ++sequence)
+    return choices.get(key)
+  }
 }
 
 function valid(data, scene, debate) {
@@ -103,16 +138,21 @@ function valid(data, scene, debate) {
 export function voices(player, dialog, demo) {
   const box = id => dialog.querySelector('#' + id)
   const ask = box('ask'), leave = box('leave'), lining = box('line-home')
-  const history = new Map(), turns = new Map()
+  const history = new Map(), nextStory = storyteller(), heard = []
   const day = () => Math.floor(Date.now() / 86400000)
-  let controller, today, answer
+  let controller, answer
 
   function finish(data, story) {
     if (!story && !data) {
       box('answer').textContent = player.VoiceLocal()
       return
     }
+    if (story && data && (heard.includes(data.line) || heard.includes(data.wish))) data = null
     const pair = data || story
+    if (story) {
+      heard.push(pair.line, pair.wish)
+      if (heard.length > 32) heard.splice(0, 2)
+    }
     const here = line => line.replaceAll('Solkajen', () => player.TowerName())
     box('answer').textContent = (story ? ' ' : '“') + here(pair.line) + '”'
     answer = '“' + here(pair.wish) + '”'
@@ -170,7 +210,7 @@ export function voices(player, dialog, demo) {
     if (!debate) portrait(face, facts.id, speaker)
     box('byline').textContent = player.TowerName() + (debate ? ' · Tower meeting' : ' · Floor ' + facts.floor)
     box('speaker').textContent = speaker
-    box('situation').textContent = story ? '' : player.VoiceDetail()
+    box('situation').textContent = story ? facts.issue?.evidence || '' : player.VoiceDetail()
     leave.textContent = debate ? 'Back to the vote' : 'Back to the conversation'
     lining.textContent = demo && !debate ? player.LiningLabel() : ''
     lining.hidden = !lining.textContent
@@ -179,11 +219,7 @@ export function voices(player, dialog, demo) {
     ask.hidden = debate
     let moment
     if (story) {
-      if (today !== facts.day) { turns.clear(); today = facts.day }
-      const key = identity + ':' + facts.metToday + ':' + facts.tonight
-      const turn = turns.get(key) || 0
-      turns.set(key, turn + 1)
-      moment = pickMoment(facts, turn)
+      moment = nextStory(facts)
       box('opening').textContent = '“' + moment.opening.replaceAll('Solkajen', () => player.TowerName())
       answer = '…'
       ask.textContent = moment.question

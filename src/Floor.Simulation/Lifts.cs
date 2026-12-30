@@ -10,15 +10,18 @@ namespace Floor.Simulation
         {
             Array.Clear(lanes, 0, lanes.Length);
             Waiting = 0;
+            bool pending = false;
             // Each floor has its own two waiting lanes, independent of car assignment.
             foreach (Person p in people)
             {
                 if (p.State != Activity.Waiting) continue;
                 Waiting++;
+                if (p.Id == PriorityCall) pending = true;
                 int lane = p.Height / 2;
                 if (p.Position < 500) p.Position = Math.Max(35, 405 - 36 * lanes[lane]++);
                 else p.Position = Math.Min(965, 595 + 36 * lanes[lane + 1]++);
             }
+            if (!pending) PriorityCall = 0;
         }
 
         // Re-evaluate only unboarded journeys when the player switches between
@@ -41,7 +44,7 @@ namespace Floor.Simulation
             int from = p.Height / 4, to = NextLeg(p);
             bool upper = Math.Max(from, to) >= Junction;
             // A connects the lower floors to the interchange. B still carries
-            // direct lobby journeys to floor four and above.
+            // direct lobby journeys to the express zone.
             if (SkyLobby && Math.Max(from, to) == Junction && Math.Min(from, to) > 0) upper = false;
             return (car == lifts[1]) == upper;
         }
@@ -54,7 +57,7 @@ namespace Floor.Simulation
                 if (!Eligible(car, p)) continue;
                 if (floor >= 0 && floor * 4 != p.Height) continue;
                 if (direction != 0 && direction != Math.Sign(NextLeg(p) * 4 - p.Height)) continue;
-                if (oldest == null || p.QueueTime < oldest.QueueTime) oldest = p;
+                if (floor < 0 ? Earlier(car, p, oldest) : oldest == null || p.QueueTime < oldest.QueueTime) oldest = p;
             }
             return oldest;
         }
@@ -70,15 +73,16 @@ namespace Floor.Simulation
                 if (p.Id == other.Pickup && Eligible(other, p)) { claim = p; break; }
             if (claim == null) return Oldest(car);
 
-            int reserved = Capacity;
+            int reserved = Capacity - (claim.Id == PriorityCall ? 1 : 0);
             Person? oldest = null;
             int sign = Math.Sign(NextLeg(claim) * 4 - claim.Height);
             foreach (Person p in people)
             {
                 if (!Eligible(car, p)) continue;
+                if (claim.Id == PriorityCall && p == claim) continue;
                 if (p.Height == claim.Height && sign == Math.Sign(NextLeg(p) * 4 - p.Height)
                     && reserved-- > 0) continue;
-                if (oldest == null || p.QueueTime < oldest.QueueTime) oldest = p;
+                if (Earlier(car, p, oldest)) oldest = p;
             }
             return oldest;
         }
@@ -104,7 +108,7 @@ namespace Floor.Simulation
                     Person p = car.Riders[i];
                     if (p.Leg != floor) continue;
                     car.Riders.RemoveAt(i);
-                    if (floor != p.Destination && (floor == 0 || floor == Junction)) Transfers++;
+                    if (floor != p.Destination) Transfers++;
                     p.Position = car.Position;
                     p.State = Activity.Walking;
                     car.Open = true;
@@ -143,13 +147,13 @@ namespace Floor.Simulation
             }
             if (car.Open) return;
             int speed = Upgraded ? 4 : 2;
-            if (Express && car == lifts[1] && Math.Min(car.Height, car.Destination * 4) < 16)
+            if (Express && car == lifts[1] && Math.Min(car.Height, car.Destination * 4) < Junction * 4)
                 speed *= 2;
             int target = car.Destination * 4;
             // Always land exactly on intermediate service floors, even after a midflight upgrade.
             int distance = target - car.Height;
             if (car.Height % 4 != 0) speed = 2;
-            else if (speed > 4 && car.Height > 16 && target < 16) speed = 4;
+            else if (speed > 4 && car.Height > Junction * 4 && target < Junction * 4) speed = 4;
             car.Height += Math.Clamp(distance, -speed, speed);
             foreach (Person p in car.Riders) p.Height = car.Height;
         }
@@ -165,12 +169,7 @@ namespace Floor.Simulation
                 p.State = Activity.Riding;
                 Trips++;
                 totalWait += p.Wait;
-                if (p.Wait > 7)
-                {
-                    p.Happiness = Math.Max(0, p.Happiness - Math.Min(16, p.Wait / 3));
-                    p.Story = "Waited " + p.Wait + " min for the lift to floor " + p.Leg + ".";
-                }
-                else p.Happiness = Math.Min(100, p.Happiness + 1);
+                RecordRide(p, floor, car);
                 p.Wait = 0;
                 car.Riders.Add(p);
                 car.Open = true;

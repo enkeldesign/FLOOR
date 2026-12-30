@@ -15,7 +15,9 @@ namespace Floor.Simulation
         // V7 separates addresses and appends the household ledger and recent departures.
         // V8 adds a bounded list of undirected relationships, each saved once.
         // V9 adds two bytes per fitted room for its interior and organisation.
-        private const int Version = 9;
+        // V10 keeps one live priority, four recurring services, two days of
+        // boarding counts and one recorded setback per person.
+        private const int Version = 10;
         private const int MaxBytes = 65536;
 
         public string Save()
@@ -101,6 +103,20 @@ namespace Floor.Simulation
                 if (room.Kind < RoomKind.Home) continue;
                 w.Write((byte)room.Style);
                 w.Write((byte)room.Sign);
+            }
+            w.Write(Junction); w.Write(PriorityCall);
+            foreach (var s in shifts)
+            {
+                w.Write((int)s.Service);
+                w.Write(s.Trips); w.Write(s.Minutes); w.Write(s.Quick);
+                w.Write(s.LastTrips); w.Write(s.LastMinutes); w.Write(s.LastQuick);
+            }
+            foreach (var p in people)
+            {
+                w.Write((byte)p.Loss);
+                if (p.Loss == Trouble.None) continue;
+                w.Write(p.LossDay); w.Write(p.LossMinute); w.Write(p.Points);
+                w.Write(p.From); w.Write(p.To); w.Write(p.Delay); w.Write(p.Relief);
             }
             w.Flush();
             // The file and offline slots retain their 64 KiB binary ceiling even
@@ -458,6 +474,28 @@ namespace Floor.Simulation
                 for (int i = 2; i < id; i++)
                     if (rooms[i].Sign == room.Sign)
                         Check(room.Kind == RoomKind.Office && rooms[i].Kind == RoomKind.Office && i == (id ^ 1));
+            }
+            if (version >= 10)
+            {
+                Junction = Number(2, Math.Max(Top, 4));
+                Check(Junction == 4 || Top >= 4);
+                PriorityCall = Number(0, nextId - 1);
+                Check(PriorityCall == 0 || people.Exists(p => p.Id == PriorityCall && p.State == Activity.Waiting));
+                foreach (var s in shifts)
+                {
+                    s.Service = (Service)Number(0, (int)Service.Nearest);
+                    s.Trips = Number(0, 30000); s.Minutes = Number(); s.Quick = Number(0, s.Trips);
+                    s.LastTrips = Number(0, 30000); s.LastMinutes = Number(); s.LastQuick = Number(0, s.LastTrips);
+                }
+                foreach (var p in people)
+                {
+                    p.Loss = (Trouble)reader.ReadByte();
+                    Check(p.Loss <= Trouble.Fair);
+                    if (p.Loss == Trouble.None) continue;
+                    p.LossDay = Number(1, Day); p.LossMinute = Number(0, 1439); p.Points = Number(0, 100);
+                    p.From = Number(0, Top); p.To = Number(0, Top); p.Delay = Number(0, Now);
+                    p.Relief = reader.ReadBoolean();
+                }
             }
             CountQueue();
         }
