@@ -85,7 +85,7 @@ internal static partial class Player
         var p = talk.Speaker;
         static string Given(Person person) => person.Name.Split(' ')[0];
         string friend = talk.Other != null && talk.Other.Id == p.FriendId &&
-            talk.Other.FriendId == p.Id ? Given(talk.Other) : "";
+            talk.Other.LinkTo(p.Id)?.Friendly == true ? Given(talk.Other) : "";
         bool aboutHome = talk.Topic == "noise" || talk.Topic == "quiet" || talk.Topic == "home";
         int location = aboutHome && p.Resident ? p.HomeId : p.Floor * 2 + p.Wing;
         var customers = new List<Person>();

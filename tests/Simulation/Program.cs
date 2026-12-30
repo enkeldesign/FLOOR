@@ -670,6 +670,77 @@ static void CityVisitors()
     static void UntilNext(Tower tower) { tower.Tick(); Until(tower, 0); }
 }
 
+static void Connections()
+{
+    string legacy = System.IO.File.ReadAllText(System.IO.Path.Combine(AppContext.BaseDirectory, "tower-v7.txt")).Trim();
+    var old = Tower.Load(legacy);
+    var link = old.People[0].LinkTo(4);
+    Require(link != null && link.Friendly && link == old.People[3].LinkTo(1) &&
+        old.People[0].MetDay == link.Since && old.Save() == Tower.Load(old.Save()).Save(), "Upgrade the reciprocal friend once");
+
+    var t = Build(Home, Office, Home);
+    Ok(t.Introduce(1, 4, t.Day));
+    NoOp(t, () => t.Introduce(1, 5, t.Day));
+    Until(t, 0);
+    var next = t.Introduction(1)!;
+    Require(next != null && next.Id != 4, "A second introduction can be offered");
+    Ok(t.Introduce(1, next!.Id, t.Day));
+    var p = t.People[0];
+    Require(p.LinkTo(4)!.Friendly && p.LinkTo(next.Id)!.Friendly, "Two independent friendships");
+    string before = t.Save();
+    for (int i = 0; i < 10; i++) { t.Talk(1); t.Introduction(1); }
+    Require(t.Save() == before, "Asking for a story or a suggestion never creates a relationship");
+    Ok(t.MoveHome(1, 4));
+    Require(p.LinkTo(4)!.Friendly, "Moving within the tower retains the bond");
+    Ok(t.MoveHome(1, 0));
+    var after = TowerTransfer.OpenFile(TowerTransfer.Capture(t));
+    var prior = after.People.First(a => a.Id == 4).LinkTo(1)!;
+    Require(!prior.Friendly && prior.Ended == t.Day && after.Talk(4)!.Other?.Id != 1,
+        "An earlier friendship remains visible without an active visit");
+
+    var office = Build(Office, Office, Office, Office);
+    var replay = Tower.Load(office.Save());
+    bool dispute = false, colleagues = false, partner = false;
+    for (int day = 0; day < 18; day++)
+    {
+        for (int i = 0; i < 1440; i++) { office.Tick(); replay.Tick(); }
+        Require(office.Save() == replay.Save(), "Social replay diverged");
+        replay = Tower.Load(replay.Save());
+        foreach (var a in office.People)
+        {
+            Require(a.Links.Count <= 6 && a.Links.Count(l => l.Kind == Bond.Partner) <= 1, "Bounded social circle");
+            foreach (var pair in a.Links)
+            {
+                var b = office.People.First(b => b.Id == pair.Other(a.Id));
+                Require(pair == b.LinkTo(a.Id), "Both endpoints see the same relationship");
+                if (pair.Kind == Bond.Dispute)
+                {
+                    Require(!pair.Friendly && a.FriendId != b.Id && pair.Strength < 0, "Arguments are distinct from friends");
+                    dispute = true;
+                }
+                if (pair.Kind == Bond.Partner)
+                {
+                    Require(pair.Strength == 6 && pair.LastDay >= pair.Since + 4, "Partners choose after sustained friendship");
+                    partner = true;
+                }
+                if (pair.Last == Encounter.Office)
+                {
+                    Require(a.WorkId == b.WorkId, "Shared office required");
+                    colleagues = true;
+                }
+            }
+        }
+    }
+    Require(dispute && colleagues && partner, $"Routine encounters. Dispute {dispute}, colleagues {colleagues}, partners {partner}");
+
+    var pairHome = Build(Home, Office);
+    Ok(pairHome.TakeJob(1, 3));
+    Ok(pairHome.Remove(1, 1));
+    Until(pairHome, 0);
+    Until(pairHome, 385);
+    Require(pairHome.People[0].LinkTo(2)?.Last == Encounter.Help, "A shared bill is remembered at home");
+}
+
 static void Community()
 {
     // Saved by the shipped v6 WebAssembly player from the v5 test tower.
@@ -827,7 +898,7 @@ static void HouseholdBooks()
 
 var tests = new (string Name, Action Run)[]
 {
-    (nameof(Community), Community), (nameof(HouseholdBooks), HouseholdBooks), (nameof(CrowdedCommunity), CrowdedCommunity),
+    (nameof(Connections), Connections), (nameof(Community), Community), (nameof(HouseholdBooks), HouseholdBooks), (nameof(CrowdedCommunity), CrowdedCommunity),
     (nameof(CityVisitors), CityVisitors), (nameof(DirectorCases), DirectorCases), (nameof(Innovations), Innovations),
     (nameof(Conversation), Conversation), (nameof(Letters), Letters), (nameof(Transfer), Transfer), (nameof(Construction), Construction), (nameof(Economy), Economy),
     (nameof(Snapshots), Snapshots), (nameof(Rush), Rush),

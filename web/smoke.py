@@ -148,7 +148,7 @@ def lantern_night(browser, url):
     expect(action("pause")).to_be_visible(timeout=20_000)
     expect(find("#lifts")).to_contain_text("6 places")
     expect(find("#rush")).to_be_hidden()
-    assert page.evaluate("!!localStorage.getItem('floor-stories.quay.v2')")
+    assert page.evaluate("!!localStorage.getItem('floor-stories.quay.v3')")
     assert page.evaluate("localStorage.getItem('floor-stories.tower.v5')") == "protected"
     assert page.evaluate("localStorage.getItem('floor-stories.tower.v4')") == "also protected"
     assert not errors, errors
@@ -436,7 +436,7 @@ def community(browser, url):
     change("home-5")
     expect(person).to_contain_text("Home on Floor 2 right")
     assert page.evaluate("key => localStorage.getItem(key)", key) == legacy
-    assert page.evaluate("key => !!localStorage.getItem(key)", key.replace("v6", "v7"))
+    assert page.evaluate("key => !!localStorage.getItem(key)", key.replace("v6", "v8"))
     page.reload()
     action("pause").tap(timeout=20_000)
     action("access").tap()
@@ -582,6 +582,7 @@ def conversations(browser, url):
     expect(speaker).to_be_visible(timeout=20_000)
     legacy = (Path(__file__).parents[1] / "tests" / "Simulation" / "tower-v2.txt").read_text().strip()
     page.evaluate("""file => {
+        localStorage.removeItem('floor-stories.tower.v8')
         localStorage.removeItem('floor-stories.tower.v7')
         localStorage.removeItem('floor-stories.tower.v6')
         localStorage.removeItem('floor-stories.tower.v5')
@@ -597,11 +598,12 @@ def conversations(browser, url):
     page.goto(url + "gemma/")
     expect(speaker).to_be_visible(timeout=20_000)
     assert page.evaluate("localStorage.getItem('floor-stories.tower.v1')") == legacy
-    assert page.evaluate("!!localStorage.getItem('floor-stories.tower.v7')")
+    assert page.evaluate("!!localStorage.getItem('floor-stories.tower.v8')")
 
     # The last pre-English build takes precedence over a stale V2 copy.
     recent = (Path(__file__).parents[1] / "tests" / "Simulation" / "tower-v3.txt").read_text().strip()
     page.evaluate("""file => {
+        localStorage.removeItem('floor-stories.tower.v8')
         localStorage.removeItem('floor-stories.tower.v7')
         localStorage.removeItem('floor-stories.tower.v6')
         localStorage.removeItem('floor-stories.tower.v5')
@@ -814,7 +816,7 @@ def open_house(browser, url):
     expect(page.locator("#rooms button")).to_have_count(4, timeout=20_000)
     expect(page.locator('[data-room="room-5"]')).to_contain_text("Vacant")
     assert page.evaluate("localStorage.getItem('floor-stories.tower.v4')") == legacy
-    assert page.evaluate("!!localStorage.getItem('floor-stories.tower.v7')")
+    assert page.evaluate("!!localStorage.getItem('floor-stories.tower.v8')")
     assert not calls and not errors, (calls, errors)
     page.close()
     print("Open house, adaptive zoom, demo isolation and V4 upgrade passed.")

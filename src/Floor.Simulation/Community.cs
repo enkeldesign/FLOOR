@@ -179,12 +179,7 @@ namespace Floor.Simulation
                 if (car.Pickup == p.Id) car.Pickup = 0;
             }
             people.Remove(p);
-            var friend = people.Find(a => a.Id == p.FriendId);
-            if (friend != null)
-            {
-                friend.FriendId = friend.MetDay = 0;
-                friend.Remember(Day, "Said goodbye to " + p.Name + " who left the tower.");
-            }
+            Farewell(p);
             CountQueue();
         }
 

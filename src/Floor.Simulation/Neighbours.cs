@@ -61,6 +61,7 @@ namespace Floor.Simulation
             if (++Minute == 1440) CloseBooks();
             if (Minute == 360) MatchJobs();
             Gather();
+            SocialRound();
             foreach (Person p in people)
             {
                 Earn(p);
@@ -95,24 +96,6 @@ namespace Floor.Simulation
             CountQueue();
             if (Minute % 30 == 0) RefreshRents();
             Observe();
-        }
-
-        // Occupants remember one neighbour they met in the queue.
-        private void Meet(Person p)
-        {
-            if (p.FriendId != 0) return;
-            foreach (Person other in people)
-            {
-                if (other == p || other.State != Activity.Waiting || other.Height != p.Height ||
-                    other.FriendId != 0 || other.Origin == p.Origin) continue;
-                p.FriendId = other.Id;
-                other.FriendId = p.Id;
-                p.MetDay = other.MetDay = Day;
-                p.Remember(Day, "Started chatting to " + other.Name + " in the queue.");
-                other.Remember(Day, "Met " + p.Name + " in the lift queue.");
-                Note(p.Name + " and " + other.Name + " got talking in the queue.");
-                return;
-            }
         }
 
         private void Depart(Person p, int room, Activity purpose)
@@ -225,7 +208,7 @@ namespace Floor.Simulation
                     + (p.Wing == id % 2 ? 0 : 3) + ((7 * id + p.Id + Day) % 5);
                 if (p.Preference == Priority.Quiet) distance += rooms[id].Noise;
                 if (p.Preference == Priority.Company && p.FriendId != 0 &&
-                    people.Exists(friend => friend.Id == p.FriendId && friend.Target == id)) distance -= 40;
+                    people.Exists(friend => friend.Target == id && p.LinkTo(friend.Id)?.Friendly == true)) distance -= 40;
                 if (distance < score) { score = distance; best = id; }
             }
             if (best < 0) return false;

@@ -159,7 +159,7 @@ namespace Floor.Simulation
             {
                 Priority.ShortJourney => score - 5 * distance,
                 Priority.Quiet => score - rooms[work].Noise,
-                Priority.Company => score + (people.Exists(a => a.Id == p.FriendId && a.WorkId == work) ? 30 :
+                Priority.Company => score + (people.Exists(a => a.WorkId == work && p.LinkTo(a.Id)?.Friendly == true) ? 30 :
                     rooms[work].Kind == RoomKind.Office ? 5 : 0),
                 Priority.Career => score + 5 * pay,
                 _ => score + 2 * pay
