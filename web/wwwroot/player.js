@@ -73,7 +73,9 @@ function run(player, example) {
   }
   let snapshot = readTower()
   let welcome = personal && !player.InspectTower(snapshot || '')
-  const people = directory(player, draw)
+  // Pins are a view preference for this browser and tower slot. Visits use
+  // the existing in-memory store and never touch a player's own directory.
+  const people = directory(player, draw, ids => store(storageKey + '.pins', ids))
   const dispatch = traffic(player, draw)
   const tower = document.querySelector('#tower-pages')
   const overviewButton = document.querySelector('#tower-nav [aria-controls="overview"]')
@@ -174,6 +176,7 @@ function run(player, example) {
   let openVoice
   function start(value) {
     people.reset()
+    people.loadPins(readTower('.pins') || '')
     player.Start(value, quiet)
     if (personal) player.EnableLibrary()
     if (pilot) openVoice = voices(player, dialogue, demo)
@@ -234,6 +237,8 @@ function run(player, example) {
     if (conflict || readTower() !== snapshot) return false
     const before = player.Save()
     if (!store(storageKey + '.previous', before) || !store(storageKey, candidate)) return false
+    // Imported neighbours may reuse the same numeric IDs as another tower.
+    store(storageKey + '.pins', '')
     return loadGame(storageKey, candidate)
   }) : null
 
@@ -292,6 +297,10 @@ function run(player, example) {
       store(viewKey, textMode ? 'text' : 'picture')
       resize()
       return
+    }
+    if (action === 'confirm') {
+      people.loadPins('')
+      store(storageKey + '.pins', '')
     }
     player.Invoke(action || room)
     draw()

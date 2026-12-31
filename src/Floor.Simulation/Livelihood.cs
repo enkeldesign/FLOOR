@@ -25,6 +25,9 @@ namespace Floor.Simulation
         public int LastSupport { get; internal set; }
         public int LastChange => LastPay + LastSupport - LastRent - LastCosts - LastSpent;
         public bool CuttingBack => !Visitor && (Seeking || LastRent < LastDue || Savings < 90);
+        public string BudgetReason => !CuttingBack ? "" : Seeking ? "Looking for work and skipping the shops." :
+            LastRent < LastDue ? $"Fell {LastDue - LastRent} kr short on rent yesterday." :
+            "Saving what’s left for essentials.";
         public bool Settled { get; internal set; }
     }
 

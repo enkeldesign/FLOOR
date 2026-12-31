@@ -364,7 +364,20 @@ button {
 #rush button { width: 44px; flex-shrink: 0; padding: 0; background: none; font-size: 1.4rem; border: 0; }
 #rush:not([hidden]) ~ #stage:not(.text) { top: var(--rush); }
 
-#whole-tower, #life-open { width: 100%; margin: .45rem 0; }
+#whole-tower { width: 100%; margin: .45rem 0; }
+#profile-tools { margin: .45rem 0; }
+#pinned:not([hidden]) { display: flex; flex-wrap: wrap; gap: .35rem; padding-top: .6rem; }
+#pinned button {
+  display: flex;
+  align-items: center;
+  gap: .4rem;
+  font-size: .9rem;
+  line-height: 1.15;
+  text-align: left;
+  background: #e3eee2;
+  padding: .3rem .6rem .3rem .35rem;
+}
+#pinned .portrait { flex: 0 0 2rem; width: 2rem; }
 #profile #household, #profile #wellbeing, #profile #friend { font-size: .94rem; }
 #life .conversation { display: grid; gap: .45rem; grid-template-columns: minmax(0, 1fr); }
 #life #life-wish { font: 1.18rem/1.35 Georgia, serif; color: var(--pine); margin-bottom: .35rem; }
@@ -475,7 +488,7 @@ button {
   .track span { background: Highlight; forced-color-adjust: none; }
 }
 
-#check-in { width: 100%; margin-top: .45rem; color: var(--pine); border-color: var(--pine); }
+#check-in, #find-budgets { width: 100%; margin-top: .45rem; color: var(--pine); border-color: var(--pine); }
 #profile #concern {
   padding: .6rem .8rem;
   background: #fff0cf;

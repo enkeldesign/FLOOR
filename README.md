@@ -54,6 +54,8 @@ Start in the [full tower](https://enkeldesign.github.io/FLOOR/en/plans/gemma/?vi
 
 Go to **Tower → Overview** and select the unhappy neighbours, or search for “unhappy” in **People**. The first item on a person’s card explains the setback. Try **Talk → Ask more**. Give a change time to affect the next trip or night, then visit again. Stories rotate between speakers and the details of personal setbacks stay on your device.
 
+Choose **Pin** on a neighbour’s card to keep a portrait shortcut above the list. Pins stay with that tower in this browser through moves, new jobs and reloads. They clear when a neighbour leaves or you replace the tower with a file. **See who’s cutting back** in Tower takes you to the people skipping purchases and each card explains why.
+
 ## Behind the shop signs
 
 Open **People → Places** in the [open house](https://enkeldesign.github.io/FLOOR/en/plans/gemma/?visit=1). Look up floor 5 and open **Fjord Studio**. Both offices share a sign and a manager. Tap Noor Lind’s portrait to visit her card, or pick a wing to see its desks. Search for the company under **Neighbours** to find the whole team. A manager or café owner with a proposal can bring you straight to the vote.

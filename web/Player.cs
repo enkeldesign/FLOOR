@@ -248,7 +248,7 @@ internal static partial class Player
         foreach (var p in t.People)
             people.Add(new PersonText(p.Id, p.Name, ActivityText(p), p.Happiness, p.Story, Occupation(p),
                 p.Floor, p.Savings, p.Wing, p.FriendId, p.MetDay,
-                p.HomeId, p.WorkId, p.VisitId, p.HouseholdId, p.CuttingBack, t.ConcernFor(p)));
+                p.HomeId, p.WorkId, p.VisitId, p.HouseholdId, p.CuttingBack, t.ConcernFor(p), p.BudgetReason));
         var departed = new List<FormerText>();
         if (view.ActiveTab == 2)
             foreach (var p in t.Former) departed.Add(new FormerText(p.Id, p.Name, p.Day, p.Address, p.Memory));
@@ -269,7 +269,7 @@ internal record VoiceFacts(int Id, int Day, int Minute, string Topic, string Rol
     int HomeFloor, int WorkFloor, bool Seeking, int Support, Concern Issue, string Place);
 internal record TowerInfo(string Name, int Day, int Floors, int People);
 internal record PersonText(int Id, string Name, string Activity, int Happiness, string Story, string Role, int Floor, int Savings, int Wing, int FriendId, int MetDay,
-    int HomeId, int WorkId, int VisitId, int HouseholdId, bool CuttingBack, Concern Issue);
+    int HomeId, int WorkId, int VisitId, int HouseholdId, bool CuttingBack, Concern Issue, string BudgetReason);
 internal record FormerText(int Id, string Name, int Day, string Address, string Memory);
 internal record RoomText(string Id, string Name, string Kind, int Style, string Details);
 internal record Overview(int Day, string Time, int Cash, int Stars, string Hint, int Income, int Expenses,
