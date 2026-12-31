@@ -52,6 +52,7 @@
         <button type="button" id="check-in" hidden></button>
         <div class="figures">
           <h3>Life in the tower</h3><dl id="population"></dl>
+          <button type="button" id="find-budgets" hidden>See who’s cutting back</button>
           <h3>On the move today</h3><dl id="travel"></dl>
           <h3>Money today</h3><dl id="takings"></dl>
         </div>
@@ -101,6 +102,7 @@
         <ul id="businesses" aria-label="Businesses and shared spaces"></ul>
       </div>
       <div id="neighbours">
+        <div id="pinned" role="group" aria-label="Pinned neighbours" hidden></div>
         <div class="find">
           <input type="search" id="find-person" placeholder="Name, floor or concern" aria-label="Find a person by name, job, floor or concern" autocomplete="off">
           <span id="matches" aria-live="polite"></span>
@@ -114,7 +116,10 @@
           <p id="activity"></p>
           <p id="household"></p>
           <p id="wellbeing"></p>
-          <button id="life-open" aria-haspopup="dialog">Home &amp; work</button>
+          <div class="pair" id="profile-tools">
+            <button type="button" id="life-open" aria-haspopup="dialog">Home &amp; work</button>
+            <button type="button" id="pin-person">Pin</button>
+          </div>
           <p id="friend"></p>
           <details id="circle" hidden>
             <summary>Connections</summary>

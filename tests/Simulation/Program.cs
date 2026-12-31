@@ -451,6 +451,9 @@ static void Conversation()
     Require(t.Talk(1)!.Other == null && t.Talk(4) == null, "Leaving friends cannot be followed");
     Ok(t.Build(Cafe, 1, 1));
     Require(t.Talk(1)!.Topic == "noise" && t.Talk(12)!.Topic == "visit" && !t.Talk(12)!.CanIntroduce, "Real conditions, no visitor proposals");
+    var lines = t.People.Where(p => p.Resident).Select(p => t.Talk(p.Id)!.Line).ToArray();
+    Require(lines.Distinct().Count() == 3 && lines.Any(line => line.Contains(t.RoomAt(1, 1).PlaceName)),
+        "Flatmates describe the actual café differently");
     Ok(t.Decide("line-2"));
     Require(t.Talk(1)!.Topic == "quiet", "The resident responds to soundproofing");
     var full = AtCapacity();

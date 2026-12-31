@@ -102,6 +102,34 @@ namespace Floor.Simulation
             return new Conversation(p, topic, line, detail, other, reason);
         }
 
+        // Use the loudest actual neighbour along a shared wall, floor or
+        // ceiling. A person working elsewhere still hears this from home.
+        private string ThroughTheWall(Person p)
+        {
+            int home = p.HomeId, source = home ^ 1;
+            if (home >= 4 && Noise(rooms[home - 2].Kind) > Noise(rooms[source].Kind)) source = home - 2;
+            if (home + 2 < rooms.Length && Noise(rooms[home + 2].Kind) > Noise(rooms[source].Kind)) source = home + 2;
+            var neighbour = rooms[source];
+            string sound = neighbour.Kind switch
+            {
+                RoomKind.Cafe => "the coffee grinder",
+                RoomKind.Shop => "the bell on the shop door",
+                RoomKind.Office => "the printer",
+                RoomKind.Hotel => "suitcases rolling in",
+                _ => "every footstep"
+            };
+            string where = source / 2 == home / 2 ? "next door" : source < home ? "downstairs" : "upstairs";
+            return ((p.Id + Day - 2) % 6) switch
+            {
+                0 => $"I wake up to {sound} at {neighbour.PlaceName}. I’d quite like my alarm clock to get a turn.",
+                1 => $"I’ve moved my bed as far from {neighbour.PlaceName} as it’ll go. Now I can’t open the wardrobe.",
+                2 => $"You can hear {sound} {where} from my pillow. Come round tonight. Bring earplugs.",
+                3 => $"I put the radio on to drown out {sound} {where}. Now I’m worried about the flat next door.",
+                4 => $"I know when it goes quiet at {neighbour.PlaceName}. That’s when I ring my mum. She likes to hear both halves of a sentence.",
+                _ => $"I recorded {sound} {where} so you’d believe me. It’s louder in bed, I promise."
+            };
+        }
+
         private (string, string, string) Voice(Person p, Room room)
         {
             string Variant(string a, string b) => (Day + p.Id) % 2 == 0 ? a : b;
@@ -119,8 +147,7 @@ namespace Floor.Simulation
                         "Got a postcard this evening.");
             }
             if (p.Resident && rooms[p.HomeId].Noise >= 12)
-                return ("noise", Variant("I hear them pull out a chair. It’s waiting for them to push it back in that keeps me awake.",
-                    "Sometimes I turn the volume down to hear what that noise is. Usually it’s the neighbours."),
+                return ("noise", ThroughTheWall(p),
                     $"Noise from the neighbours is a problem on floor {p.HomeId / 2}.");
             if (p.Resident && rooms[p.HomeId].Lined)
                 return ("quiet", Variant("I can hear the clock on the wall again. I honestly thought it had stopped.",

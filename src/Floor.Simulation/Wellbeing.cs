@@ -71,8 +71,7 @@ namespace Floor.Simulation
                     return new Concern(quiet ? "rest" : "noise", quiet ? "Catching up on sleep" : "Broken sleep",
                         $"{when}{impact}. Noise at home on floor {p.From}." + (quiet ? " It’s quieter now." : ""),
                         quiet ? "It’s gone quiet at last. I could sleep for a week." :
-                        voice == 0 ? $"I can tell you exactly when the last chair moved on floor {p.From}. I was awake for every scrape." :
-                        "I’ve turned my bed round twice. I can still hear everything through the wall.");
+                        p.Resident ? ThroughTheWall(p) : "I still need a good night’s sleep after all that noise.");
                 case Trouble.Drill:
                     return new Concern("drill", "Fire drill", $"{when}{impact}. One drill stopped the whole building.",
                         "When the alarm went off we all piled out at once. I still jump when the lift pings.");

@@ -267,11 +267,13 @@ export function overview(t) {
   }
   const total = kind => t.rooms.filter(room => room.kind === kind).length
   const jobs = total('Office') * 8 + total('Shop') + total('Cafe') + total('Hotel')
+  const careful = all.filter(p => p.cuttingBack).length
+  byId('find-budgets').hidden = !careful
   readings(byId('population'), [
     ['Above-ground floors', t.rooms.length / 2], ['Home occupancy', residents.length + ' of ' + 4 * total('Home')],
     ['Businesses & shared spaces', t.places.length], ['Jobs filled', staff.length + ' of ' + jobs],
     ['Looking for work', residents.filter(p => p.workId === -2).length],
-    ['Cutting back', all.filter(p => p.cuttingBack).length]
+    ['Cutting back', careful]
   ])
   readings(byId('travel'), [
     ['Lift queue now', t.waiting], ['Trips', t.trips], ['Average wait', t.trips ? t.meanWait + ' min' : '—'],

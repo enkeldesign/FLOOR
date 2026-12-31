@@ -39,7 +39,7 @@ export function portrait(node, id, name) {
   node.classList.toggle('reverse', Math.floor(index / count) % 2 === 1)
 }
 
-export function directory(player, draw) {
+export function directory(player, draw, savePins) {
   const pane = byId('directory'), list = byId('residents'), profile = byId('profile')
   const field = byId('find-person')
   const scope = byId('whole-tower'), past = byId('past')
@@ -71,12 +71,62 @@ export function directory(player, draw) {
     if (focus) byId('directory-nav').querySelector('[aria-pressed=true]').focus()
   }
 
-  byId('check-in').onclick = () => {
-    field.value = 'unhappy'
+  function findNeighbours(query) {
+    room = 0
+    scope.hidden = true
+    field.value = query
     show('neighbours')
     const first = list.querySelector('li:not([hidden]) .resident')
     if (first) first.focus()
     else field.focus()
+  }
+  byId('check-in').onclick = () => findNeighbours('unhappy')
+  byId('find-budgets').onclick = () => findNeighbours('cutting back')
+
+  const pinned = byId('pinned'), pin = byId('pin-person')
+  const pins = new Set()
+  function loadPins(ids) {
+    pinned.replaceChildren()
+    pinned.hidden = true
+    pins.clear()
+    for (const id of ids.split(',').map(Number)) if (Number.isSafeInteger(id) && id > 0) pins.add(id)
+  }
+  function saveFollowing() {
+    savePins([...pins].join(','))
+  }
+  pin.onclick = () => {
+    if (!subject) return
+    if (pins.has(subject.id)) pins.delete(subject.id)
+    else pins.add(subject.id)
+    saveFollowing()
+    draw()
+    pin.focus()
+  }
+  function shortcuts(roster) {
+    if (!pins.size && !pinned.childElementCount) return
+    const buttons = new Map([...pinned.children].map(node => [Number(node.dataset.pin), node]))
+    let departed = false
+    for (const id of pins) {
+      const person = roster.find(p => p.id === id)
+      if (!person) {
+        pins.delete(id)
+        departed = true
+        continue
+      }
+      if (buttons.delete(id)) continue
+      const button = document.createElement('button'), face = document.createElement('span')
+      button.type = 'button'
+      button.dataset.pin = id
+      face.className = 'portrait'
+      face.setAttribute('aria-hidden', 'true')
+      portrait(face, id, person.name)
+      button.append(face, document.createTextNode(person.name))
+      button.onclick = () => openPerson(id)
+      pinned.append(button)
+    }
+    for (const button of buttons.values()) button.remove()
+    pinned.hidden = !pins.size
+    if (departed) saveFollowing()
   }
 
   function meeting() {
@@ -373,6 +423,7 @@ export function directory(player, draw) {
       rows.delete(id)
     }
     departures(t.former)
+    shortcuts(t.people)
     subject = null
     const employers = new Map(), leaders = new Map()
     for (const a of t.places) {
@@ -391,8 +442,9 @@ export function directory(player, draw) {
         'Home on ' + address(p.homeId) + (p.workId > 0 ? ' · Work on ' + job(p) : '') :
         'Work on ' + job(p) + ' · Commutes in')
       mood(row.badge, p.happiness)
-      write(row.details, p.issue ? p.issue.title + ' · ' + details : details)
-      row.terms = normal([p.name, details, p.role, employer?.kind, p.issue?.title, p.happiness < 60 ? 'unhappy' : ''].join(' '))
+      const summary = [p.issue?.title, p.cuttingBack ? 'Cutting back' : '', details].filter(Boolean).join(' · ')
+      write(row.details, summary)
+      row.terms = normal([p.name, summary, p.role, employer?.kind, p.happiness < 60 ? 'unhappy' : ''].join(' '))
       const open = selected === p.id
       if (row.button.getAttribute('aria-expanded') !== String(open)) {
         row.button.setAttribute('aria-expanded', String(open))
@@ -403,6 +455,8 @@ export function directory(player, draw) {
       if (profile.parentNode !== row.li) row.li.append(profile)
       const friend = t.people.find(other => other.id === p.friendId)
       subject = p
+      pin.hidden = !!(t.conversation || t.memory)
+      write(pin, (pins.has(p.id) ? 'Unpin ' : 'Pin ') + p.name.split(' ')[0])
       businesses.work(t, p)
       const mates = p.homeId ? t.people.filter(a => a.id !== p.id && a.householdId === p.householdId) : []
       const household = mates.length ? 'Shares bills with ' + mates.map(a => a.name).join(', ') + '.' :
@@ -415,7 +469,7 @@ export function directory(player, draw) {
       write(byId('household'), p.visitId ? '' : household)
       opener.hidden = !!(p.visitId || t.conversation || t.memory)
       write(byId('wellbeing'), p.happiness + '% happy · ' + p.savings + ' kr saved' +
-        (p.cuttingBack ? ' · Cutting back' : ''))
+        (p.cuttingBack ? ' · Cutting back. ' + p.budgetReason : ''))
       const bond = t.circle?.links.find(link => link.id === p.friendId)
       write(byId('friend'), !friend ? '' : bond?.label === 'Partner' ? 'Partners with ' + friend.name + '.' :
         'Friends with ' + friend.name + (p.metDay ? ' since day ' + p.metDay : '') + '.')
@@ -436,7 +490,7 @@ export function directory(player, draw) {
     pending = false
   }
   return {
-    render, reset, forRoom, openPlace, show,
+    render, reset, loadPins, forRoom, openPlace, show,
     browsing: () => active && mode !== 'neighbours',
     follow() {
       if (active && mode !== 'neighbours') section('neighbours')
