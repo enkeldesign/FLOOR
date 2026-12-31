@@ -4,6 +4,8 @@
 
 The simulation creates the facts. A generated line can give a resident a voice. Only the game engine can move that resident, spend money, change a lease, set a relationship or grant a star. In this build, all game decisions in **Tower** are deterministic. No generated suggestion executes a command.
 
+A journey comparison can lead to a neighbour’s card even if they are happy. The link comes from two completed trips by the same person between the same doors. A longer trip alone never invents a grievance or changes happiness. Queue waits still affect the person at boarding. The comparison and travel history stay on the device.
+
 ## Live browser conversations
 
 The [opt-in demo](https://enkeldesign.github.io/FLOOR/en/plans/gemma/) and [your tower](https://enkeldesign.github.io/FLOOR/en/plans/gemma/?tower=1) use the same WebAssembly and separate service worker scope from the ordinary game. The Alva visit and open house both use in-memory storage and disable file import and export. The normal game needs no inference.

@@ -572,7 +572,7 @@ button {
 #journeys label { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; color: var(--pine); font-weight: 700; }
 #departures { flex: 1 1 auto; }
 #journey-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: .65rem; }
-#journey-pair div { display: grid; font-size: .9rem; }
+#journey-pair div { display: grid; font-size: .89rem; grid-template-rows: 1fr auto auto auto; }
 #journey-pair div + div { border-inline-start: 1px solid #799090; padding-inline-start: .9rem; }
 #journey-pair strong { color: var(--gold); font-size: 1.34rem; line-height: 1.3; }
 #journey-days > div, #latest-journeys > div {
@@ -600,7 +600,7 @@ button {
 #traveller strong { font-size: 1rem; }
 #traveller::after { content: ''; width: .5rem; height: .5rem; border: solid var(--pine); border-width: .14rem .14rem 0 0; transform: rotate(45deg); }
 @container (max-width: 18rem) {
-  #stage #lift-nav { display: grid; grid-template-columns: 1fr 1fr; position: static; }
+  #stage:not(.text) #lift-nav, #stage #lift-nav { display: grid; grid-template-columns: 1fr 1fr; position: static; }
   #traveller { grid-template-columns: 1fr; }
   #traveller .portrait, #traveller::after { display: none; }
 }

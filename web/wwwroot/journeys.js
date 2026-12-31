@@ -13,14 +13,17 @@ function element(tag, parent) {
   return part
 }
 
-function score() {
+function score(services) {
   const column = element('div', byId('journey-pair'))
   const label = element('span', column), total = element('strong', column)
   const wait = element('span', column), count = element('span', column)
-  return run => {
-    write(label, 'Day ' + run.day)
+  return (run, other) => {
+    const setting = run.service !== other.service ? services[run.service] :
+      run.expressFrom !== other.expressFrom ? run.expressFrom ? 'Express from ' + run.expressFrom : 'All stops' :
+        run.seats !== other.seats || run.cars !== other.cars ? run.cars + ' × ' + run.seats + ' seats' : ''
+    write(label, 'Day ' + run.day + (setting ? ' · ' + setting : ''))
     write(total, average(run.minutes, run.completed) + ' min')
-    write(wait, average(run.wait, run.completed) + ' waiting')
+    write(wait, average(run.wait, run.completed) + ' min waiting')
     write(count, trips(run.completed))
   }
 }
@@ -48,7 +51,7 @@ function breakdown(parent, services) {
 export function journeyPanel(periods, services, openPerson) {
   const selector = byId('departures'), button = byId('traveller')
   const latest = byId('latest-journeys'), showLatest = breakdown(latest, services)
-  const previous = score(), recent = score()
+  const previous = score(services), recent = score(services)
   const dayA = breakdown(byId('journey-days'), services), dayB = breakdown(byId('journey-days'), services)
   for (const [i, title] of periods.entries()) selector.add(new Option(title, i))
   button.onclick = () => openPerson(Number(button.value))
@@ -70,7 +73,7 @@ export function journeyPanel(periods, services, openPerson) {
     const status = byId('journey-status')
     status.hidden = !notes.length
     write(status, notes.join(' '))
-    latest.hidden = !run || before && after.day === run.day
+    latest.hidden = !run || Boolean(before && after.day === run.day)
     if (!latest.hidden) showLatest(run, true)
     const person = before && t.people.find(p => p.id === personId)
     if (document.activeElement === button && (!person || Number(button.value) !== personId)) selector.focus()
@@ -80,8 +83,8 @@ export function journeyPanel(periods, services, openPerson) {
     const delta = Math.abs(diff).toFixed(1)
     write(byId('journey-change'), 'Door to door · ' + (delta === '0.0' ? 'No change' : delta + ' min ' +
       (diff < 0 ? 'faster' : 'slower')) + ' on average')
-    previous(before)
-    recent(after)
+    previous(before, after)
+    recent(after, before)
     dayA(before)
     dayB(after)
     write(byId('route-count'), matched ? 'Same route · ' + slower + ' slower, ' + faster + ' faster, ' +

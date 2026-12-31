@@ -130,7 +130,7 @@ export function traffic(player, draw, openPerson) {
     const s = d.shifts[d.active]
     write(byId('running'), periods[d.active] + ' · ' + services[s.service] + (t.express ? ' · Express from ' + t.junction : ''))
     write(byId('target'), 'On time means boarding within ' + d.goodWait + ' minutes.')
-    write(byId('ride-score'), 'This shift · ' + score(s.trips, s.minutes, s.quick) + '. Aim for ' + d.goodWait + ' min or less.')
+    write(byId('ride-score'), 'Today in this period · ' + score(s.trips, s.minutes, s.quick) + '. Aim for ' + d.goodWait + ' min or less.')
     queues(t, d)
     d.shifts.forEach((shift, i) => bands[i](shift, i === d.active))
     write(byId('fleet'), (t.lifts === 1 ? 'One car' : 'Two cars') + ' · ' + t.capacity + ' seats each' + (d.upgraded ? ' · Fast' : ''))

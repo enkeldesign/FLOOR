@@ -75,7 +75,7 @@ namespace Floor.Simulation
                 ? $"{pair.Name} and {friend.Name} became friends."
                 : LastPeak >= 12 ? $"One neighbour waited {LastPeak} minutes for a lift."
                 : visits > 0 ? $"The shop and café doorbells rang {visits} times."
-                : people.Count == 0 ? "The letterboxes are still empty." : $"The lifts made {Trips} trips today.";
+                : people.Count == 0 ? "The letterboxes are still empty." : $"Lift boardings today · {Trips}.";
             if (cityDay == Day) caption = CityReport;
             if (FollowUp != "") caption = FollowUp;
             if (EveningDay == Day) caption = EveningReport;
