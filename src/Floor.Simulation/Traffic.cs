@@ -85,6 +85,7 @@ namespace Floor.Simulation
         {
             if (p.Travelling != null)
             {
+                if (p.Travelling.Boardings == 0) p.Travelling.FirstWait = p.Wait;
                 p.Travelling.Boardings++;
                 p.Travelling.Wait += p.Wait;
             }

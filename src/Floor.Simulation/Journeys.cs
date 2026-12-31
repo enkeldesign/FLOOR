@@ -7,7 +7,7 @@ namespace Floor.Simulation
     // Transfers change Leg, but never start a second clock.
     internal sealed class Journey
     {
-        internal int Started, FromRoom, Wait, Boardings, Stairs;
+        internal int Started, FromRoom, Wait, FirstWait, Boardings, Stairs;
     }
 
     public sealed partial class Person
@@ -42,6 +42,10 @@ namespace Floor.Simulation
         public int Minutes { get; internal set; }
         public int Wait { get; internal set; }
         public int Boardings { get; internal set; }
+        public int FirstBoardings { get; internal set; }
+        public int FirstWait { get; internal set; }
+        public int Connections => Boardings - FirstBoardings;
+        public int ConnectionWait => Wait - FirstWait;
         public int Stairs { get; internal set; }
         public int Transfers => Boardings + Stairs - Completed;
 
@@ -70,6 +74,8 @@ namespace Floor.Simulation
             Minutes += elapsed;
             Wait += trip.Wait;
             Boardings += trip.Boardings;
+            if (trip.Boardings > 0) FirstBoardings++;
+            FirstWait += trip.FirstWait;
             Stairs += trip.Stairs;
             int floor = Math.Max(trip.FromRoom, target) / 2;
             Counts[floor]++;

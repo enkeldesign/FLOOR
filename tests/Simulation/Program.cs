@@ -1103,7 +1103,8 @@ static void Journeys()
     var run = morning.Latest!;
     Require(run.Partial && morning.InProgress && morning.Before == null, "Day one starts partway through the morning");
     Require(run.Completed == 7 && run.Boardings == 7 && run.Transfers == 0 && run.Pending == 0 &&
-        run.Minutes > run.Wait && run.Wait == t.ServiceAt(0).Minutes && run.SlowestFloor == 1 && run.FloorTrips == 7,
+        run.Minutes > run.Wait && run.Wait == t.ServiceAt(0).Minutes && run.SlowestFloor == 1 && run.FloorTrips == 7 &&
+        run.FirstBoardings == 7 && run.FirstWait == run.Wait && run.Connections == 0,
         "Seven office doors reached, with walks included and queue time counted once");
     Until(t, 1320);
     Ok(t.Schedule(2, (int)Service.Down));
@@ -1150,6 +1151,7 @@ static void ChangingLifts()
     var moving = t.People.First(p => p.HomeId == 4 && p.State == Activity.Home);
     var night = t.JourneysAt(3).Latest!;
     int completed = night.Completed, boarded = night.Boardings, transfers = night.Transfers, minutes = night.Minutes;
+    int connections = night.Connections, firstWait = night.FirstWait, connectionWait = night.ConnectionWait;
     Ok(t.MoveHome(moving.Id, 14));
     t.Tick();
     Require(t.Minute == 0 && night.Pending == 1 && night.Completed == completed,
@@ -1158,12 +1160,19 @@ static void ChangingLifts()
     int elapsed = 1;
     while (night.Pending > 0 && elapsed < 200)
     {
+        if (moving.State == Activity.Waiting)
+        {
+            if (moving.Y == 2) firstWait++;
+            else connectionWait++;
+        }
         t.Tick(); clone.Tick(); elapsed++;
         if (elapsed % 3 == 0) clone = Tower.Load(clone.Save());
     }
     Require(t.Save() == clone.Save() && night.Day == t.Day - 1 && night.Pending == 0 &&
         night.Completed == completed + 1 && night.Boardings == boarded + 2 && night.Transfers == transfers + 1 &&
-        night.Minutes == minutes + elapsed && night.Wait >= 0, "Two lifts, one door-to-door clock across a saved midnight");
+        night.Minutes == minutes + elapsed && night.Connections == connections + 1 &&
+        night.FirstWait == firstWait && night.ConnectionWait == connectionWait,
+        "Two different waits, one door-to-door clock across a saved midnight");
     Until(t, 300);
     Require(t.JourneysAt(3).After?.Day != night.Day, "One trip is too small for a comparison");
 }

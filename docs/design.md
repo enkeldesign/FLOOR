@@ -35,7 +35,7 @@ Stars record the best result at a daily close. Two leased rooms and a surplus ea
 
 ### Lift journeys
 
-A timetable applies to empty cars. Transfers first favours a passenger who has already boarded on this journey. A manual priority still wins, followed by calls at least 24 minutes old. Boarding at a stop respects queue order. The daily ledger and star calculation still use waits per boarding.
+A timetable applies to empty cars. Transfers first favours a passenger who has already boarded on this journey. A manual priority still wins, followed by calls at least 24 minutes old. Boarding at a stop respects queue order. Compare first-lift and connecting-lift waits separately. Each mean uses its own boarding count, so a transfer to stairs cannot dilute the average wait for a connecting lift. The daily ledger and star calculation still use waits per boarding.
 
 [Journey clocks](../src/Floor.Simulation/Journeys.cs) run from departure to arrival at the final door on another floor. Walks to the shaft, queues at every stop, riding time and stairs all contribute. A closure, diversion or departure from the tower roster can abandon a trip. A second boarding extends the same trip. The floor with the longest mean journey uses the higher endpoint once per trip. Show its sample size.
 

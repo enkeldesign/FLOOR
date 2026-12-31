@@ -911,7 +911,7 @@ def rush_report(browser, url):
     expect(find("#departures")).to_have_value("2")
     expect(find("#journey-pair")).to_contain_text("Day 55")
     expect(find("#journey-pair")).to_contain_text("Day 56")
-    for fragment in ("Express from 4", "Express from 6", "Slowest", "lift boardings", "transfers"):
+    for fragment in ("Express from 4", "Express from 6", "First lift", "Changing lifts", "Slowest", "lift boardings", "transfers"):
         expect(find("#journey-days")).to_contain_text(fragment)
     expect(find("#traveller-name")).to_contain_text("longer")
     if os.getenv("GITHUB_EVENT_NAME") == "pull_request" and browser.browser_type.name == "chromium":

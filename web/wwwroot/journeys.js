@@ -21,7 +21,7 @@ function score(services) {
     const setting = run.service !== other.service ? services[run.service] :
       run.expressFrom !== other.expressFrom ? run.expressFrom ? 'Express from ' + run.expressFrom : 'All stops' :
         run.seats !== other.seats || run.cars !== other.cars ? run.cars + ' × ' + run.seats + ' seats' : ''
-    write(label, 'Day ' + run.day + (setting ? ' · ' + setting : ''))
+    write(label, 'Day ' + run.day + (setting ? '\n' + setting : ''))
     write(total, average(run.minutes, run.completed) + ' min')
     write(wait, average(run.wait, run.completed) + ' min waiting')
     write(count, trips(run.completed))
@@ -31,6 +31,7 @@ function score(services) {
 function breakdown(parent, services) {
   const row = element('div', parent)
   const title = element('strong', row), timing = element('div', row)
+  const first = element('div', row), change = element('div', row)
   const worst = element('div', row), legs = element('div', row)
   return (run, live = false) => {
     const route = run.expressFrom ? 'Express from ' + run.expressFrom + (run.skyLobby ? ' · Sky lobby' : '') : 'All stops'
@@ -41,6 +42,10 @@ function breakdown(parent, services) {
     timing.hidden = !live
     if (live) write(timing, trips(run.completed) + ' completed' + (run.completed ?
       ' · ' + average(run.minutes, run.completed) + ' min door to door · ' + average(run.wait, run.completed) + ' min waiting' : ''))
+    write(first, run.firstBoardings ? 'First lift · ' + average(run.firstWait, run.firstBoardings) +
+      ' min wait (' + run.firstBoardings + ')' : '')
+    write(change, run.connections ? 'Changing lifts · ' + average(run.connectionWait, run.connections) +
+      ' min wait (' + run.connections + ')' : '')
     write(worst, run.completed ? 'Slowest · Floor ' + run.slowestFloor + ' · ' +
       average(run.floorMinutes, run.floorTrips) + ' min (' + trips(run.floorTrips) + ')' : '')
     write(legs, (run.boardings + run.stairs) + ' legs · ' + run.boardings + ' lift boardings · ' +
@@ -80,9 +85,9 @@ export function journeyPanel(periods, services, openPerson) {
     byId('comparison').hidden = !before
     if (!before) return
     const diff = after.minutes / after.completed - before.minutes / before.completed
-    const delta = Math.abs(diff).toFixed(1)
+    const delta = Math.abs(diff).toFixed(Math.abs(diff) >= 1 ? 0 : 1)
     write(byId('journey-change'), 'Door to door · ' + (delta === '0.0' ? 'No change' : delta + ' min ' +
-      (diff < 0 ? 'faster' : 'slower')) + ' on average')
+      (diff < 0 ? 'faster' : 'slower')))
     previous(before, after)
     recent(after, before)
     dayA(before)
@@ -95,10 +100,15 @@ export function journeyPanel(periods, services, openPerson) {
       button.value = personId
       portrait(button.firstElementChild, personId, person.name)
     }
-    write(byId('traveller-name'), person.name + ' · ' + Math.abs(later.minutes - earlier.minutes) + ' min ' +
-      (later.minutes > earlier.minutes ? 'longer' : 'quicker'))
+    const name = person.name + ' · ' + Math.abs(later.minutes - earlier.minutes) + ' min ' +
+      (later.minutes > earlier.minutes ? 'longer' : 'quicker')
+    write(byId('traveller-name'), name)
     write(byId('traveller-route'), stop(later.from) + ' to ' + stop(later.to) + ' · ' + earlier.minutes + ' → ' + later.minutes + ' min')
     write(byId('traveller-wait'), 'Waiting · ' + earlier.wait + ' → ' + later.wait + ' min')
+    const action = 'Open ' + name + '. ' + stop(later.from) + ' to ' + stop(later.to) +
+      ' took ' + earlier.minutes + ' minutes on day ' + before.day + ' and ' + later.minutes + ' on day ' +
+      after.day + '. Waiting time went from ' + earlier.wait + ' to ' + later.wait + ' minutes.'
+    if (button.getAttribute('aria-label') !== action) button.setAttribute('aria-label', action)
   }
 
   return { selector, render }

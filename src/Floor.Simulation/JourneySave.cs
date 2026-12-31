@@ -19,6 +19,7 @@ namespace Floor.Simulation
                     w.Write(run.SkyLobby); w.Write(run.StairAccess); w.Write(run.Dispatch);
                     w.Write(run.Partial); w.Write(run.Mixed);
                     w.Write(run.Abandoned); w.Write(run.Wait); w.Write(run.Boardings); w.Write(run.Stairs);
+                    w.Write(run.FirstBoardings); w.Write(run.FirstWait);
                     for (int i = 1; i <= Top; i++)
                     {
                         w.Write(run.Counts[i]);
@@ -37,7 +38,7 @@ namespace Floor.Simulation
                 var trip = p.Travelling;
                 if (trip == null) { w.Write(byte.MaxValue); continue; }
                 w.Write((byte)trip.FromRoom); w.Write(trip.Started); w.Write(trip.Wait);
-                w.Write(trip.Boardings); w.Write(trip.Stairs);
+                w.Write(trip.Boardings); w.Write(trip.Stairs); w.Write(trip.FirstWait);
             }
         }
 
@@ -68,6 +69,8 @@ namespace Floor.Simulation
                     Check(run.Service <= Service.Connections && run.Cars >= 1 && run.Cars <= lifts.Count &&
                         (run.Seats == 3 || run.Seats == 5 || run.Seats == 6 || run.Seats == 8) &&
                         (run.ExpressFrom == 0 ? !run.SkyLobby : run.Cars == 2 && run.ExpressFrom >= 2 && run.ExpressFrom <= Top));
+                    run.FirstBoardings = Number(run.Boardings);
+                    run.FirstWait = Number(run.Wait);
                     for (int i = 1; i <= Top; i++)
                     {
                         run.Counts[i] = Number(1000000);
@@ -78,6 +81,8 @@ namespace Floor.Simulation
                         run.Minutes += run.Times[i];
                     }
                     Check(run.Wait <= run.Minutes && run.Transfers >= 0 && run.Boardings + run.Stairs <= run.Minutes);
+                    Check(run.FirstBoardings <= run.Completed && run.FirstBoardings + run.Stairs >= run.Completed &&
+                        (run.FirstBoardings > 0 || run.Wait == 0) && (run.Connections > 0 || run.ConnectionWait == 0));
                     foreach (var p in people)
                     {
                         int from = r.ReadByte();
@@ -104,6 +109,8 @@ namespace Floor.Simulation
                 int age = Now - started;
                 var trip = new Journey { FromRoom = from, Started = started, Wait = Number(age),
                     Boardings = Number(age), Stairs = Number(1) };
+                trip.FirstWait = Number(trip.Wait);
+                Check((trip.Boardings > 0 || trip.Wait == 0) && (trip.Boardings > 1 || trip.FirstWait == trip.Wait));
                 Check((p.State != Activity.Riding || trip.Boardings > 0) &&
                     (p.State != Activity.Stairs || trip.Stairs > 0));
                 var history = journeys[Band(started % 1440)];
