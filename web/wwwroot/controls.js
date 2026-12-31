@@ -190,6 +190,12 @@ export function describe(t) {
   else if (room) selection = room.name + '. ' + roomDetails(room)
   else if (t.lifts) selection = t.slot < 2 ? t.mail :
     'Build on floor ' + Math.floor(t.slot / 2) + ', ' + (t.slot % 2 ? 'right' : 'left') + '.'
+  if (buttons.has('build-7') || buttons.has('build-8')) {
+    const m = t.hotelMarket
+    const guests = n => n === 1 ? '1 guest' : n + ' guests'
+    selection += (t.lastFerryGone ? ' Last ferry gone.' : ' Tonight · ' + m.event + ' · ' + guests(m.guests) + ' expected.') +
+      ' Hotels share demand across ' + m.capacity + ' beds. Tomorrow · ' + m.nextEvent + ' · ' + guests(m.tomorrow) + ' expected.'
+  }
 
   // Panel changes, people and hints already have separate text in this view.
   // Keep the action announcement available to assistive technology in both layouts.

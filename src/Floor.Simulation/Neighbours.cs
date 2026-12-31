@@ -40,7 +40,7 @@ namespace Floor.Simulation
                 else if (kind == RoomKind.Hotel)
                 {
                     if (p.Visitor) p.Savings += NightRate;
-                    p.Story = p.Visitor ? "Booked a night by the river." : "Joined the housekeeping team.";
+                    p.Story = p.Visitor ? "Looking at hotels by the quay." : "Joined the housekeeping team.";
                 }
                 else p.Story = p.Visitor ? "Heard about the new place." : "Started work on floor " + floor + ".";
                 if (!p.Visitor) p.Remember(Day, p.Story);
@@ -92,6 +92,7 @@ namespace Floor.Simulation
                 }
             }
 
+            FerryArrivals();
             foreach (Lift car in lifts) Move(car);
             CountQueue();
             if (Minute % 30 == 0) RefreshRents();

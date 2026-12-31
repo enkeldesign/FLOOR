@@ -26,12 +26,18 @@ The lobby opens at 06.30 with 12,000 kr before construction. A house has two bay
 | Shop | 1,500 | 110 | 70 | An attendant and customers, 26 kr per staffed sale |
 | Café | 1,400 | 100 | 60 | 21 kr per staffed sale, seats and lunchtime traffic |
 | Winter garden | 1,100 | 0 | 40 | Breaks, sound buffer and the final rating |
-| Hotel | 2,600 | 0 | 180 | 225 kr per guest at check-in. Housekeeping and evening traffic |
+| Hotel | 2,600 | 0 | 180 | 225 kr per check-in. Hotels share nightly demand and need clean beds |
 | Library | 1,300 | 0 | 55 | 15 kr grant per reader, quieter homes and a path to night school |
 
 Construction timing, noise, location, staffing, customer savings and actual visits affect returns. See [building economics](../src/Floor.Simulation/Building.cs) and [daily routines](../src/Floor.Simulation/Neighbours.cs). One tick advances one game minute. A lift holds three or six people, plus two if the house chooses wider cars. At four floors and two shafts, lift B can run express from the lobby. Its first upper stop defaults to floor 4 and can move from floor 2 to the top. Keep a local service. Test the morning and evening separately. A poor express split can make a short journey take longer.
 
 Stars record the best result at a daily close. Two leased rooms and a surplus earn two. Three tenant types with mean wait at most 12 minutes earn three. All four types, five floors, at least 1,200 kr net and at most eight minutes mean wait earn four. For five, reach eight floors with all types, a garden or library, at least 1,600 kr net and no more than six minutes mean wait. Hotels count towards the housing category.
+
+### Overnight visitors
+
+The [quay forecast](../src/Floor.Simulation/Hotels.cs) cycles through seven nights with 2, 3, 4, 2, 5, 1 and 7 prospective guests. An office, a shop paired with a café, and a library or winter garden add one each, once per category. Tomorrow assumes the current mix. The forecast updates as the tower changes. Hotels and Laundry only affect capacity.
+
+At 16:00, 18:00 and 20:00 the ferries bring demand up to one third, two thirds and then all of the current forecast, rounding up. Travellers without a place can try a later boat. Bookings go to the least booked ready hotels first, with ties rotating each night. A guest in transit holds a bed. The guest pays only on reaching the room before 22:00. The existing V10 schedule day and trip step retain bookings across reloads. Ferries honour journeys already under way in older saves, even when they exceed the new forecast.
 
 ## Development plans
 

@@ -633,6 +633,78 @@ static void Innovations()
     Require(tower.Save() == Tower.Load(tower.Save()).Save(), "New routing persists");
 }
 
+static void QuayHotels()
+{
+    // Same mix and opening order as the playtest. The winter garden fills
+    // the library's role here so the case and city votes can be left alone.
+    var t = Build(Office, Cafe, Home, Home, Shop);
+    Require(t.Rename("Söderport"), "Test tower");
+    Require(t.HotelMarket.Bonus == 2, "Business and a high street each draw one guest");
+    Ok(t.Build(Garden, 3, 1));
+    Require(t.HotelMarket.Bonus == 3 && t.HotelMarket.Capacity == 0, "A day out attracts another visitor");
+    Until(t, 0); t.Tick(); Until(t, 0);
+    Ok(t.Research(PlanKind.Hotel));
+    Ok(t.Build(Hotel, 4));
+    Until(t, 1380);
+    Require(t.Day == 3 && t.HotelMarket.Stays == 3, "The first hotel is viable");
+    Until(t, 0);
+    Require(t.HotelMarket.ReadyBeds == 0, "Used linen blocks the hotel");
+    Ok(t.UpgradeLift());
+    Until(t, 720);
+    Require(t.HotelMarket.ReadyBeds == 3, "Housekeeping reopens beds");
+    Until(t, 0);
+    int demand = t.HotelMarket.Guests;
+    Ok(t.Research(PlanKind.Laundry));
+    Ok(t.Build(Hotel, 4, 1));
+    Require(t.HotelMarket.Guests == demand && t.HotelMarket.Capacity == 8,
+        "Building and Laundry add beds without generating bookings");
+    Until(t, 1380);
+    Require(t.HotelMarket.Stays == 8 && t.HotelMarket.Tomorrow == 4, "Music night and a quiet forecast");
+    Until(t, 0);
+    var pair = Tower.Load(t.Save());
+    Ok(t.Build(Hotel, 5));
+    Require(t.HotelMarket.Guests == 4 && t.HotelMarket.Capacity == 12, "Quiet quay, twelve beds");
+    int wallets = GuestFunds(t);
+    Until(t, 960);
+    Require(t.HotelMarket.Stays == 0 && GuestFunds(t) == wallets &&
+        t.People.Count(p => p.Visitor && p.Role == Hotel && p.State == Activity.Walking) == 2,
+        "The first ferry makes real trips and earns nothing at departure");
+    var resumed = Tower.Load(t.Save());
+    Until(t, 1380); Until(resumed, 1380); Until(pair, 1380);
+    Require(t.Save() == resumed.Save(), "An in-flight booking survives a reload exactly once");
+    Require(GuestFunds(t) == wallets - 4 * Tower.NightRate &&
+        t.People.Count(p => p.State == Activity.Sleeping) == 4, "Four wallets paid for four stays");
+    Require(Net(pair) == 540 && Net(t) == 360, "The third hotel loses a day's upkeep on a quiet night");
+    CheckMarket(t, 4);
+    int tomorrow = t.HotelMarket.Tomorrow;
+    Until(t, 0); Until(t, 1380);
+    Require(tomorrow == 10 && Net(t) == 1710, "Boat show fills more beds at the same price");
+    CheckMarket(t, tomorrow);
+
+    // A hotel opening between ferries can take remaining requests. Turning
+    // the same lights on after the last boat cannot manufacture more trips.
+    Until(pair, 0); Until(pair, 1080);
+    var late = Tower.Load(pair.Save());
+    Ok(pair.Build(Hotel, 5));
+    Until(pair, 1380);
+    Require(pair.HotelMarket.Stays == tomorrow && pair.RoomAt(5, 0).Visits == 3,
+        "A late opening takes only unclaimed bookings");
+    Until(late, Tower.LastFerry);
+    Ok(late.Build(Hotel, 5));
+    Until(late, 1380);
+    Require(late.HotelMarket.Stays == 8 && late.RoomAt(5, 0).Revenue == 0 &&
+        late.RoomAt(5, 0).Cost == 180, "An empty hotel still costs money");
+
+    static int GuestFunds(Tower t) => t.People.Where(p => p.Role == Hotel && p.Visitor).Sum(p => p.Savings);
+    static int Net(Tower t) => t.Places().Where(p => p.Kind == Hotel).Sum(p => p.Income - p.Costs);
+    static void CheckMarket(Tower t, int expected)
+    {
+        int[] stays = t.Places().Where(p => p.Kind == Hotel).Select(p => p.Visits).ToArray();
+        Require(stays.Sum() == expected && stays.Max() - stays.Min() <= 1, "Share demand across ready hotels");
+        Console.WriteLine($"Quay day {t.Day}, {expected}/{t.HotelMarket.Capacity} paid beds, {Net(t)} kr after upkeep");
+    }
+}
+
 static void CityVisitors()
 {
     var previous = Tower.Load(System.IO.File.ReadAllText(System.IO.Path.Combine(AppContext.BaseDirectory, "tower-v5.txt")).Trim());
@@ -1048,6 +1120,7 @@ var tests = new (string Name, Action Run)[]
 {
     (nameof(Services), Services), (nameof(Setbacks), Setbacks), (nameof(Places), Places), (nameof(Connections), Connections), (nameof(Community), Community), (nameof(HouseholdBooks), HouseholdBooks), (nameof(CrowdedCommunity), CrowdedCommunity),
     (nameof(CityVisitors), CityVisitors), (nameof(DirectorCases), DirectorCases), (nameof(Innovations), Innovations),
+    (nameof(QuayHotels), QuayHotels),
     (nameof(Conversation), Conversation), (nameof(Letters), Letters), (nameof(Transfer), Transfer), (nameof(Construction), Construction), (nameof(Economy), Economy),
     (nameof(Snapshots), Snapshots), (nameof(Rush), Rush),
     (nameof(Conversion), Conversion), (nameof(FullTower), FullTower),
