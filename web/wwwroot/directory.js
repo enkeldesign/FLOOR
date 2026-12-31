@@ -490,7 +490,7 @@ export function directory(player, draw, savePins) {
     pending = false
   }
   return {
-    render, reset, loadPins, forRoom, openPlace, show,
+    render, reset, loadPins, forRoom, openPlace, openPerson, show,
     browsing: () => active && mode !== 'neighbours',
     follow() {
       if (active && mode !== 'neighbours') section('neighbours')

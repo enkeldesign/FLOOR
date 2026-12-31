@@ -160,6 +160,7 @@ namespace Floor.Simulation
             if (p.State == Activity.Riding || p.State == Activity.Stairs)
             {
                 // Leg stays fixed until the doors open or the flight ends.
+                if (p.Target != id) EndJourney(p, false);
                 p.Target = id;
                 p.Purpose = purpose;
             }
@@ -170,6 +171,9 @@ namespace Floor.Simulation
 
         private void Leave(Person p)
         {
+            EndJourney(p, false);
+            foreach (var history in journeys)
+                foreach (var run in history) run.First.Remove(p.Id);
             former.Insert(0, new FormerNeighbour
             {
                 Id = p.Id, Name = p.Name, Day = Day, Savings = p.Savings, HouseholdId = p.HouseholdId,

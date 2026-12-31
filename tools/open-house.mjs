@@ -51,6 +51,22 @@ assert.equal(JSON.parse(player.InspectFile(file)).save, player.Save())
 writeFileSync(resolve(root, 'open-house.json'), file + '\n')
 console.log('Open house', house.time, house.people.length, 'people.', house.alert)
 
+// An optional visit two evenings into the full tower. Finish the first
+// evening, then move the express stop overnight. No edited statistics.
+choose('tab-1')
+advance(22)
+player.Invoke('zone-6')
+advance(120)
+const rush = JSON.parse(player.Describe())
+const evening = rush.traffic.journeys[2]
+console.log('Evening comparison', rush.time, evening)
+assert.equal(evening.before.expressFrom, 4)
+assert.equal(evening.after.expressFrom, 6)
+assert.ok(evening.slower > 0 && evening.later.minutes > evening.earlier.minutes)
+const visit = player.ExportFile()
+assert.equal(JSON.parse(player.InspectFile(visit)).save, player.Save())
+writeFileSync(resolve(root, 'rush.json'), visit + '\n')
+
 // The morning after Lantern Night. Build the same ten rooms in play order.
 // One rush-hour queue, enough cash for either lift investment, never both.
 player.Start('', true)

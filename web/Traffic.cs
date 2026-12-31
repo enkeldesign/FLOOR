@@ -6,7 +6,7 @@ namespace Floor.Web;
 internal record CarText(float Floor, int To, int Load, bool Open);
 internal record CallText(int Id, string Name, int From, int To, int Wait);
 internal record TrafficText(int Top, int Active, int Priority, string Result, int GoodWait, bool Upgraded,
-    List<CarText> Cars, List<CallText> Calls, List<Shift> Shifts);
+    List<CarText> Cars, List<CallText> Calls, List<Shift> Shifts, List<JourneyReport> Journeys);
 
 internal static partial class Player
 {
@@ -21,7 +21,12 @@ internal static partial class Player
             if (p.State == Activity.Waiting)
                 calls.Add(new CallText(p.Id, p.Name, (int)p.Y, t.NextFloor(p), p.Wait));
         var shifts = new List<Shift>();
-        for (int i = 0; i < 4; i++) shifts.Add(t.ServiceAt(i));
-        return new TrafficText(t.Top, t.CurrentShift, t.PriorityCall, t.CallResult, Tower.GoodWait, t.Upgraded, cars, calls, shifts);
+        var journeys = new List<JourneyReport>();
+        for (int i = 0; i < 4; i++)
+        {
+            shifts.Add(t.ServiceAt(i));
+            journeys.Add(t.JourneysAt(i));
+        }
+        return new TrafficText(t.Top, t.CurrentShift, t.PriorityCall, t.CallResult, Tower.GoodWait, t.Upgraded, cars, calls, shifts, journeys);
     }
 }

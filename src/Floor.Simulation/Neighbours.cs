@@ -59,6 +59,7 @@ namespace Floor.Simulation
             if (Top < 0) return;
             Measure();
             if (++Minute == 1440) CloseBooks();
+            ObserveService();
             if (Minute == 360) MatchJobs();
             Gather();
             SocialRound();
@@ -106,6 +107,7 @@ namespace Floor.Simulation
                 p.Height = 0;
                 p.Position = Outside(p);
             }
+            BeginJourney(p, room);
             p.Target = room;
             p.Purpose = purpose;
             p.State = Activity.Walking;
@@ -133,6 +135,7 @@ namespace Floor.Simulation
                 {
                     p.Leg = p.Destination;
                     p.State = Activity.Stairs;
+                    if (p.Travelling != null) p.Travelling.Stairs++;
                     p.Story = "Taking the stairs to " + (p.Leg == 0 ? "the lobby." : $"floor {p.Leg}.");
                     StairTrips++;
                     return;
@@ -143,6 +146,7 @@ namespace Floor.Simulation
                 return;
             }
 
+            EndJourney(p, true);
             p.State = p.Purpose;
             Room room = rooms[p.Target];
             switch (p.State)

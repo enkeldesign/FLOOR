@@ -2,7 +2,7 @@ using System;
 
 namespace Floor.Simulation
 {
-    public enum Service { Oldest, Lobby, Down, Nearest }
+    public enum Service { Oldest, Lobby, Down, Nearest, Connections }
 
     public sealed class Shift
     {
@@ -26,7 +26,7 @@ namespace Floor.Simulation
         public const int GoodWait = 7;
         private readonly Shift[] shifts = { new Shift(), new Shift(), new Shift(), new Shift() };
         public Shift ServiceAt(int band) => shifts[band];
-        public int CurrentShift => Minute < 300 ? 3 : Minute < 660 ? 0 : Minute < 900 ? 1 : Minute < 1260 ? 2 : 3;
+        public int CurrentShift => Band(Minute);
         public int PriorityCall { get; private set; }
         // Like other feedback, the boarding receipt is transient. Only the
         // pending request and its effect on the shift totals belong in a save.
@@ -34,7 +34,7 @@ namespace Floor.Simulation
 
         public string Schedule(int band, int mode)
         {
-            if ((uint)band >= shifts.Length || (uint)mode > (uint)Service.Nearest) return "Choose a service period and route.";
+            if ((uint)band >= shifts.Length || (uint)mode > (uint)Service.Connections) return "Choose a service period and route.";
             shifts[band].Service = (Service)mode;
             return "";
         }
@@ -69,6 +69,7 @@ namespace Floor.Simulation
                 Service.Lobby => p.Height == 0 ? 0 : 1,
                 Service.Down => p.Height > NextLeg(p) * 4 ? 0 : 1,
                 Service.Nearest => Math.Abs(car.Height - p.Height),
+                Service.Connections => p.Travelling?.Boardings > 0 ? 0 : 1,
                 _ => 0
             };
         }
@@ -82,6 +83,11 @@ namespace Floor.Simulation
 
         private void RecordRide(Person p, int floor, Lift car)
         {
+            if (p.Travelling != null)
+            {
+                p.Travelling.Boardings++;
+                p.Travelling.Wait += p.Wait;
+            }
             int before = p.Happiness;
             var shift = shifts[CurrentShift];
             shift.Trips++;
