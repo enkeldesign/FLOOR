@@ -24,8 +24,8 @@ namespace Floor.Simulation
         };
         public static string Benefit(PlanKind kind) => kind switch
         {
-            PlanKind.Hotel => "Build a hotel for 2,600 kr. Three guests can pay 225 kr each night. A housekeeper travels in to reset the rooms.",
-            PlanKind.Laundry => "The laundry handles a fourth bed in every hotel. The extra guest can check in this evening.",
+            PlanKind.Hotel => "Hotels share the quay’s guests. Each has 3 beds and costs 180 kr a day, even empty. Each check-in earns 225 kr.",
+            PlanKind.Laundry => "Add a fourth bed to every hotel. Handy on busy nights. Check tomorrow’s forecast in Build before adding more beds.",
             PlanKind.Library => "Build a library for 1,300 kr. It buffers noise. Readers gain 10 happiness and the tower earns 15 kr per visit.",
             PlanKind.Classes => "A library with at least one reader earns the tower one extra idea at midnight. One bonus per day.",
             PlanKind.Interchange => "With express on, both lifts stop at your first express floor. Change there between zones instead of going down to the lobby.",
@@ -90,13 +90,7 @@ namespace Floor.Simulation
             if (p.State == Activity.Sleeping && Minute >= 430 + p.Id % 60 && Minute < 900)
             {
                 Depart(p, 0, Activity.Away);
-                return;
-            }
-            if (p.State == Activity.Away && p.Step == 0 && hotel.Ready && hotel.Visits < Beds &&
-                Minute >= 960 + (p.Id * 19 + Day) % 126 && Minute < 1260)
-            {
-                p.Step = 1;
-                Depart(p, p.Origin, Activity.Sleeping);
+                p.Story = "Checked out and caught the morning ferry.";
             }
         }
 

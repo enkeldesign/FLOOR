@@ -363,29 +363,59 @@ namespace Floor.Host
             }
             Picker(x,y,w,Plan(slot),"vacant room");
             bool more = Tower.Learned(PlanKind.Hotel) || Tower.Learned(PlanKind.Library);
-            int count = catalogue && more ? 2 : 5;
+            if (catalogue && more)
+            {
+                QuayCatalogue(x,y,w,h);
+                return;
+            }
+            const int count = 5;
             float by = y + 53, bh = Clamp(h-(more?110:99),76,108), bw = (w-(count-1)*5)/count;
             for (int i=0;i<count;i++)
             {
-                RoomKind kind = (RoomKind)(i+(count==2?7:2));
+                RoomKind kind = (RoomKind)(i+2);
                 float bx = x + i * (bw+5), cx=bx+bw/2;
                 R(bx,by,bw,bh,Cream,9);
                 TileIcon((int)kind-2,cx,by+(bh-40)/2);
-                if (count == 2 && !Tower.Learned(i == 0 ? PlanKind.Hotel : PlanKind.Library))
-                {
-                    Center(Tower.Label(kind),cx,by+bh-32,14);
-                    Center("See Plans",cx,by+bh-14,13,Soft);
-                    Target("tab-plans","Unlock "+Tower.Label(kind)+" in Plans",bx,by,bw,bh);
-                    continue;
-                }
                 string label = kind==RoomKind.Garden?"Garden":Tower.Label(kind);
                 int price=Tower.Price(kind);
                 Center(label,cx,by+bh-32,bw<62?13:14);
                 Center(Num(price),cx,by+bh-14,13,price<=Tower.Cash?Pine:Rust);
                 Target("build-"+(int)kind,"Build "+Tower.Label(kind)+", "+price+" kronor. "+Plan(slot),bx,by,bw,bh);
             }
-            if (more) Button("catalogue",catalogue ? "Standard rooms" : "Hotel & library",x,y+h-51,w,43,Ink2,White);
+            if (more) Button("catalogue","Hotel & library",x,y+h-51,w,43,Ink2,White);
             else Wrap(Tower.Hint,x,by+bh+15,w,13,2);
+        }
+
+        void QuayCatalogue(float x, float y, float w, float h)
+        {
+            var market = Tower.HotelMarket;
+            bool closed = Tower.Minute >= Tower.LastFerry;
+            string tonight = closed ? "Last ferry gone" : "Tonight · " + HotelForecast.Travellers(market.Guests);
+            Center(tonight + " · " + market.Capacity + " beds in tower",x+w/2,y+60,14,Ink);
+            Center("Tomorrow · " + market.NextEvent + " · " + HotelForecast.Travellers(market.Tomorrow),
+                x+w/2,y+78,13,Soft,false);
+            float width = (w-6)/2, height = h-147, top = y+90;
+            for (int i=0;i<2;i++)
+            {
+                bool hotel = i == 0;
+                var kind = hotel ? RoomKind.Hotel : RoomKind.Library;
+                int price = Tower.Price(kind);
+                float left = x+i*(width+6), middle = top+height/2;
+                R(left,top,width,height,Cream,9);
+                TileIcon((int)kind-2,left+22,middle);
+                T(hotel ? "Hotel · +" + Tower.Beds + " beds" : "Library",left+43,middle-9,13,Ink,true);
+                if (!Tower.Learned(hotel ? PlanKind.Hotel : PlanKind.Library))
+                {
+                    T("See Plans",left+43,middle+9,13,Soft);
+                    Target("tab-plans","Unlock "+Tower.Label(kind)+" in Plans",left,top,width,height);
+                    continue;
+                }
+                T(Num(price)+" · "+Tower.Upkeep(kind)+"/day",left+43,middle+9,13,price<=Tower.Cash?Pine:Rust);
+                string details = hotel ? ", " + Tower.Beds + " new beds" : "";
+                Target("build-"+(int)kind,"Build "+Tower.Label(kind)+details+", "+price+" kronor, "+
+                    Tower.Upkeep(kind)+" daily. "+Plan(slot),left,top,width,height);
+            }
+            Button("catalogue","Standard rooms",x,y+h-51,w,43,Ink2,White);
         }
 
         void TileIcon(int id,float x,float y)

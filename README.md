@@ -22,6 +22,8 @@ In your own tower, watch for the exclamation mark on **Tower** from 10:00. Neigh
 
 Spend ideas under **Plans**. Each profitable day earns one. A hotel needs a housekeeper to arrive in time for the next guests. A library can host night school. A sky lobby lets passengers change between express and local lifts at your first express stop. Unlock the first plan in a row to reach the next.
 
+Open **Build → Hotel & library** to compare the forecast with the beds you already have. Ferries arrive at 16:00, 18:00 and 20:00. All your hotels compete for the same guests. Check **People → Places** for the evening’s takings and the reasons visitors come to your tower. Even an empty hotel costs 180 kr a day.
+
 Tap **Fit** once to keep the roof and the lobby in view as you build or turn the phone. Tap **+** on the picture to return to the detailed view.
 
 ## A minute with Alva

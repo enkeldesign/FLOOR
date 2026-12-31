@@ -257,7 +257,8 @@ internal static partial class Player
             t.MaxWait, t.Trips, t.Express, rooms, people, new List<string>(t.Journal),
             view.ActiveTab, view.ActiveSlot, view.ActivePerson, view.ActiveRoom, view.Paused,
             view.ActiveCard.Title + ". " + view.ActiveCard.Text, view.MemoryText, t.Paper, t.PostStatus, t.StairTrips, t.Transit == TransitPlan.Stairs, view.ConversationText,
-            view.PlanSummary, t.SkyLobby, t.Transfers, t.Alert, departed, BudgetDetails(t), Circle(t), Directory(t), t.Name, t.Junction, Traffic(t), view.Status, view.ActiveCard.Title, view.ActiveCard.Text);
+            view.PlanSummary, t.SkyLobby, t.Transfers, t.Alert, departed, BudgetDetails(t), Circle(t), Directory(t), t.Name, t.Junction, Traffic(t), view.Status, view.ActiveCard.Title, view.ActiveCard.Text,
+            t.HotelMarket, t.Minute >= Tower.LastFerry);
         return JsonSerializer.Serialize(data, WebJson.Default.Overview);
     }
 }
@@ -275,7 +276,8 @@ internal record Overview(int Day, string Time, int Cash, int Stars, string Hint,
     int Net, int Lifts, int Capacity, int Waiting, int MeanWait, int MaxWait, int Trips, bool Express,
     List<RoomText> Rooms, List<PersonText> People, List<string> Journal, int Tab, int Slot, int Person,
     int Room, bool Paused, string Card, string Memory, string Paper, string Mail, int StairTrips, bool Stairs, string Conversation,
-    string Plans, bool SkyLobby, int Transfers, string Alert, List<FormerText> Former, string BudgetDetails, CircleText Circle, List<PlaceText> Places, string Name, int Junction, TrafficText Traffic, string Status, string Desk, string CardText);
+    string Plans, bool SkyLobby, int Transfers, string Alert, List<FormerText> Former, string BudgetDetails, CircleText Circle, List<PlaceText> Places, string Name, int Junction, TrafficText Traffic, string Status, string Desk, string CardText,
+    HotelForecast HotelMarket, bool LastFerryGone);
 
 [JsonSerializable(typeof(List<Hit>))]
 [JsonSerializable(typeof(Overview))]

@@ -74,9 +74,9 @@ function headline(a) {
   const n = a.visits
   if (a.kind === 'Library') return plural(n, 'visit') + ' · ' + kr(a.sales) + ' today'
   if (a.kind === 'Winter garden') return plural(n, 'visit') + ' today'
+  if (a.kind === 'Hotel') return a.ready ? n + '/' + a.beds + ' check-ins · ' + kr(a.sales) : 'Awaiting housekeeping'
   if (!a.staff) return 'Hiring · No staff'
   if (a.kind === 'Office') return a.staff + '/' + a.addresses.length * 8 + ' desks · ' + a.happiness + '% happy'
-  if (a.kind === 'Hotel') return a.ready ? n + '/' + a.beds + ' check-ins · ' + kr(a.sales) : 'Awaiting housekeeping'
   return plural(n, a.kind === 'Café' ? 'order' : 'sale') + ' · ' + kr(a.sales) + ' today'
 }
 
@@ -151,10 +151,12 @@ export function places({ portrait, normal, address, openPerson, openRoom, openPl
     const proposal = node('button', 'proposal')
     proposal.type = 'button'
     proposal.onclick = meeting
-    card.append(lead, quote, proposal, figures, doors)
+    const outlook = node('p')
+    outlook.hidden = a.kind !== 'Hotel'
+    card.append(lead, quote, proposal, figures, outlook, doors)
     li.append(button, card)
     list.append(li)
-    const row = { li, button, card, lead, quote, proposal, figures, performance, floor, location }
+    const row = { li, button, card, lead, quote, proposal, figures, outlook, performance, floor, location }
     rows.set(a.sign, row)
     return row
   }
@@ -184,9 +186,21 @@ export function places({ portrait, normal, address, openPerson, openRoom, openPl
       if (a.staff) items.push(['At work now', a.present + ' of ' + a.staff])
       if (a.kind === 'Office') items.push(['Free desks', a.addresses.length * 8 - a.staff])
       if (a.kind === 'Café' || a.kind === 'Shop') items.push(['Counter', a.present ? 'Open' : 'Closed'])
+      if (a.kind === 'Hotel') items.push(['Check-ins here', a.visits + ' of ' + a.beds])
       items.push(['Tower income today', kr(a.income)], ['Daily upkeep', kr(a.costs)],
         ['Net today', balance(a.income - a.costs)])
       if (t.day > 1) items.push(['Income yesterday', kr(a.yesterday)])
+      if (a.kind === 'Hotel') {
+        const m = t.hotelMarket
+        items.push(['All hotels', m.stays + ' of ' + m.capacity + ' beds taken'],
+          ['Tonight · ' + m.event, plural(m.guests, 'guest') + ' expected'],
+          ['Tomorrow · ' + m.nextEvent, plural(m.tomorrow, 'guest') + ' expected'])
+        if (m.readyBeds < m.capacity) items.push(['Waiting for linen', plural(m.capacity - m.readyBeds, 'bed')])
+        const ferry = t.lastFerryGone ? 'The last ferry has left. Guests have until 22:00 to check in.' :
+          'Guests arrive at 16:00, 18:00 and 20:00. They share the hotels with clean beds.'
+        write(row.outlook, ferry + ' The forecast includes ' + plural(m.bonus, 'extra guest') +
+          ' for the tower. An office, a café paired with a shop, and a library or winter garden each attract one.')
+      }
       readings(row.figures, items)
     }
     filter()
@@ -265,6 +279,9 @@ export function overview(t) {
   ])
   const money = [['Cash', kr(t.cash)], ['Income', kr(t.income)], ['Expenses', kr(t.expenses)],
     ['Net today', balance(t.income - t.expenses)]]
+  const m = t.hotelMarket
+  if (m.capacity) money.push(['Hotel check-ins', m.stays + ' of ' + m.capacity],
+    ['Tomorrow · ' + m.nextEvent, plural(m.tomorrow, 'guest') + ' expected'])
   if (t.day > 1) money.push(['Net yesterday', balance(t.net)])
   readings(byId('takings'), money)
 }

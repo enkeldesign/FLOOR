@@ -753,7 +753,10 @@ def proposals(browser, url):
     action("plan-0").click()
     action("unlock-0").click()
     action("to-catalogue").click()
+    expect(page.locator("#selection")).to_contain_text("0 beds. Tomorrow")
+    expect(action("build-7")).to_contain_text("3 new beds, 2600 kronor, 180 daily")
     action("build-7").click()
+    expect(page.locator("#selection")).to_contain_text("3 beds. Tomorrow")
     expect(page.locator("#rooms")).to_contain_text("Hotel")
     page.reload()
     expect(page.locator("#rooms")).to_contain_text("Hotel", timeout=20_000)
@@ -905,6 +908,7 @@ def neighbourhood(browser, url):
     expect(find("#average")).to_have_text(f"{(total + 51) // 102}%")
     expect(find("#sample")).to_contain_text("102 people")
     expect(find("#travel")).to_contain_text("Average wait")
+    expect(find("#takings")).to_contain_text("Hotel check-ins")
     fits()
     review("overview")
     find("#check-in").tap()
@@ -953,6 +957,14 @@ def neighbourhood(browser, url):
     expect(find(".place-row svg")).to_have_count(15)
     assert len(set(find(".place-row svg path").evaluate_all("paths => paths.map(p => p.getAttribute('d'))"))) == 15
     review("places")
+    find("#find-place").fill("hotel")
+    hotel = find(".place-row:visible").first
+    hotel.tap()
+    expect(find(".place-card:visible")).to_contain_text("All hotels")
+    expect(find(".place-card:visible")).to_contain_text("Tomorrow")
+    expect(find(".place-card:visible")).to_contain_text("The forecast includes")
+    fits()
+    hotel.tap()
     find("#find-place").fill("cafe")
     expect(find(".place-row:visible")).to_have_count(2)
     for row in find(".place-row:visible .performance").all_text_contents():

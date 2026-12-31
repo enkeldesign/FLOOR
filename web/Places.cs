@@ -77,6 +77,11 @@ internal static partial class Player
             case RoomKind.Hotel:
                 if (!ready) return "The beds need doing before I can welcome anyone. I’ve got the clean linen ready.";
                 if (a.Visits == t.Beds) return "Every pillow has a head on it tonight. Even the spare key’s gone quiet.";
+                if (t.Minute >= 1320) return a.Visits == 0
+                    ? "The last ferry’s in. I didn’t hand out a single key tonight."
+                    : $"I’ve still got {t.Beds - a.Visits} keys on the hook. I’ll leave the clean sheets for tomorrow.";
+                if (t.Minute < 960 && t.HotelMarket.Guests < t.HotelMarket.Capacity)
+                    return "I rang the other hotels. Between us we’ve got more beds than people coming over on the ferries.";
                 return a.Visits == 0 ? "Fresh sheets, a sprig of pine and a little map of the quay. Now we wait for the first suitcase."
                     : "I always ask our guests which room feels like home. Nobody’s picked the same one twice.";
             case RoomKind.Library:
