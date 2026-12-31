@@ -17,7 +17,8 @@ namespace Floor.Simulation
         // V9 adds two bytes per fitted room for its interior and organisation.
         // V10 keeps one live priority, four recurring services, two days of
         // boarding counts and one recorded setback per person.
-        private const int Version = 10;
+        // V11 adds active door-to-door clocks, three periods per band and the transfer priority.
+        private const int Version = 11;
         private const int MaxBytes = 65536;
 
         public string Save()
@@ -118,6 +119,7 @@ namespace Floor.Simulation
                 w.Write(p.LossDay); w.Write(p.LossMinute); w.Write(p.Points);
                 w.Write(p.From); w.Write(p.To); w.Write(p.Delay); w.Write(p.Relief);
             }
+            WriteJourneys(w);
             w.Flush();
             // The file and offline slots retain their 64 KiB binary ceiling even
             // when a full tower has three memories per neighbour.
@@ -483,7 +485,7 @@ namespace Floor.Simulation
                 Check(PriorityCall == 0 || people.Exists(p => p.Id == PriorityCall && p.State == Activity.Waiting));
                 foreach (var s in shifts)
                 {
-                    s.Service = (Service)Number(0, (int)Service.Nearest);
+                    s.Service = (Service)Number(0, (int)(version < 11 ? Service.Nearest : Service.Connections));
                     s.Trips = Number(0, 30000); s.Minutes = Number(); s.Quick = Number(0, s.Trips);
                     s.LastTrips = Number(0, 30000); s.LastMinutes = Number(); s.LastQuick = Number(0, s.LastTrips);
                 }
@@ -497,6 +499,7 @@ namespace Floor.Simulation
                     p.Relief = reader.ReadBoolean();
                 }
             }
+            if (version >= 11) ReadJourneys(reader);
             CountQueue();
         }
     }

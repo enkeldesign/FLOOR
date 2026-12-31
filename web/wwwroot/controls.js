@@ -173,7 +173,7 @@ export function describe(t) {
   const lifts = t.lifts ? t.lifts + (t.lifts > 1 ? ' lifts' : ' lift') +
     ' with ' + t.capacity + (t.lifts > 1 ? ' places each' : ' places') + (t.express ? ', express service' : '') + '. ' +
     t.waiting + ' waiting. Average wait ' + t.meanWait + ' min, longest ' + t.maxWait +
-    ' min. ' + t.trips + ' trips.' : 'The first lift comes with the lobby.'
+    ' min. ' + t.trips + ' lift boardings.' : 'The first lift comes with the lobby.'
   const journeys = lifts + (t.skyLobby ? ' Change at the sky lobby on floor ' + t.junction + '. ' + t.transfers + ' changes today.' : '') + (t.stairs ? ' ' + t.stairTrips + ' trips by stairs today.' : '')
   const money = 'Income today ' + kr(t.income) + '. Expenses ' + kr(t.expenses) + '. Net ' +
     kr(t.income - t.expenses) + '.' + (t.day > 1 ? ' Yesterday’s net ' + kr(t.net) + '.' : '')

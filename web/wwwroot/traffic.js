@@ -1,16 +1,26 @@
+import { journeyPanel } from './journeys.js'
+
 const byId = id => document.getElementById(id)
 const write = (node, text) => { if (node.textContent !== text) node.textContent = text }
 const stop = f => f ? 'Floor ' + f : 'Lobby'
 const short = f => f === 0 ? 'G' : f
 const periods = ['05–11 · Morning', '11–15 · Lunch', '15–21 · Evening', '21–05 · Night']
-const services = ['Longest wait', 'Lobby first', 'Down first', 'Nearest call']
+const services = ['Longest wait', 'Lobby first', 'Down first', 'Nearest call', 'Transfers first']
 const score = (n, wait, good) => n ? Math.round(good * 100 / n) + '% on time · ' +
-  (wait / n).toFixed(1) + ' min avg · ' + n + (n === 1 ? ' ride' : ' rides') : 'No rides'
+  (wait / n).toFixed(1) + ' min avg · ' + n + (n === 1 ? ' boarding' : ' boardings') : 'No boardings'
 
-export function traffic(player, draw) {
+export function traffic(player, draw, openPerson) {
   const panel = byId('traffic'), tabs = [...byId('lift-nav').children]
   const calls = new Map(), split = byId('junction')
+  const trips = journeyPanel(periods, services, openPerson)
+  const reportTab = byId('lift-nav').querySelector('[aria-controls="journeys"]')
   let active = false
+  function journeys(band) {
+    trips.selector.selectedIndex = band
+    select(reportTab)
+    draw()
+  }
+  trips.selector.onchange = () => draw()
   function select(button) {
     for (const tab of tabs) {
       tab.setAttribute('aria-pressed', String(tab === button))
@@ -18,7 +28,7 @@ export function traffic(player, draw) {
     }
     panel.scrollTop = 0
   }
-  for (const tab of tabs) tab.onclick = () => select(tab)
+  for (const tab of tabs) tab.onclick = () => { select(tab); draw() }
   const invoke = id => { player.Invoke(id); draw() }
   split.onchange = () => invoke('zone-' + split.value)
 
@@ -30,7 +40,12 @@ export function traffic(player, draw) {
     label.htmlFor = choice.id = 'period-' + i
     for (const [mode, title] of services.entries()) choice.add(new Option(title, mode))
     choice.onchange = () => invoke('service-' + i + '-' + choice.value)
-    row.append(label, choice, today, last)
+    const compare = document.createElement('button')
+    compare.type = 'button'
+    compare.textContent = 'Compare journeys'
+    compare.setAttribute('aria-label', 'Compare journeys · ' + name)
+    compare.onclick = () => { journeys(i); trips.selector.focus() }
+    row.append(label, choice, today, last, compare)
     byId('periods').append(row)
     return (s, now) => {
       row.classList.toggle('now', now)
@@ -98,7 +113,11 @@ export function traffic(player, draw) {
   function render(t) {
     const d = t.traffic
     if (!d) return
-    if (!active) select(tabs[0])
+    if (!active) {
+      select(tabs[0])
+      trips.selector.selectedIndex = d.active
+    }
+    if (!byId('journeys').hidden) trips.render(t)
     active = true
     const cars = byId('cars')
     while (cars.childElementCount > d.cars.length) cars.lastElementChild.remove()
@@ -111,7 +130,7 @@ export function traffic(player, draw) {
     const s = d.shifts[d.active]
     write(byId('running'), periods[d.active] + ' · ' + services[s.service] + (t.express ? ' · Express from ' + t.junction : ''))
     write(byId('target'), 'On time means boarding within ' + d.goodWait + ' minutes.')
-    write(byId('ride-score'), 'This shift · ' + score(s.trips, s.minutes, s.quick) + '. Aim for ' + d.goodWait + ' min or less.')
+    write(byId('ride-score'), 'Today in this period · ' + score(s.trips, s.minutes, s.quick) + '. Aim for ' + d.goodWait + ' min or less.')
     queues(t, d)
     d.shifts.forEach((shift, i) => bands[i](shift, i === d.active))
     write(byId('fleet'), (t.lifts === 1 ? 'One car' : 'Two cars') + ' · ' + t.capacity + ' seats each' + (d.upgraded ? ' · Fast' : ''))
@@ -135,5 +154,5 @@ export function traffic(player, draw) {
     write(byId('lift-result'), /^(You need|The lifts are|A second lift|Keep |You can’t)/.test(t.status) ? t.status : '')
   }
 
-  return { render, reset() { if (active) { active = false; calls.clear(); byId('calls').replaceChildren() } } }
+  return { render, journeys, reset() { if (active) { active = false; calls.clear(); byId('calls').replaceChildren() } } }
 }

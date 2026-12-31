@@ -157,7 +157,7 @@ def lantern_night(browser, url):
     expect(action("pause")).to_be_visible(timeout=20_000)
     expect(find("#lifts")).to_contain_text("6 places")
     expect(find("#rush")).to_be_hidden()
-    assert page.evaluate("!!localStorage.getItem('floor-stories.quay.v5')")
+    assert page.evaluate("!!localStorage.getItem('floor-stories.quay.v6')")
     assert page.evaluate("localStorage.getItem('floor-stories.tower.v5')") == "protected"
     assert page.evaluate("localStorage.getItem('floor-stories.tower.v4')") == "also protected"
     assert not errors, errors
@@ -473,7 +473,7 @@ def community(browser, url):
     change("home-5")
     expect(person).to_contain_text("Home on Floor 2 right")
     assert page.evaluate("key => localStorage.getItem(key)", key) == legacy
-    assert page.evaluate("key => !!localStorage.getItem(key)", key.replace("v6", "v10"))
+    assert page.evaluate("key => !!localStorage.getItem(key)", key.replace("v6", "v11"))
     page.reload()
     action("pause").tap(timeout=20_000)
     action("access").tap()
@@ -643,6 +643,7 @@ def conversations(browser, url):
     expect(speaker).to_be_visible(timeout=20_000)
     legacy = (Path(__file__).parents[1] / "tests" / "Simulation" / "tower-v2.txt").read_text().strip()
     page.evaluate("""file => {
+        localStorage.removeItem('floor-stories.tower.v11')
         localStorage.removeItem('floor-stories.tower.v10')
         localStorage.removeItem('floor-stories.tower.v9')
         localStorage.removeItem('floor-stories.tower.v8')
@@ -661,11 +662,12 @@ def conversations(browser, url):
     page.goto(url + "gemma/")
     expect(speaker).to_be_visible(timeout=20_000)
     assert page.evaluate("localStorage.getItem('floor-stories.tower.v1')") == legacy
-    assert page.evaluate("!!localStorage.getItem('floor-stories.tower.v10')")
+    assert page.evaluate("!!localStorage.getItem('floor-stories.tower.v11')")
 
     # The last pre-English build takes precedence over a stale V2 copy.
     recent = (Path(__file__).parents[1] / "tests" / "Simulation" / "tower-v3.txt").read_text().strip()
     page.evaluate("""file => {
+        localStorage.removeItem('floor-stories.tower.v11')
         localStorage.removeItem('floor-stories.tower.v10')
         localStorage.removeItem('floor-stories.tower.v9')
         localStorage.removeItem('floor-stories.tower.v8')
@@ -884,10 +886,73 @@ def open_house(browser, url):
     expect(page.locator("#rooms button")).to_have_count(4, timeout=20_000)
     expect(page.locator('[data-room="room-5"]')).to_contain_text("Vacant")
     assert page.evaluate("localStorage.getItem('floor-stories.tower.v4')") == legacy
-    assert page.evaluate("!!localStorage.getItem('floor-stories.tower.v10')")
+    assert page.evaluate("!!localStorage.getItem('floor-stories.tower.v11')")
     assert not calls and not errors, (calls, errors)
     page.close()
     print("Open house, adaptive zoom, demo isolation and V4 upgrade passed.")
+
+
+def rush_report(browser, url):
+    page = game_page(browser, viewport={"width": 393, "height": 852}, is_mobile=True,
+                     has_touch=True, reduced_motion="reduce", service_workers="block")
+    errors = []
+    page.on("pageerror", lambda exc: errors.append(str(exc)))
+    legacy = (Path(__file__).parents[1] / "tests/Simulation/tower-v10.txt").read_text().strip()
+    key = "floor-stories.tower.v10.12345678-1234-1234-1234-123456789abc"
+    page.add_init_script(f"""if (!localStorage.getItem('{key}')) {{
+        localStorage.setItem('{key}', '{legacy}')
+        localStorage.setItem('{key}.pins', '1')
+        localStorage.setItem('floor-stories.current.v10', '{key}')
+    }}""")
+    page.goto(url + "en/plans/gemma/?visit=1&rush=1")
+    find = page.locator
+    action = lambda key: find(f'[data-action="{key}"]')
+    expect(find("#comparison")).to_be_visible(timeout=20_000)
+    expect(find("#departures")).to_have_value("2")
+    expect(find("#journey-pair")).to_contain_text("Day 55")
+    expect(find("#journey-pair")).to_contain_text("Day 56")
+    for fragment in ("Express from 4", "Express from 6", "First lift", "Changing lifts", "Slowest", "lift boardings", "transfers"):
+        expect(find("#journey-days")).to_contain_text(fragment)
+    expect(find("#traveller-name")).to_contain_text("longer")
+    if os.getenv("GITHUB_EVENT_NAME") == "pull_request" and browser.browser_type.name == "chromium":
+        page.screenshot(path=str(root / "review/journeys.png"))
+    for w, h in ((844, 390), (320, 568)):
+        page.set_viewport_size({"width": w, "height": h})
+        assert find("#traffic").evaluate("el => el.scrollWidth <= el.clientWidth + 1")
+    find("#departures").select_option("3")
+    expect(find("#journey-status")).to_contain_text("in progress")
+    find('[aria-controls="timetable"]').tap()
+    find("#period-2").select_option("4")
+    expect(find("#period-2")).to_have_value("4")
+    find("#periods button").nth(2).tap()
+    expect(find("#departures")).to_be_focused()
+    expect(find("#departures")).to_have_value("2")
+    link = find("#traveller")
+    person = link.get_attribute("value")
+    page.keyboard.press("Tab")
+    expect(link).to_be_focused()
+    page.keyboard.press("Enter")
+    selected = find(f'.resident[data-person="{person}"]')
+    expect(selected).to_be_focused()
+    expect(selected).to_have_attribute("aria-expanded", "true")
+    expect(find("#profile")).to_be_visible()
+    action("access").tap()
+    action("tab-1").tap()
+    find('[aria-controls="journeys"]').click()
+    find("#departures").select_option("2")
+    expect(find("#journey-change")).to_contain_text("Door to door")
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    updated = key.replace("v10", "v11")
+    assert not page.evaluate("key => localStorage.getItem(key)", updated)
+    page.goto(url + "en/plans/gemma/?tower=1")
+    expect(action("towers")).to_contain_text("Söderport", timeout=20_000)
+    action("tab-2").tap()
+    expect(find("#pinned button")).to_have_text("Alva Lind")
+    assert page.evaluate("key => !!localStorage.getItem(key)", updated)
+    assert page.evaluate("key => localStorage.getItem(key)", key) == legacy
+    assert not errors, errors
+    page.close()
+    print("Transfer priority, journey comparison, traveller keyboard link, text view and V10 upgrade passed.")
 
 
 def neighbourhood(browser, url):
@@ -1080,8 +1145,8 @@ def neighbourhood(browser, url):
     switch("places").click()
     names = find(".place-row strong").all_text_contents()
     assert names == ["Café Copper", "Fjord Studio"], names
-    assert page.evaluate("key => !!localStorage.getItem(key)", key.replace("v8", "v10"))
-    assert not page.evaluate("localStorage.getItem('floor-stories.tower.v10')")
+    assert page.evaluate("key => !!localStorage.getItem(key)", key.replace("v8", "v11"))
+    assert not page.evaluate("localStorage.getItem('floor-stories.tower.v11')")
     page.reload()
     action("tab-2").click(timeout=20_000)
     switch("places").click()
@@ -1107,6 +1172,7 @@ if __name__ == "__main__":
             with getattr(p, name).launch(executable_path=os.getenv(name.upper() + "_PATH")) as browser:
                 runtime_recovery(browser, f"http://127.0.0.1:{server.server_port}/{root.name}/")
                 neighbourhood(browser, f"http://127.0.0.1:{server.server_port}/{root.name}/")
+                rush_report(browser, f"http://127.0.0.1:{server.server_port}/{root.name}/")
                 community(browser, f"http://127.0.0.1:{server.server_port}/{root.name}/")
                 lantern_night(browser, f"http://127.0.0.1:{server.server_port}/{root.name}/")
                 open_house(browser, f"http://127.0.0.1:{server.server_port}/{root.name}/")

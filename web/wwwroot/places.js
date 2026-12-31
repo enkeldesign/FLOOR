@@ -276,7 +276,7 @@ export function overview(t) {
     ['Cutting back', careful]
   ])
   readings(byId('travel'), [
-    ['Lift queue now', t.waiting], ['Trips', t.trips], ['Average wait', t.trips ? t.meanWait + ' min' : '—'],
+    ['Lift queue now', t.waiting], ['Lift boardings', t.trips], ['Average wait', t.trips ? t.meanWait + ' min' : '—'],
     ['Longest wait', t.maxWait + ' min']
   ])
   const money = [['Cash', kr(t.cash)], ['Income', kr(t.income)], ['Expenses', kr(t.expenses)],

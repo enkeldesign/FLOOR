@@ -62,7 +62,8 @@
       <div id="lift-nav" role="group" aria-label="Lift management">
         <button type="button" aria-controls="queues" aria-pressed="true">Queues</button>
         <button type="button" aria-controls="timetable" aria-pressed="false">Timetable</button>
-        <button type="button" aria-controls="equipment" aria-pressed="false">Equipment</button>
+        <button type="button" aria-controls="equipment" aria-pressed="false">Fleet</button>
+        <button type="button" aria-controls="journeys" aria-pressed="false">Journeys</button>
       </div>
       <div id="queues">
         <div class="dispatch">
@@ -77,7 +78,7 @@
       </div>
       <div id="timetable" hidden>
         <h2>Daily timetable</h2>
-        <p>Choose which call an empty car takes first. After 24 minutes, the oldest calls take precedence. A manual request goes first.</p>
+        <p>Choose which call an empty car takes first. With express service, Transfers first favours people changing lifts. After 24 minutes, the oldest calls take precedence. A manual request goes first.</p>
         <p id="target"></p>
         <div id="periods"></div>
       </div>
@@ -86,6 +87,29 @@
         <p id="routes"></p>
         <label id="split-point" hidden>First express floor <select id="junction"></select></label>
         <p id="lift-result"></p>
+      </div>
+      <div id="journeys" hidden>
+        <label for="departures">Departures <select id="departures"></select></label>
+        <p id="journey-status"></p>
+        <div id="latest-journeys" hidden></div>
+        <div id="comparison" hidden>
+          <div class="dispatch">
+            <h2 id="journey-change"></h2>
+            <div id="journey-pair"></div>
+          </div>
+          <p id="route-count"></p>
+          <button type="button" id="traveller" hidden>
+            <span class="portrait" aria-hidden="true"></span>
+            <span><strong id="traveller-name"></strong><span id="traveller-route"></span><span id="traveller-wait"></span></span>
+          </button>
+          <div id="journey-days"></div>
+        </div>
+        <details id="journey-help">
+          <summary>How journeys are counted</summary>
+          <p>One trip starts at a door and ends at a door on another floor. Average time includes walking, queuing, riding and stairs. Each trip belongs to the period it started in, even after midnight.</p>
+          <p>The slowest floor has the longest average trip, counting each trip at its higher end. First lift and changing lifts show the average wait and number of boardings. A transfer to stairs adds a leg without another lift wait. Only completed trips contribute to the averages and leg counts.</p>
+          <p>Compare the two most recent full periods in the last three with steady service and at least three completed trips each. The same-route count uses each neighbour’s first completed trip between the same doors in the same direction. Crowds can change too.</p>
+        </details>
       </div>
     </div>
     <div id="directory" hidden>

@@ -1095,6 +1095,88 @@ static void Services()
     CheckTransit(oldest);
 }
 
+static void Journeys()
+{
+    var t = Build(Office);
+    Until(t, 630);
+    var morning = t.JourneysAt(0);
+    var run = morning.Latest!;
+    Require(run.Partial && morning.InProgress && morning.Before == null, "Day one starts partway through the morning");
+    Require(run.Completed == 7 && run.Boardings == 7 && run.Transfers == 0 && run.Pending == 0 &&
+        run.Minutes > run.Wait && run.Wait == t.ServiceAt(0).Minutes && run.SlowestFloor == 1 && run.FloorTrips == 7 &&
+        run.FirstBoardings == 7 && run.FirstWait == run.Wait && run.Connections == 0,
+        "Seven office doors reached, with walks included and queue time counted once");
+    Until(t, 1320);
+    Ok(t.Schedule(2, (int)Service.Down));
+    Until(t, 1100);
+    Require(t.JourneysAt(2).Before == null, "Never compare part of an evening to a full one");
+    Until(t, 1260);
+    var pair = t.JourneysAt(2);
+    Require(pair.Before?.Service == Service.Oldest && pair.After?.Service == Service.Down &&
+        pair.Before.Day == 1 && pair.After.Day == 2 && pair.Matched == 7, "Compare identical first routes on complete evenings");
+    Until(t, 930);
+    Ok(t.Schedule(2, (int)Service.Nearest));
+    Until(t, 1260);
+    pair = Tower.Load(t.Save()).JourneysAt(2);
+    Require(pair.Latest!.Mixed && pair.Before?.Day == 1 && pair.After?.Day == 2,
+        "Changing a rule mid-period keeps the last clean comparison");
+    var booked = Build(Office, Office);
+    while (booked.Lifts[0].Load == 0) booked.Tick();
+    Ok(booked.Convert(1, booked.People.First(p => p.State == Activity.Riding).Wing));
+    Require(booked.JourneysAt(0).Latest!.Abandoned > 0, "A removed commuter never becomes a completed trip");
+
+    var legacy = Tower.Load(System.IO.File.ReadAllText(System.IO.Path.Combine(AppContext.BaseDirectory, "tower-v10.txt")).Trim());
+    Require(legacy.Name == "Söderport" && legacy.Trips == 10 && legacy.Waiting == 1 &&
+        legacy.ServiceAt(2).Service == Service.Down && legacy.JourneysAt(0).Latest == null,
+        "V10 retains the live queue and timetable without guessing start times");
+    Until(legacy, 630);
+    Require(legacy.JourneysAt(0).Latest!.Partial && legacy.JourneysAt(0).Latest!.Completed < legacy.Trips,
+        "Do not backfill trips already underway during upgrade");
+}
+
+static void ChangingLifts()
+{
+    var t = AtCapacity();
+    Ok(t.Decide(t.House(Tower.PostCard).Alternative));
+    Ok(t.SetExpress(true));
+    Ok(t.Research(PlanKind.Interchange));
+    var other = Tower.Load(t.Save());
+    Ok(other.Schedule(1, (int)Service.Connections));
+    Until(t, 1439);
+    Until(other, 1439);
+    Require(t.JourneysAt(0).Latest!.Stairs > 0 && t.JourneysAt(0).Latest!.Boardings > 0,
+        "Short walks up the stairs contribute trips without boardings");
+    Require(other.ServiceAt(1).Service == Service.Connections && other.ServiceAt(1).Minutes != t.ServiceAt(1).Minutes,
+        "Letting connecting passengers go first changes real queues");
+    var moving = t.People.First(p => p.HomeId == 4 && p.State == Activity.Home);
+    var night = t.JourneysAt(3).Latest!;
+    int completed = night.Completed, boarded = night.Boardings, transfers = night.Transfers, minutes = night.Minutes;
+    int connections = night.Connections, firstWait = night.FirstWait, connectionWait = night.ConnectionWait;
+    Ok(t.MoveHome(moving.Id, 14));
+    t.Tick();
+    Require(t.Minute == 0 && night.Pending == 1 && night.Completed == completed,
+        "Midnight does not finish a trip across the building");
+    var clone = TowerTransfer.OpenFile(TowerTransfer.Capture(t));
+    int elapsed = 1;
+    while (night.Pending > 0 && elapsed < 200)
+    {
+        if (moving.State == Activity.Waiting)
+        {
+            if (moving.Y == 2) firstWait++;
+            else connectionWait++;
+        }
+        t.Tick(); clone.Tick(); elapsed++;
+        if (elapsed % 3 == 0) clone = Tower.Load(clone.Save());
+    }
+    Require(t.Save() == clone.Save() && night.Day == t.Day - 1 && night.Pending == 0 &&
+        night.Completed == completed + 1 && night.Boardings == boarded + 2 && night.Transfers == transfers + 1 &&
+        night.Minutes == minutes + elapsed && night.Connections == connections + 1 &&
+        night.FirstWait == firstWait && night.ConnectionWait == connectionWait,
+        "Two different waits, one door-to-door clock across a saved midnight");
+    Until(t, 300);
+    Require(t.JourneysAt(3).After?.Day != night.Day, "One trip is too small for a comparison");
+}
+
 static void Setbacks()
 {
     var t = Build(Home, Cafe, Cafe);
@@ -1121,6 +1203,7 @@ static void Setbacks()
 
 var tests = new (string Name, Action Run)[]
 {
+    (nameof(Journeys), Journeys), (nameof(ChangingLifts), ChangingLifts),
     (nameof(Services), Services), (nameof(Setbacks), Setbacks), (nameof(Places), Places), (nameof(Connections), Connections), (nameof(Community), Community), (nameof(HouseholdBooks), HouseholdBooks), (nameof(CrowdedCommunity), CrowdedCommunity),
     (nameof(CityVisitors), CityVisitors), (nameof(DirectorCases), DirectorCases), (nameof(Innovations), Innovations),
     (nameof(QuayHotels), QuayHotels),
